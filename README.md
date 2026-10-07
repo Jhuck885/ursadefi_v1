@@ -59,6 +59,10 @@ Defined in `src/lib/constants.ts`:
 - Min mint: **$50**
 - Fee: **0.15%**, floor **$0.25**
 
+## Platform fee memo (on-chain record)
+
+Every platform fee Payment carries an XRPL memo with `MemoType` `urn:ursadefi:fee`, `MemoFormat` `application/json`, and hex-encoded JSON `MemoData`: `invoice_id`, `wallet`, `fee_amount`, `fee_currency`, `timestamp` (ISO 8601 UTC), `type: "platform_fee"`. It is the public, verifiable fee history per wallet for the future credit tracker — proof only, no enforcement. Fields and decoding: [`docs/fee-memo.md`](./docs/fee-memo.md).
+
 ## Open source model
 
 - **License:** AGPL-3.0 — if you run a modified version as a network service, you must offer the corresponding source to users of that service.
