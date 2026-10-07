@@ -49,6 +49,7 @@ export async function POST(request: NextRequest) {
       } else if (Number(invoice.xrpAmount) > 0 && Number(invoice.total) > 0) {
         xrpPerUsd = Number(invoice.xrpAmount) / Number(invoice.total);
       } else {
+        // TODO(review 2026-10-07): fixed fallback rate; replace with a live, time-stamped price.
         xrpPerUsd = 0.4;
       }
       const feeXrp = parseFloat((feeUsd * xrpPerUsd).toFixed(6));

@@ -283,6 +283,10 @@ export default function ReportsPage() {
     return true;
   };
 
+  // NOTE(review 2026-10-07): label/direction under review. A 1099-NEC is filed by a payer
+  // about payments made to a contractor; this export lists the user as payer and their clients
+  // as recipients of money the user received. Treat it as an income summary, not an IRS filing,
+  // until confirmed with a tax professional.
   const exportUsIris = () => {
     if (!requireSettledOrAlert()) return;
     if (recipientTotals.length === 0) {

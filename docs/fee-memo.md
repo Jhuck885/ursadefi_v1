@@ -65,6 +65,12 @@ for (const { Memo } of tx.Memos ?? []) {
 
 To build a per-wallet history, query `account_tx` for the fee receiver (or a
 creator's account) and keep Payments whose memo decodes with `type: "platform_fee"`.
-Trust the ledger fields (`Account`, `Destination`, `delivered_amount`,
-`close_time`) over memo contents: memo data is written by the app, not verified
-by the ledger.
+
+**Trust model (required for the credit tracker).** Memo contents are written by
+the app and are not verified by the ledger; the memo's `wallet` comes from
+client-supplied invoice data. The tracker **must** attribute each fee to the
+transaction's signing `Account` and take the amount from the validated
+transaction metadata's `delivered_amount` (with `TransactionResult` =
+`tesSUCCESS` and `Destination` = the fee receiver), not from the memo's
+`wallet` or `fee_amount` fields. Use the memo only to link the payment to an
+`invoice_id`, and the ledger's `close_time` for when it happened.

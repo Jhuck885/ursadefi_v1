@@ -6,6 +6,10 @@ import { createContext, useContext, ReactNode } from 'react';
  * Toast API kept for call-site compatibility, but UI is intentionally silent.
  * Pop-up notifications are removed product-wide. Feedback belongs inline on the
  * control the user just used (button status text, dialogs they opened, etc.).
+ *
+ * NOTE(review 2026-10-07): many call sites still report errors/warnings only
+ * through these no-op toasts (e.g. minimum amount, missing trustline, Xaman
+ * failures), so users currently see nothing. Add inline status at those call sites.
  */
 type ToastType = 'success' | 'error' | 'info' | 'warning';
 
