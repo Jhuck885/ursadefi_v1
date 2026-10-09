@@ -1,6 +1,9 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { publicXrplNetwork, explorerAccountUrl } from '@/lib/xrpl-network';
+
+const xrplNet = publicXrplNetwork();
 import { useWallet } from '@/context/WalletContext';
 import Link from 'next/link';
 import LeftSidebar from '@/components/layout/LeftSidebar';
@@ -421,7 +424,7 @@ export default function ProfilePage() {
                   {copied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
                   {copied ? 'Copied' : 'Copy'}
                 </button>
-                <a href={`https://test.bithomp.com/explorer/${wallet?.address}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-4 py-2 border border-[var(--border-color)] hover:bg-[var(--bg-primary)] rounded-full text-sm transition">
+                <a href={explorerAccountUrl(xrplNet, wallet?.address ?? '')} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-4 py-2 border border-[var(--border-color)] hover:bg-[var(--bg-primary)] rounded-full text-sm transition">
                   <ExternalLink className="w-4 h-4" />
                   Explorer
                 </a>
@@ -436,7 +439,7 @@ export default function ProfilePage() {
             </div>
             <div className="bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-2xl p-5">
               <p className="text-sm text-[var(--text-secondary)] mb-1">Network</p>
-              <p className="text-xl font-semibold text-[var(--brand-primary)]">XRPL Testnet</p>
+              <p className="text-xl font-semibold text-[var(--brand-primary)]">{xrplNet.label}</p>
             </div>
           </div>
 

@@ -1,0 +1,58 @@
+import 'server-only';
+import { parseXrplNetwork, type XrplNetwork } from './xrpl-network';
+
+/**
+ * Server-only typed env reader. Values are read lazily at call time and fail closed
+ * with a clear error, so importing this module never breaks `next build`.
+ * Error messages name the variable, never its value.
+ */
+export class MissingEnvError extends Error {
+  constructor(name: string, detail = 'is not set') {
+    super(`[env] ${name} ${detail}`);
+    this.name = 'MissingEnvError';
+  }
+}
+
+function required(name: string): string {
+  const v = process.env[name];
+  if (!v || !v.trim()) throw new MissingEnvError(name);
+  return v.trim();
+}
+
+export const serverEnv = {
+  sessionSecret(): string {
+    const v = required('SESSION_SECRET');
+    if (v.length < 32) throw new MissingEnvError('SESSION_SECRET', 'must be at least 32 characters');
+    return v;
+  },
+  supabaseUrl(): string {
+    const v = required('SUPABASE_URL');
+    if (!/^https:\/\//.test(v)) throw new MissingEnvError('SUPABASE_URL', 'must be an https URL');
+    return v;
+  },
+  supabaseSecretKey: () => required('SUPABASE_SECRET_KEY'),
+  xummApiKey: () => required('XUMM_API_KEY'),
+  xummApiSecret: () => required('XUMM_API_SECRET'),
+  platformFeeReceiver(): string {
+    const v = required('PLATFORM_FEE_RECEIVER');
+    if (!/^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(v)) {
+      throw new MissingEnvError('PLATFORM_FEE_RECEIVER', 'is not a valid XRPL classic address');
+    }
+    return v;
+  },
+  /** Comma-separated list of exact origins, e.g. "https://www.ursadefi.com,https://ursadefi.com". */
+  appOrigins(): string[] {
+    const list = required('APP_ORIGINS')
+      .split(',')
+      .map((s) => s.trim().replace(/\/+$/, ''))
+      .filter(Boolean);
+    if (list.length === 0) throw new MissingEnvError('APP_ORIGINS', 'has no origins');
+    return list;
+  },
+  xrplNetwork(): XrplNetwork {
+    return parseXrplNetwork(process.env.XRPL_NETWORK);
+  },
+  vercelEnv(): string | undefined {
+    return process.env.VERCEL_ENV;
+  },
+};

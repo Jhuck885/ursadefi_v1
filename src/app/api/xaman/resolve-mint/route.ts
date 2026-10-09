@@ -1,14 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { XummSdk } from 'xumm-sdk';
 import { Client } from 'xrpl';
+import { serverXrplNetwork } from '@/lib/xrpl-network';
 
 const xumm = new XummSdk(
   process.env.XUMM_API_KEY!,
   process.env.XUMM_API_SECRET!
 );
 
-// Mainnet — matches the live fee wallet and real user transactions
-const client = new Client('wss://xrplcluster.com');
+// Node from XRPL_NETWORK (default mainnet: wss://xrplcluster.com)
+const client = new Client(serverXrplNetwork().nodeUrl);
 
 function extractNFTokenID(meta: any): string | null {
   if (!meta) return null;

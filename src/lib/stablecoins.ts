@@ -1,3 +1,4 @@
+// TODO(xrpl-network): issuers below are MAINNET. Testnet issuers are not configured; see src/lib/xrpl-network.ts.
 /**
  * XRPL settlement assets for UrsaDeFi invoices.
  * Native XRP plus issued stablecoins (trustline required).
