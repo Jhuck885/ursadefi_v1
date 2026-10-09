@@ -604,7 +604,7 @@ export default function InvoicesPage() {
             </p>
             <p className="text-sm font-semibold mb-4">
               ${calcPlatformFee(Number(feeFor.subtotal) || Number(feeFor.total) || 0).toFixed(2)}
-              <span className="text-[var(--text-muted)] font-normal"> · 0.15%</span>
+              <span className="text-[var(--text-muted)] font-normal"> · 1%</span>
             </p>
             {feeMsg && <p className="text-xs text-[var(--brand-primary)] mb-4 animate-pulse">{feeMsg}</p>}
             <div className="flex flex-col gap-2">

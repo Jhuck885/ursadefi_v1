@@ -60,7 +60,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
     document.title = 'UrsaDeFi | Non-custodial XRPL Invoicing';
     const content =
-      'UrsaDeFi is free to start \u2014 non-custodial XRPL invoicing built in Dallas, TX. Bill in USD, settle in XRP, keep keys in Xaman. Drafts free. Platform fee 0.15% (min $0.25) on activate. No $50 signup fee.';
+      'UrsaDeFi is free to start \u2014 non-custodial XRPL invoicing built in Dallas, TX. Bill in USD, settle in XRP, keep keys in Xaman. Drafts free. Platform fee 1% (min $0.25) on activate. No $50 signup fee.';
     const existing = document.querySelector('meta[name="description"]');
     if (existing) {
       existing.setAttribute('content', content);

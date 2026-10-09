@@ -10,9 +10,9 @@ export interface Invoice {
   total: number;
   /** Service amount before platform fee */
   subtotal?: number;
-  /** UrsaDeFi platform fee (USD) — max(subtotal × 0.15%, $0.25) */
+  /** UrsaDeFi platform fee (USD) — max(subtotal × 1%, $0.25) */
   platformFee?: number;
-  /** Fee rate applied (e.g. 0.0015) */
+  /** Fee rate applied (e.g. 0.01) */
   feeRate?: number;
   xrpAmount: number;
   receiver: string;

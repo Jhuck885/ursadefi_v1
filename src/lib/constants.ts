@@ -6,8 +6,8 @@ export const MIN_INVOICE_USD = 25;
 /** Minimum USD amount to mint an invoice as XRPL NFT */
 export const MIN_MINT_USD = 50;
 
-/** Platform fee rate (0.15%) */
-export const PLATFORM_FEE_RATE = 0.0015;
+/** Platform fee rate (1%) */
+export const PLATFORM_FEE_RATE = 0.01;
 
 /** Absolute minimum platform fee per paid invoice (USD) */
 export const MIN_PLATFORM_FEE_USD = 0.25;
@@ -25,7 +25,7 @@ export const PLATFORM_FEE_RECEIVER =
 
 /**
  * Calculate platform fee from service subtotal.
- * Fee = max(subtotal × 0.15%, $0.25)
+ * Fee = max(subtotal × 1%, $0.25)
  */
 export function calcPlatformFee(subtotalUsd: number): number {
   const raw = Number(subtotalUsd) || 0;
@@ -35,4 +35,4 @@ export function calcPlatformFee(subtotalUsd: number): number {
 }
 
 /** Fee rate displayed as percent string for invoices */
-export const PLATFORM_FEE_PERCENT_LABEL = '0.15%';
+export const PLATFORM_FEE_PERCENT_LABEL = '1%';

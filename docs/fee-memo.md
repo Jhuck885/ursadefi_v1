@@ -38,7 +38,7 @@ Standard XRPL memo. All three fields are uppercase hex of UTF-8 text:
 | `timestamp`    | ISO 8601 UTC time the fee payload was built (not the ledger close time; use the ledger's `close_time` for that). |
 | `type`         | Always `platform_fee`. |
 
-The fee math (0.15%, min $0.25), amount, destination and currency are unchanged
+The fee math (1%, min $0.25), amount, destination and currency are unchanged
 by the memo. The Payment also still carries the older `platform-fee` memo
 (`{ invoiceId, feeUsd, asset }`) for backward compatibility.
 

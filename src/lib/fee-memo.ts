@@ -1,7 +1,7 @@
 /**
  * Platform fee memo — on-chain record attached to every platform fee Payment.
  *
- * When a creator pays the 0.15% (min $0.25) platform fee via Xaman, the
+ * When a creator pays the 1% (min $0.25) platform fee via Xaman, the
  * Payment carries one XRPL memo built here. It is a public, verifiable
  * receipt per wallet for the future crypto credit tracker. It is NOT used
  * for enforcement — it is proof of what happened.

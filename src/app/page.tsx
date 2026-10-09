@@ -42,7 +42,7 @@ export default function Landing() {
         <p className="text-[var(--text-secondary)] text-base sm:text-lg mb-8 leading-relaxed">
           Non-custodial XRPL invoicing.
           <br />
-          Free drafts. 0.15% when paid. No monthly fee.
+          Free drafts. 1% when paid. No monthly fee.
           <br />
           <span className="text-sm text-[var(--text-muted)]">
             Settle in RLUSD, USDC, or XRP · Tax CSV · Keep your keys

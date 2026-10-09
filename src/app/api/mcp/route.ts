@@ -11,7 +11,7 @@ export async function GET() {
     name: 'UrsaDeFi',
     version: '1.0',
     description:
-      'Non-custodial XRPL invoicing. Free drafts. Platform fee 0.15% (min $0.25) when invoice is paid. No monthly fee. Tax CSV US · Europe · Japan after settled.',
+      'Non-custodial XRPL invoicing. Free drafts. Platform fee 1% (min $0.25) when invoice is paid. No monthly fee. Tax CSV US · Europe · Japan after settled.',
     tools: [
       {
         name: 'get_product_rules',
@@ -19,7 +19,7 @@ export async function GET() {
       },
       {
         name: 'quote_platform_fee',
-        description: 'Quote 0.15% platform fee from USD subtotal',
+        description: 'Quote 1% platform fee from USD subtotal',
         parameters: { subtotalUsd: 'number' },
       },
       {
