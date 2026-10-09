@@ -27,7 +27,12 @@ export const XRPL_MEMOS_MAX_BYTES = 1024;
 export interface PlatformFeeMemoData {
   /** Invoice ID, e.g. "INV-1759871234567" */
   invoice_id: string;
-  /** Creator's XRPL classic address (as known to the app when the fee payload was built) */
+  /**
+   * Creator's XRPL classic address as known to the app (invoice.user_id) when
+   * the fee payload was built. Informational only: it is app-supplied, not
+   * derived from the signature. The transaction's signing `Account` is the
+   * authoritative payer (see resolveFeePayer).
+   */
   wallet: string;
   /** Fee amount exactly as sent on ledger, decimal string, in fee_currency units */
   fee_amount: string;
@@ -118,8 +123,19 @@ export function buildFeeMemo(input: BuildFeeMemoInput): XrplMemo {
   };
 }
 
-/** Decode a platform fee memo (e.g. from a validated tx). Returns null if not ours. */
-export function decodeFeeMemo(memo: XrplMemo['Memo'] | undefined | null): PlatformFeeMemoData | null {
+/**
+ * Decode a platform fee memo (e.g. from a validated tx). Returns null if the
+ * memo is missing or is not a `urn:ursadefi:fee` / `platform_fee` memo.
+ * Throws if a fee memo's hex or JSON is malformed.
+ *
+ * The decoded `wallet` field is unauthenticated: it is written by the app
+ * (invoice.user_id), not taken from the signature, and the ledger does not
+ * check it. Do not use it to attribute the payment; the transaction's signing
+ * `Account` is the payer. Use resolveFeePayer(tx) for attribution.
+ */
+export function decodeFeeMemo(
+  memo: Partial<XrplMemo['Memo']> | undefined | null
+): PlatformFeeMemoData | null {
   if (!memo?.MemoType || !memo.MemoData) return null;
   if (fromMemoHex(memo.MemoType) !== FEE_MEMO_TYPE) return null;
   const parsed = JSON.parse(fromMemoHex(memo.MemoData));
@@ -130,4 +146,51 @@ export function decodeFeeMemo(memo: XrplMemo['Memo'] | undefined | null): Platfo
 export function memoByteSize(memo: XrplMemo): number {
   const m = memo.Memo;
   return (m.MemoType.length + m.MemoData.length + m.MemoFormat.length) / 2;
+}
+
+/** Minimal shape of an XRPL Payment transaction needed to resolve the fee payer. */
+export interface FeePaymentTxLike {
+  /** Signing account of the transaction (authoritative payer). */
+  Account: string;
+  Memos?: Array<{ Memo?: Partial<XrplMemo['Memo']> | null } | null> | null;
+}
+
+export interface FeePayerResolution {
+  /** Always tx.Account, the account that signed the Payment. */
+  payer: string;
+  /** The memo's `wallet` field (informational), or null if there is no fee memo. */
+  memoWallet: string | null;
+  /** True when a fee memo is present and its non-empty `wallet` differs from tx.Account. */
+  mismatch: boolean;
+  /** Decoded fee memo, or null if the tx carries no valid urn:ursadefi:fee memo. */
+  memo: PlatformFeeMemoData | null;
+}
+
+/**
+ * Resolve who paid a platform fee from an XRPL Payment transaction.
+ *
+ * The payer is always the transaction's signing `Account`; the memo's
+ * `wallet` field is never used for attribution. If the memo's `wallet` is set
+ * and differs from `Account`, `mismatch` is true so the credit tracker can
+ * flag the record. Memos that are missing, not fee memos, or malformed (bad
+ * hex or JSON) are skipped; the first valid fee memo is used.
+ */
+export function resolveFeePayer(tx: FeePaymentTxLike): FeePayerResolution {
+  const payer = String(tx.Account);
+  let memo: PlatformFeeMemoData | null = null;
+  for (const entry of tx.Memos ?? []) {
+    try {
+      memo = decodeFeeMemo(entry?.Memo);
+    } catch {
+      memo = null;
+    }
+    if (memo) break;
+  }
+  const memoWallet = memo ? String(memo.wallet ?? '') : null;
+  return {
+    payer,
+    memoWallet,
+    mismatch: memoWallet !== null && memoWallet !== '' && memoWallet !== payer,
+    memo,
+  };
 }

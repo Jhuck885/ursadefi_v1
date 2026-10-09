@@ -32,7 +32,7 @@ Standard XRPL memo. All three fields are uppercase hex of UTF-8 text:
 | Key            | Meaning |
 |----------------|---------|
 | `invoice_id`   | UrsaDeFi invoice ID (`INV-…`) |
-| `wallet`       | Creator's XRPL address as known to the app (`invoice.user_id`). The tx `Account` (the signer) is the authoritative payer. |
+| `wallet`       | Creator's XRPL address as known to the app (`invoice.user_id`). Informational and unauthenticated; the tx `Account` (the signer) is the authoritative payer. See [Trust model](#trust-model). |
 | `fee_amount`   | Fee exactly as sent in the Payment `Amount`, decimal string, in `fee_currency` units. XRP amounts are converted from drops (e.g. `1234567` drops → `"1.234567"`). |
 | `fee_currency` | Asset the fee settled in: `RLUSD` (default), `USDC`, or `XRP` — same as the invoice settlement asset. |
 | `timestamp`    | ISO 8601 UTC time the fee payload was built (not the ledger close time; use the ledger's `close_time` for that). |
@@ -64,13 +64,33 @@ for (const { Memo } of tx.Memos ?? []) {
 ```
 
 To build a per-wallet history, query `account_tx` for the fee receiver (or a
-creator's account) and keep Payments whose memo decodes with `type: "platform_fee"`.
+creator's account), keep Payments whose memo decodes with `type: "platform_fee"`,
+and attribute each one to its signing `Account` (see [Trust model](#trust-model)).
 
-**Trust model (required for the credit tracker).** Memo contents are written by
-the app and are not verified by the ledger; the memo's `wallet` comes from
-client-supplied invoice data. The tracker **must** attribute each fee to the
-transaction's signing `Account` and take the amount from the validated
-transaction metadata's `delivered_amount` (with `TransactionResult` =
-`tesSUCCESS` and `Destination` = the fee receiver), not from the memo's
-`wallet` or `fee_amount` fields. Use the memo only to link the payment to an
-`invoice_id`, and the ledger's `close_time` for when it happened.
+## Trust model
+
+The memo is written by the app and is not verified by the ledger. For the
+credit tracker:
+
+- **The signing `Account` is authoritative.** Attribute each fee to the
+  transaction's `Account` (the account that signed the Payment).
+- **The memo `wallet` is informational.** It comes from app-side invoice data
+  (`invoice.user_id`), not from the signature. Never use it to attribute a fee.
+- **Flag mismatches.** If the memo's `wallet` is set and differs from
+  `Account`, record the fee under `Account` and flag the record for review.
+- **Amounts and times come from the ledger.** Take the amount from the
+  validated transaction metadata's `delivered_amount` (with
+  `TransactionResult` = `tesSUCCESS` and `Destination` = the fee receiver),
+  not from the memo's `fee_amount`, and the time from the ledger's
+  `close_time`. Use the memo to link the payment to an `invoice_id`.
+
+`resolveFeePayer(tx)` in `src/lib/fee-memo.ts` applies the first three rules:
+
+```ts
+import { resolveFeePayer } from '@/lib/fee-memo';
+
+const { payer, memoWallet, mismatch, memo } = resolveFeePayer(tx);
+// payer === tx.Account, always.
+// memo: decoded urn:ursadefi:fee memo, or null (none, not ours, or malformed).
+// mismatch: true if memo.wallet is non-empty and !== tx.Account.
+```

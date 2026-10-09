@@ -8,6 +8,7 @@ import {
   decodeFeeMemo,
   fromMemoHex,
   memoByteSize,
+  resolveFeePayer,
   toMemoHex,
   xrplAmountToDecimal,
 } from './fee-memo';
@@ -149,5 +150,86 @@ describe('XRPL binary codec compatibility', () => {
     expect(() => validate(tx as any)).not.toThrow();
     const decoded = decode(encode(tx as any)) as any;
     expect(decodeFeeMemo(decoded.Memos[0].Memo)).toEqual(decodeFeeMemo(memo.Memo));
+  });
+});
+
+describe('resolveFeePayer — signer Account is authoritative', () => {
+  const OTHER = 'rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh';
+  const legacyMemo = {
+    Memo: {
+      MemoType: toMemoHex('platform-fee'),
+      MemoData: toMemoHex(JSON.stringify({ invoiceId: 'INV-1', feeUsd: 0.25, asset: 'RLUSD' })),
+      MemoFormat: toMemoHex('application/json'),
+    },
+  };
+
+  it('match: memo wallet equals Account, no mismatch', () => {
+    const memo = buildFeeMemo(rlusdInput);
+    const r = resolveFeePayer({ Account: WALLET, Memos: [legacyMemo, memo] });
+    expect(r.payer).toBe(WALLET);
+    expect(r.memoWallet).toBe(WALLET);
+    expect(r.mismatch).toBe(false);
+    expect(r.memo).toEqual(buildFeeMemoData(rlusdInput));
+    expect(r.memo?.fee_currency).toBe('RLUSD');
+  });
+
+  it('mismatch: memo wallet differs from Account, flagged and payer = Account', () => {
+    const memo = buildFeeMemo({ ...rlusdInput, wallet: OTHER });
+    const r = resolveFeePayer({ Account: WALLET, Memos: [memo] });
+    expect(r.payer).toBe(WALLET);
+    expect(r.memoWallet).toBe(OTHER);
+    expect(r.mismatch).toBe(true);
+    expect(r.memo?.invoice_id).toBe(rlusdInput.invoiceId);
+  });
+
+  it('empty memo wallet: payer = Account, not flagged as mismatch', () => {
+    const memo = buildFeeMemo({ ...rlusdInput, wallet: '' });
+    const r = resolveFeePayer({ Account: WALLET, Memos: [memo] });
+    expect(r.payer).toBe(WALLET);
+    expect(r.memoWallet).toBe('');
+    expect(r.mismatch).toBe(false);
+  });
+
+  it('no memos: payer = Account, memo null', () => {
+    for (const tx of [{ Account: WALLET }, { Account: WALLET, Memos: [] }, { Account: WALLET, Memos: null }]) {
+      expect(resolveFeePayer(tx)).toEqual({ payer: WALLET, memoWallet: null, mismatch: false, memo: null });
+    }
+  });
+
+  it('only a non-fee memo: memo null, no mismatch', () => {
+    const r = resolveFeePayer({ Account: WALLET, Memos: [legacyMemo, { Memo: undefined }] });
+    expect(r).toEqual({ payer: WALLET, memoWallet: null, mismatch: false, memo: null });
+  });
+
+  it('fee MemoType with a different JSON type is not treated as a fee memo', () => {
+    const wrongKind = {
+      Memo: {
+        MemoType: toMemoHex(FEE_MEMO_TYPE),
+        MemoData: toMemoHex(JSON.stringify({ ...buildFeeMemoData(rlusdInput), type: 'other' })),
+        MemoFormat: toMemoHex(FEE_MEMO_FORMAT),
+      },
+    };
+    expect(resolveFeePayer({ Account: WALLET, Memos: [wrongKind] }).memo).toBeNull();
+  });
+
+  it('malformed hex or JSON: skipped without throwing, payer = Account', () => {
+    const badHex = { Memo: { MemoType: 'ZZ', MemoData: 'ABC', MemoFormat: toMemoHex(FEE_MEMO_FORMAT) } };
+    const badJson = {
+      Memo: { MemoType: toMemoHex(FEE_MEMO_TYPE), MemoData: toMemoHex('{not json'), MemoFormat: toMemoHex(FEE_MEMO_FORMAT) },
+    };
+    expect(() => decodeFeeMemo(badJson.Memo)).toThrow();
+    const r = resolveFeePayer({ Account: WALLET, Memos: [badHex, badJson] });
+    expect(r).toEqual({ payer: WALLET, memoWallet: null, mismatch: false, memo: null });
+  });
+
+  it('malformed memo before a valid fee memo: valid one is used', () => {
+    const badJson = {
+      Memo: { MemoType: toMemoHex(FEE_MEMO_TYPE), MemoData: toMemoHex('{not json'), MemoFormat: toMemoHex(FEE_MEMO_FORMAT) },
+    };
+    const memo = buildFeeMemo({ ...xrpInput, wallet: OTHER });
+    const r = resolveFeePayer({ Account: WALLET, Memos: [badJson, memo] });
+    expect(r.payer).toBe(WALLET);
+    expect(r.mismatch).toBe(true);
+    expect(r.memo?.fee_currency).toBe('XRP');
   });
 });
