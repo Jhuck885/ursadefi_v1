@@ -10,10 +10,10 @@ import { useToast } from '@/components/ui/Toast';
 import { isDemoWallet } from '@/lib/demo';
 import {
   MIN_INVOICE_USD,
+  validateInvoiceAmount,
   MIN_MINT_USD,
   PLATFORM_FEE_RATE,
   PLATFORM_FEE_PERCENT_LABEL,
-  MIN_PLATFORM_FEE_USD,
   calcPlatformFee,
 } from '@/lib/constants';
 
@@ -185,8 +185,9 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
     }
 
     const serviceAmount = Number(formData.amount) || 0;
-    if (serviceAmount < MIN_INVOICE_USD) {
-      warning(`Minimum invoice amount is $${MIN_INVOICE_USD}`);
+    const amountError = validateInvoiceAmount(serviceAmount);
+    if (amountError) {
+      warning(amountError);
       return null;
     }
 
@@ -264,7 +265,7 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
 
       if (data.next) {
         setMintStatus('Approve platform fee in Xaman...');
-        info(`Approve platform fee of $${data.feeUsd?.toFixed(2) || '0.25'} in Xaman`);
+        info(`Approve platform fee of $${data.feeUsd?.toFixed(2) || '0.00'} in Xaman`);
         window.open(data.next, '_blank');
       }
     } catch (err) {
@@ -562,7 +563,7 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
               {...register('amount', {
                 valueAsNumber: true,
                 required: true,
-                min: { value: MIN_INVOICE_USD, message: `Minimum $${MIN_INVOICE_USD}` },
+                min: { value: MIN_INVOICE_USD, message: `Minimum invoice amount is $${MIN_INVOICE_USD}` },
               })}
               className="w-full bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl px-4 py-3 text-lg font-semibold focus:outline-none focus:border-[var(--brand-primary)]"
             />
@@ -585,7 +586,7 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
             </div>
             <div className="flex justify-between text-[var(--text-secondary)]">
               <span>
-                Platform fee ({PLATFORM_FEE_PERCENT_LABEL}, min ${MIN_PLATFORM_FEE_USD.toFixed(2)}) — paid by you on activate
+                Platform fee ({PLATFORM_FEE_PERCENT_LABEL}) — paid by you on activate
               </span>
               <span className="text-[var(--text-primary)] font-medium">${platformFee.toFixed(2)}</span>
             </div>
@@ -631,7 +632,7 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
         </div>
 
         <div className="text-[10px] text-[var(--text-muted)] text-center leading-relaxed">
-          Free drafts · Platform fee {PLATFORM_FEE_PERCENT_LABEL} (min ${MIN_PLATFORM_FEE_USD.toFixed(2)}) on activate ·
+          Free drafts · Platform fee {PLATFORM_FEE_PERCENT_LABEL} on activate ·
           Min invoice ${MIN_INVOICE_USD} · Optional NFT on ${MIN_MINT_USD}+ invoices only
           {demo ? ' · Demo sandbox (local only)' : ''}
         </div>

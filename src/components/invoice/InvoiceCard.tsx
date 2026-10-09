@@ -341,7 +341,7 @@ export default function InvoiceCard({ invoice }: Props) {
             )}
           </>
         ) : showMintLocked ? (
-          <button onClick={() => info(feeDue ? 'Pay the platform fee on Invoices to settle — then mint unlocks.' : 'Mark Paid on Invoices, pay the 0.15% fee, then mint.')} className="btn-secondary text-xs px-3.5 py-1.5 opacity-70">Mint (settle first)</button>
+          <button onClick={() => info(feeDue ? 'Pay the platform fee on Invoices to settle — then mint unlocks.' : 'Mark Paid on Invoices, pay the 1% fee, then mint.')} className="btn-secondary text-xs px-3.5 py-1.5 opacity-70">Mint (settle first)</button>
         ) : localNftId || mintSigned ? (
           <button onClick={confirmBurn} disabled={isBurning || !localNftId} className="btn-secondary text-xs px-3.5 py-1.5 bg-red-600/10 hover:bg-red-600/20 text-red-400 border-red-500/30 disabled:opacity-50">
             {isBurning ? 'Burning...' : localNftId ? 'Burn NFT' : 'Minted'}

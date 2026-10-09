@@ -48,11 +48,11 @@ const faqs = [
   },
   {
     q: 'What does UrsaDeFi cost?',
-    a: 'The platform fee is 0.15% of the service amount, with a minimum of $0.25 per paid invoice. Draft invoices are free. No monthly subscription. The fee is paid by the invoice creator when the invoice is settled. End clients simply pay the total shown on the invoice.',
+    a: '1% platform fee, minimum invoice $25. The platform fee is 1% of the service amount, with no minimum fee. Draft invoices are free. No monthly subscription. The fee is paid by the invoice creator when the invoice is settled. End clients simply pay the total shown on the invoice.',
   },
   {
     q: 'What are the minimum amounts?',
-    a: 'Minimum invoice (service) amount is $25. Minimum amount to mint an invoice as an XRPL NFT is $50. The platform fee has a floor of $0.25 even when 0.15% would be lower.',
+    a: 'Minimum invoice (service) amount is $25. Minimum amount to mint an invoice as an XRPL NFT is $50. There is no minimum platform fee — it is always 1% (a $25 invoice pays $0.25).',
   },
   {
     q: 'Do I need to create a password?',
@@ -118,7 +118,7 @@ export default function HelpPage() {
               </div>
               <div className="flex flex-col sm:flex-row sm:gap-4">
                 <dt className="text-[var(--text-muted)] sm:w-44 flex-shrink-0">Platform fee</dt>
-                <dd className="text-[var(--text-primary)]">0.15% of service amount (minimum $0.25) when paid — no monthly fee</dd>
+                <dd className="text-[var(--text-primary)]">1% platform fee, minimum invoice $25 — charged when paid, no monthly fee</dd>
               </div>
               <div className="flex flex-col sm:flex-row sm:gap-4">
                 <dt className="text-[var(--text-muted)] sm:w-44 flex-shrink-0">Who pays the fee</dt>
@@ -174,7 +174,7 @@ export default function HelpPage() {
               </li>
               <li className="flex items-start gap-2">
                 <Wallet className="w-4 h-4 mt-1 text-[var(--brand-primary)] flex-shrink-0" />
-                <span>Platform fee 0.15% (minimum $0.25) — paid by the invoice creator when the invoice is paid</span>
+                <span>1% platform fee, minimum invoice $25 — paid by the invoice creator when the invoice is paid</span>
               </li>
               <li className="flex items-start gap-2">
                 <FileText className="w-4 h-4 mt-1 text-[var(--brand-primary)] flex-shrink-0" />
@@ -213,10 +213,10 @@ export default function HelpPage() {
               </div>
 
               <div className="border border-[var(--border-color)] rounded-xl p-4">
-                <p className="font-medium text-[var(--text-primary)] mb-1">Platform fee floor — $0.25</p>
+                <p className="font-medium text-[var(--text-primary)] mb-1">Platform fee — 1%, no minimum fee</p>
                 <p className="text-sm">
-                  The fee is 0.15% of the service amount, but never less than $0.25 per paid invoice.
-                  The $0.25 minimum keeps fee collection practical without raising the rate for larger invoices.
+                  The fee is exactly 1% of the service amount, rounded to the cent. Because invoices start at $25,
+                  the smallest fee is $0.25.
                 </p>
               </div>
             </div>
@@ -292,8 +292,8 @@ export default function HelpPage() {
             <div>
               <h3 className="text-lg font-semibold text-[var(--text-primary)] mb-2">2. Fee model</h3>
               <p className="mb-3">
-                Platform fee: <strong className="text-[var(--text-primary)]">0.15%</strong> of the service amount
-                (minimum <strong className="text-[var(--text-primary)]">$0.25</strong> per paid invoice).
+                Platform fee: <strong className="text-[var(--text-primary)]">1%</strong> of the service amount
+                (no minimum fee; minimum invoice <strong className="text-[var(--text-primary)]">$25</strong>).
               </p>
               <ul className="list-disc pl-5 space-y-1">
                 <li>Draft invoices are free.</li>
@@ -377,7 +377,7 @@ export default function HelpPage() {
               </div>
               <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
                 Create invoices from the Dashboard. Drafts are free. When the client pays, settle the
-                0.15% platform fee in Xaman. Tax CSV and mint unlock after settled.
+                1% platform fee in Xaman. Tax CSV and mint unlock after settled.
               </p>
             </div>
 
@@ -454,7 +454,7 @@ export default function HelpPage() {
         </div>
 
         <p className="text-center text-xs text-[var(--text-muted)] mt-10">
-          UrsaDeFi · Dallas, TX · Non-custodial XRPL invoicing · Platform fee 0.15% (min $0.25)
+          UrsaDeFi · Dallas, TX · Non-custodial XRPL invoicing · 1% platform fee, minimum invoice $25
         </p>
       </div>
     </div>

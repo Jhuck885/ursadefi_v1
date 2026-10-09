@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { XummSdk } from 'xumm-sdk';
+import { validateInvoiceAmount } from '@/lib/constants';
 import { getAsset, toXrplAmount, isIssued, type AssetId } from '@/lib/stablecoins';
 
 const xumm = new XummSdk(
@@ -24,6 +25,13 @@ export async function POST(request: NextRequest) {
     }
     if (!Number.isFinite(amount) || amount <= 0) {
       return NextResponse.json({ error: 'Invalid amount' }, { status: 400 });
+    }
+    // Minimum invoice is checked on the service subtotal (before platform fee).
+    // Falls back to the payment amount when an older client doesn't send subtotal.
+    const subtotalUsd = Number(body.subtotal ?? amount);
+    const amountError = validateInvoiceAmount(subtotalUsd);
+    if (amountError) {
+      return NextResponse.json({ error: amountError }, { status: 400 });
     }
 
     const asset = getAsset(assetId);

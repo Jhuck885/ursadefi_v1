@@ -276,7 +276,7 @@ export default function ReportsPage() {
   const requireSettledOrAlert = (): boolean => {
     if (settledYearInvoices.length === 0) {
       alert(
-        'No settled invoices for this year. Pay the platform fee (0.15%) on paid invoices to unlock tax CSV export. No monthly fee — fee only when paid.'
+        'No settled invoices for this year. Pay the platform fee (1%) on paid invoices to unlock tax CSV export. No monthly fee — fee only when paid.'
       );
       return false;
     }
