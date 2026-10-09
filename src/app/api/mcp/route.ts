@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { calcPlatformFee, PLATFORM_FEE_PERCENT_LABEL, MIN_PLATFORM_FEE_USD } from '@/lib/constants';
+import { calcPlatformFee, PLATFORM_FEE_PERCENT_LABEL, MIN_INVOICE_AMOUNT_USD, validateInvoiceAmount } from '@/lib/constants';
 import { canUsePlatformFeatures, isSettled, isPaidFeeDue, statusLabel } from '@/lib/invoice-status';
 
 /**
@@ -11,7 +11,7 @@ export async function GET() {
     name: 'UrsaDeFi',
     version: '1.0',
     description:
-      'Non-custodial XRPL invoicing. Free drafts. Platform fee 1% (min $0.25) when invoice is paid. No monthly fee. Tax CSV US · Europe · Japan after settled.',
+      'Non-custodial XRPL invoicing. Free drafts. 1% platform fee, minimum invoice $25. Fee charged when invoice is paid. No monthly fee. Tax CSV US · Europe · Japan after settled.',
     tools: [
       {
         name: 'get_product_rules',
@@ -47,7 +47,8 @@ export async function POST(request: NextRequest) {
           non_custodial: true,
           monthly_fee: false,
           platform_fee_rate: PLATFORM_FEE_PERCENT_LABEL,
-          platform_fee_min_usd: MIN_PLATFORM_FEE_USD,
+          platform_fee_min_usd: null,
+          min_invoice_usd: MIN_INVOICE_AMOUNT_USD,
           fee_when: 'client_paid',
           unlock_on_settled: ['tax_csv', 'mint_nft'],
           tax_regions: ['US', 'Europe', 'Japan'],
@@ -62,7 +63,8 @@ export async function POST(request: NextRequest) {
           subtotalUsd: subtotal,
           feeUsd: fee,
           rate: PLATFORM_FEE_PERCENT_LABEL,
-          minUsd: MIN_PLATFORM_FEE_USD,
+          minInvoiceUsd: MIN_INVOICE_AMOUNT_USD,
+          invoiceAmountError: validateInvoiceAmount(subtotal),
           note: 'Fee due after client pays; unlocks tax CSV and mint',
         });
       }

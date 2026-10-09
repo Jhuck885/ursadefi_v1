@@ -11,7 +11,7 @@ Bill in USD · settle in RLUSD (default), USDC or XRP · keys stay in [Xaman](ht
 
 - Create invoices and clients
 - Connect with Xaman (no passwords; non-custodial)
-- Platform fee **1%** (minimum **$0.25**) when an invoice is settled
+- **1% platform fee, minimum invoice $25** — fee charged when an invoice is settled
 - Optional mint of paid invoices as XRPL NFTs (minimum **$50** service amount)
 - Regional tax-oriented CSV helpers (US / Europe / Japan) on the Reports page
 - Demo mode for UI exploration without a real wallet
@@ -57,7 +57,7 @@ Defined in `src/lib/constants.ts`:
 
 - Min invoice: **$25**
 - Min mint: **$50**
-- Fee: **1%**, floor **$0.25**
+- Fee: **1%** of the service subtotal (no minimum fee)
 
 ## Platform fee memo (on-chain record)
 

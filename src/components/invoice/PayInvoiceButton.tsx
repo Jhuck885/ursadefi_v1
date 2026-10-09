@@ -77,6 +77,7 @@ export default function PayInvoiceButton({ invoice }: Props) {
           invoiceId: invoice.id,
           destination,
           amount,
+          subtotal: invoice.subtotal,
           assetId,
         }),
       });

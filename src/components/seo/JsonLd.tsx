@@ -31,18 +31,16 @@ export default function JsonLd() {
         operatingSystem: 'Web',
         url: 'https://ursadefi.com',
         description:
-          'Non-custodial XRPL invoicing. Free drafts. Platform fee 1% (minimum $0.25) only when an invoice is paid — no monthly subscription. Tax CSV for US, Europe, and Japan and NFT mint unlock after the platform fee is paid. Keys stay in Xaman.',
+          'Non-custodial XRPL invoicing. Free drafts. 1% platform fee, minimum invoice $25. Fee charged only when an invoice is paid — no monthly subscription. Tax CSV for US, Europe, and Japan and NFT mint unlock after the platform fee is paid. Keys stay in Xaman.',
         offers: {
           '@type': 'Offer',
-          price: '0.25',
-          priceCurrency: 'USD',
           description:
-            'Platform fee of 1% of service amount (minimum $0.25) when the invoice is paid. Drafts are free. No monthly fee. Tax export and mint unlock only after fee is paid.',
+            '1% platform fee, minimum invoice $25. The fee is 1% of the service amount, charged when the invoice is paid. Drafts are free. No monthly fee. Tax export and mint unlock only after fee is paid.',
         },
         featureList: [
           'Non-custodial XRPL invoicing',
           'Free drafts — no monthly fee',
-          '1% platform fee when invoice is paid (min $0.25)',
+          '1% platform fee, minimum invoice $25',
           'Tax CSV unlock after platform fee: US · Europe · Japan',
           'Optional XRPL NFT minting after settled',
           'Xaman wallet integration',
@@ -75,7 +73,7 @@ export default function JsonLd() {
             name: 'What does UrsaDeFi cost?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'No monthly fee. Draft invoices are free. When an invoice is paid, the platform fee is 1% of the service amount (minimum $0.25), paid by the invoice creator in Xaman. Tax CSV export and NFT mint unlock only after that fee is paid.',
+              text: 'No monthly fee. Draft invoices are free. When an invoice is paid, the platform fee is 1% of the service amount (minimum invoice $25), paid by the invoice creator in Xaman. Tax CSV export and NFT mint unlock only after that fee is paid.',
             },
           },
           {

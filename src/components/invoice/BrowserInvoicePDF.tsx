@@ -1,6 +1,6 @@
 'use client';
 import { Invoice } from '@/types';
-import { calcPlatformFee, PLATFORM_FEE_PERCENT_LABEL, MIN_PLATFORM_FEE_USD } from '@/lib/constants';
+import { calcPlatformFee, PLATFORM_FEE_PERCENT_LABEL } from '@/lib/constants';
 
 interface CompanyProfile {
   username?: string;
@@ -358,7 +358,7 @@ export default function BrowserInvoicePDF({
       <tr>
         <td>
           UrsaDeFi platform fee
-          <div class="muted">${PLATFORM_FEE_PERCENT_LABEL} of services (minimum $${MIN_PLATFORM_FEE_USD.toFixed(2)}) — processing & XRPL settlement</div>
+          <div class="muted">${PLATFORM_FEE_PERCENT_LABEL} of services — processing & XRPL settlement</div>
         </td>
         <td class="right">1</td>
         <td class="right">$${platformFee.toFixed(2)}</td>
@@ -396,7 +396,7 @@ export default function BrowserInvoicePDF({
   <div class="footer-text">
     Make all checks payable to ${companyName}.
     Total due in 15 days. Overdue accounts subject to a service charge of 1% per month.<br>
-    Platform fee is collected by UrsaDeFi for non-custodial XRPL invoicing & settlement (${PLATFORM_FEE_PERCENT_LABEL}, min $${MIN_PLATFORM_FEE_USD.toFixed(2)}).<br>
+    Platform fee is collected by UrsaDeFi for non-custodial XRPL invoicing & settlement (${PLATFORM_FEE_PERCENT_LABEL}).<br>
     <strong>THANK YOU FOR YOUR BUSINESS!</strong>
   </div>
 

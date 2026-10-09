@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { XummSdk } from 'xumm-sdk';
-import { PLATFORM_FEE_RECEIVER, calcPlatformFee } from '@/lib/constants';
+import { PLATFORM_FEE_RECEIVER, calcPlatformFee, validateInvoiceAmount } from '@/lib/constants';
 import { getAsset, toXrplAmount, type AssetId } from '@/lib/stablecoins';
 import { buildFeeMemo } from '@/lib/fee-memo';
 
@@ -30,6 +30,10 @@ export async function POST(request: NextRequest) {
     }
 
     const subtotal = Number(invoice.subtotal) || Number(invoice.total) || 0;
+    const amountError = validateInvoiceAmount(subtotal);
+    if (amountError) {
+      return NextResponse.json({ error: amountError }, { status: 400 });
+    }
     const feeUsd = calcPlatformFee(subtotal);
 
     if (feeUsd <= 0) {
