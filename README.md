@@ -2,7 +2,7 @@
 
 Non-custodial XRPL invoicing for freelancers and small businesses.
 
-Bill in USD · settle in XRP · keys stay in [Xaman](https://xaman.app) · optional invoice NFTs on the XRP Ledger.
+Bill in USD · settle in RLUSD (default), USDC or XRP · keys stay in [Xaman](https://xaman.app) · optional invoice NFTs on the XRP Ledger.
 
 **License:** [AGPL-3.0](./LICENSE)  
 **Status:** early public / pre-1.0 — usable, still hardening
@@ -58,6 +58,14 @@ Defined in `src/lib/constants.ts`:
 - Min invoice: **$25**
 - Min mint: **$50**
 - Fee: **0.15%**, floor **$0.25**
+
+## Platform fee memo (on-chain record)
+
+Every platform fee Payment carries an XRPL memo with `MemoType` `urn:ursadefi:fee`, `MemoFormat` `application/json`, and hex-encoded JSON `MemoData`: `invoice_id`, `wallet`, `fee_amount`, `fee_currency`, `timestamp` (ISO 8601 UTC), `type: "platform_fee"`. It is the public, verifiable fee history per wallet for the future credit tracker — proof only, no enforcement. Fields and decoding: [`docs/fee-memo.md`](./docs/fee-memo.md).
+
+## Maintainer notes
+
+Open maintenance items from the 2026-10-07 review (by file): [`docs/REVIEW-NOTES-2026-10-07.md`](./docs/REVIEW-NOTES-2026-10-07.md).
 
 ## Open source model
 

@@ -45,6 +45,8 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
   const { success, error, warning, info } = useToast();
   const [loading, setLoading] = useState(false);
   const [mintStatus, setMintStatus] = useState<string | null>(null);
+  // TODO(review 2026-10-07): fixed placeholder XRP/USD rate. XRP invoices should use a live,
+  // time-stamped rate from a named price source. See docs/REVIEW-NOTES-2026-10-07.md.
   const [xrpRate] = useState(2.45);
   const [clients, setClients] = useState<Client[]>([]);
   const [selectedClientId, setSelectedClientId] = useState('');
@@ -63,6 +65,9 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
       amount: 0,
       total: 0,
       xrpAmount: 0,
+      // TODO(review 2026-10-07): the form has no payout-address input, so this env default
+      // (empty when unset) is what gets saved. Default to the creator's connected wallet
+      // with an editable, validated field.
       receiver: process.env.NEXT_PUBLIC_XRPL_RECEIVER_ADDRESS || '',
       dueDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
     }

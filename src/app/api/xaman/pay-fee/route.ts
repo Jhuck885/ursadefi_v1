@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { XummSdk } from 'xumm-sdk';
 import { PLATFORM_FEE_RECEIVER, calcPlatformFee } from '@/lib/constants';
 import { getAsset, toXrplAmount, type AssetId } from '@/lib/stablecoins';
+import { buildFeeMemo } from '@/lib/fee-memo';
 
 const xumm = new XummSdk(
   process.env.XUMM_API_KEY!,
@@ -48,6 +49,7 @@ export async function POST(request: NextRequest) {
       } else if (Number(invoice.xrpAmount) > 0 && Number(invoice.total) > 0) {
         xrpPerUsd = Number(invoice.xrpAmount) / Number(invoice.total);
       } else {
+        // TODO(review 2026-10-07): fixed fallback rate; replace with a live, time-stamped price.
         xrpPerUsd = 0.4;
       }
       const feeXrp = parseFloat((feeUsd * xrpPerUsd).toFixed(6));
@@ -60,6 +62,16 @@ export async function POST(request: NextRequest) {
       xrplAmount = toXrplAmount(asset.id, feeUsd) as any;
       feeDisplay = `${feeUsd.toFixed(2)} ${asset.symbol}`;
     }
+
+    // On-chain fee record (urn:ursadefi:fee) for the future credit tracker.
+    // Proof only, no enforcement. See docs/fee-memo.md.
+    // fee_amount/fee_currency mirror the Amount actually sent (RLUSD by default).
+    const feeMemo = buildFeeMemo({
+      invoiceId: String(invoice.id),
+      wallet: String(invoice.user_id || ''),
+      amount: xrplAmount,
+      currency: asset.symbol,
+    });
 
     let payload;
     try {
@@ -85,6 +97,7 @@ export async function POST(request: NextRequest) {
                   .toUpperCase(),
               },
             },
+            feeMemo,
           ],
         },
         options: { submit: true },

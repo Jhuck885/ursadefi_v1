@@ -18,6 +18,9 @@ export interface IssuedAsset {
   notes: string;
 }
 
+// NOTE(review 2026-10-07): issuer addresses below match Ripple's RLUSD and Circle's USDC
+// documentation. The "NYDFS-regulated" wording in ASSETS.RLUSD.notes was not verified.
+
 /** Ripple USD — official XRPL issuer */
 export const RLUSD_ISSUER = 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De';
 export const RLUSD_CURRENCY_HEX = '524C555344000000000000000000000000000000';
@@ -73,7 +76,11 @@ export function isIssued(id?: string | null): boolean {
   return getAsset(id).kind === 'issued';
 }
 
-/** XRPL Payment Amount field */
+/**
+ * XRPL Payment Amount field.
+ * NOTE(review 2026-10-07): values are rounded via floating point (toFixed to 6 decimals),
+ * and native XRP has a 1-drop floor. Fine at current sizes; consider string/decimal math.
+ */
 export function toXrplAmount(assetId: AssetId, value: number | string) {
   const asset = getAsset(assetId);
   const v = typeof value === 'number' ? value.toFixed(asset.decimals) : String(value);
