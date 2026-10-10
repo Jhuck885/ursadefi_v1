@@ -68,11 +68,16 @@ export function verifyLedgerTx(r: Record<string, any> | null | undefined, e: Led
   const d = meta.delivered_amount;
   if (d === undefined || d === null || d === 'unavailable') return { ok: false, reason: 'delivered amount unavailable' };
   if (typeof d === 'string') {
+    // XRP delivered_amount must be an integer drops string; "unavailable" or anything else is rejected.
+    if (!/^[0-9]{1,17}$/.test(d)) return { ok: false, reason: 'delivered amount not a valid XRP amount' };
     const xrp = Number(d) / 1e6;
     if (!e.xrpUsd || !(e.xrpUsd > 0)) return { ok: false, reason: 'no XRP price', pending: true };
     const expected = e.usd / e.xrpUsd;
     if (!(xrp > 0) || Math.abs(xrp - expected) / expected > XRP_TOLERANCE) return { ok: false, reason: 'wrong delivered amount' };
     return { ok: true, txid: e.txid.toUpperCase(), asset: 'XRP' };
+  }
+  if (typeof d !== 'object' || Array.isArray(d) || typeof d.value !== 'string' || typeof d.currency !== 'string' || typeof d.issuer !== 'string') {
+    return { ok: false, reason: 'delivered amount not a valid amount' };
   }
   const cur = String(d?.currency || '').toUpperCase();
   const iss = String(d?.issuer || '');

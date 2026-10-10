@@ -336,6 +336,14 @@ describe('server-verified payment (verify-payment)', () => {
     originOk = false;
     expect((await POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-B' }) as any)).status).toBe(403);
   });
+  it('verifyLedgerTx rejects "unavailable" and other non-amount delivered_amount values', () => {
+    const e = { txid: TXID, invoiceId: 'INV-B', destination: B, usd: 40.4, xrpUsd: 2, memoType: 'ursadefi-invoice' as const };
+    for (const bad of ['unavailable', '20.2', '1e7', '', '-5', 42, [], {}, { currency: RLUSD_CURRENCY_HEX, issuer: RLUSD_ISSUER, value: 40.4 }]) {
+      const v = verifyLedgerTx(ledger({ delivered: bad }), e);
+      expect(v.ok, JSON.stringify(bad)).toBe(false);
+      expect((v as any).pending, JSON.stringify(bad)).toBeFalsy();
+    }
+  });
   it('verifyLedgerTx: XRP delivered drops within tolerance; uses delivered_amount not Amount', () => {
     const e = { txid: TXID, invoiceId: 'INV-B', destination: B, usd: 40.4, xrpUsd: 2, memoType: 'ursadefi-invoice' as const };
     const l: any = ledger({ delivered: String(20.2 * 1e6) });
