@@ -24,6 +24,7 @@ type Row = Record<string, any>;
 const T: Record<string, Row[]> = { invoices: [], clients: [], profiles: [] };
 const dbCalls: string[] = [];
 let missingFeeCol = true;
+let missingAvatarCol = false;
 function q(table: string) {
   const f: ((r: Row) => boolean)[] = [];
   let op: 'select' | 'insert' | 'update' | 'delete' | 'upsert' = 'select';
@@ -36,6 +37,8 @@ function q(table: string) {
       if ((op === 'update' && p && ['fee_paid_at', 'payment_tx_hash', 'fee_tx_hash'].some((c) => c in p)) || (op === 'select' && selCols.includes('fee_paid_at')))
         return { data: null, error: { code: '42703', message: 'column does not exist' } };
     }
+    if (missingAvatarCol && table === 'profiles' && op === 'upsert' && payload && 'avatar' in payload)
+      return { data: null, error: { code: 'PGRST204', message: "Could not find the 'avatar' column" } };
     if (op === 'select') return { data: rows(), error: null };
     if (op === 'insert') {
       const ins = (payload as Row[]).map((r) => ({ id: r.id ?? `c${T[table].length + 1}`, created_at: new Date().toISOString(), ...r }));
@@ -160,6 +163,7 @@ beforeEach(() => {
   sessionWallet = null;
   originOk = true;
   missingFeeCol = true;
+  missingAvatarCol = false;
   dbCalls.length = 0;
   create.mockClear();
   T.invoices = [
@@ -265,6 +269,31 @@ describe('profile data route', () => {
     await PUT(req('PUT', '/x', { wallet_address: B, company_name: 'Alice Co' }));
     expect(T.profiles.find((p) => p.wallet_address === B)!.company_name).toBe('Bob Co');
     expect(T.profiles.find((p) => p.wallet_address === A)!.company_name).toBe('Alice Co');
+  });
+});
+
+describe('profile avatar (0007)', () => {
+  it('saves a whitelisted preset for the session wallet only; rejects unknown ids', async () => {
+    const { GET, PUT } = await import('../../app/api/data/profile/route');
+    expect((await PUT(req('PUT', '/x', { avatar: 'bear-blue' }))).status).toBe(401);
+    sessionWallet = A;
+    expect((await PUT(req('PUT', '/x', { avatar: 'bear-blue', wallet_address: B }))).status).toBe(200);
+    expect(T.profiles.find((p) => p.wallet_address === A)!.avatar).toBe('bear-blue');
+    expect(T.profiles.find((p) => p.wallet_address === B)!.avatar).toBeUndefined();
+    expect((await (await GET(req('GET', '/x'))).json()).data.avatar).toBe('bear-blue');
+    for (const bad of ['https://evil.example/x.png', 'BEAR', 'bear-pink', 42, { id: 'bear' }]) {
+      expect((await PUT(req('PUT', '/x', { avatar: bad }))).status).toBe(400);
+    }
+    expect(T.profiles.find((p) => p.wallet_address === A)!.avatar).toBe('bear-blue');
+    expect((await PUT(req('PUT', '/x', { avatar: null }))).status).toBe(200);
+    expect(T.profiles.find((p) => p.wallet_address === A)!.avatar).toBeNull();
+  });
+  it('0007 not applied: avatar save is 503, other profile saves still work', async () => {
+    const { PUT } = await import('../../app/api/data/profile/route');
+    sessionWallet = A;
+    missingAvatarCol = true;
+    expect((await PUT(req('PUT', '/x', { avatar: 'bear-gold' }))).status).toBe(503);
+    expect((await PUT(req('PUT', '/x', { company_name: 'Alice Co' }))).status).toBe(200);
   });
 });
 

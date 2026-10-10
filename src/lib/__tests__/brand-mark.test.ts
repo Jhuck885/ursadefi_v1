@@ -13,9 +13,9 @@ describe('header bear mark', () => {
     expect(css).toMatch(/\.dark \.brand-mark \{\s*background-color: #fff;/);
   });
   it('header and sidebar no longer use the black-square raster', () => {
-    for (const f of ['src/components/layout/ClientShell.tsx', 'src/components/layout/LeftSidebar.tsx']) {
+    for (const [f, tag] of [['src/components/layout/ClientShell.tsx', '<BrandMark'], ['src/components/layout/LeftSidebar.tsx', '<WalletBox'], ['src/components/profile/Avatar.tsx', '<BrandMark']]) {
       const s = readFileSync(f, 'utf8');
-      expect(s).toContain('<BrandMark');
+      expect(s).toContain(tag);
       expect(s).not.toContain('/ursa-logo.png');
     }
   });

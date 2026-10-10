@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import BrandMark from '@/components/layout/BrandMark';
+import WalletBox from '@/components/profile/WalletBox';
+import { useAvatar } from '@/components/profile/useAvatar';
 import { usePathname } from 'next/navigation';
 import { Home, FileText, Users, BarChart3, Settings, User, LogOut, Receipt } from 'lucide-react';
 import { useWallet } from '@/context/WalletContext';
@@ -19,6 +20,7 @@ const navItems = [
 export default function LeftSidebar() {
   const { wallet, disconnect, isConnected } = useWallet();
   const pathname = usePathname();
+  const avatar = useAvatar(isConnected ? wallet?.address : null);
 
   const shortAddress = wallet?.address
     ? `${wallet.address.slice(0, 6)}...${wallet.address.slice(-4)}`
@@ -29,14 +31,7 @@ export default function LeftSidebar() {
   return (
     <div className="flex flex-col h-full w-full text-[var(--text-primary)]">
       <div className="p-6 border-b border-[var(--border-color)]">
-        <div className="flex items-center gap-3 logo-wrapper">
-          <BrandMark className="h-8 w-8" />
-        </div>
-        {isConnected && shortAddress && (
-          <div className="mt-2 text-xs text-emerald-400 flex items-center gap-1">
-            ● Connected {shortAddress}
-          </div>
-        )}
+        <WalletBox avatar={avatar} shortAddress={isConnected ? shortAddress : null} />
       </div>
 
       <nav className="flex-1 p-4 space-y-1">
