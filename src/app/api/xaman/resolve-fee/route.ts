@@ -7,7 +7,7 @@ import { getOwnedInvoice, isFeePaid, markFeePaidVerified } from '@/lib/dal/invoi
 import { checkAmounts, isFeePayableStatus } from '@/lib/dal/pay-math';
 import { txidFromPayload, verifyLedgerTx } from '@/lib/dal/verify-payload';
 import { fetchLedgerTx } from '@/lib/xrpl-tx';
-import { decodeFeeQuote, isStaleXrpQuote } from '@/lib/fee-quote';
+import { decodeFeeQuote, isStaleXrpQuote, signedAtMs } from '@/lib/fee-quote';
 
 /**
  * Poll a pay-fee payload for the signed-in owner's invoice. Settles (status settled +
@@ -48,12 +48,6 @@ export async function POST(request: NextRequest) {
     if (!q || q.feeCents !== a.feeCents) {
       return NextResponse.json({ error: 'This payment request does not match the invoice fee' }, { status: 422 });
     }
-    if (isStaleXrpQuote(q)) {
-      return NextResponse.json(
-        { error: 'This XRP fee quote is more than 15 minutes old. Start the fee payment again to get a fresh quote.', stale: true },
-        { status: 409 }
-      );
-    }
     const x = txidFromPayload(payloadData);
     if (!x.ok) {
       return NextResponse.json({ signed: false, settled: false, expired: x.reason === 'expired', reason: x.reason });
@@ -73,6 +67,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { signed: true, settled: false, expired: false, pending: !!v.pending, reason: v.reason },
         { status: v.pending ? 202 : 422 }
+      );
+    }
+    // XRP quote age is measured at signing (Xaman resolved_at, else ledger close time), never at check time.
+    if (isStaleXrpQuote(q, signedAtMs(payloadData, ledger))) {
+      return NextResponse.json(
+        { error: 'This XRP fee quote was signed more than 15 minutes after it was made, or its signing time is unknown. Start the fee payment again to get a fresh quote.', stale: true },
+        { status: 409 }
       );
     }
     await markFeePaidVerified(owned.wallet, owned.row, v.txid, v.asset === 'XRP' ? 'XRP' : 'RLUSD');

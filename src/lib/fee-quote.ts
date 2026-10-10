@@ -34,9 +34,32 @@ export interface FeeQuoteBlob {
 export const XRP_QUOTE_MAX_AGE_MS = 15 * 60_000;
 export const FEE_PAYLOAD_EXPIRE_MIN = 10;
 
-/** true if an XRP quote is too old to settle against (RLUSD quotes don't depend on a price). */
-export function isStaleXrpQuote(q: FeeQuoteBlob, now = Date.now()): boolean {
-  return q.asset === 'XRP' && !(now - q.quotedAt <= XRP_QUOTE_MAX_AGE_MS);
+const RIPPLE_EPOCH_S = 946684800;
+
+/**
+ * When the fee was signed: Xaman's response.resolved_at, else the validated tx's ledger close
+ * time (close_time_iso, else close_time/date in Ripple-epoch seconds). null if none is usable.
+ */
+export function signedAtMs(payload: any, ledger: any): number | null {
+  const iso = (v: unknown) => (typeof v === 'string' && Number.isFinite(Date.parse(v)) ? Date.parse(v) : null);
+  const r = iso(payload?.response?.resolved_at);
+  if (r !== null) return r;
+  const tx = ledger && typeof ledger === 'object' ? ledger : {};
+  const c = iso(tx.close_time_iso ?? tx.tx_json?.close_time_iso);
+  if (c !== null) return c;
+  const secs = tx.close_time ?? tx.date ?? tx.tx_json?.date;
+  return typeof secs === 'number' && Number.isFinite(secs) ? (secs + RIPPLE_EPOCH_S) * 1000 : null;
+}
+
+/**
+ * true if an XRP quote was SIGNED more than 15 min after it was made. Measured at signing, not at
+ * check time, so a fee already paid on time is never refused later. No usable signing time: fail
+ * closed (stale). RLUSD quotes don't depend on a price and are never stale.
+ */
+export function isStaleXrpQuote(q: FeeQuoteBlob, signedAt: number | null): boolean {
+  if (q.asset !== 'XRP') return false;
+  if (signedAt === null) return true;
+  return signedAt - q.quotedAt > XRP_QUOTE_MAX_AGE_MS;
 }
 
 export function encodeFeeQuote(q: FeeQuoteBlob): Record<string, unknown> {

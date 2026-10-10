@@ -479,7 +479,9 @@ describe('resolve-fee checks the quoted fee asset', () => {
   const blob = (q: any = {}) => ({ kind: 'platform-fee', invoiceId: 'INV-AFEE', asset: 'RLUSD', feeCents: 100, quotedAt: Date.now(), ...q });
   const run = async (ledgerOver: any, q: any = {}) => {
     sessionWallet = A;
-    xamanPayload = { ...payload({ dest: FEE_RX, value: '1', memoType: 'platform-fee', memo: 'INV-AFEE', ...ledgerOver }), custom_meta: { blob: blob(q) } };
+    const x: any = payload({ dest: FEE_RX, value: '1', memoType: 'platform-fee', memo: 'INV-AFEE', ...ledgerOver });
+    x.response.resolved_at = new Date().toISOString(); // signed just now
+    xamanPayload = { ...x, custom_meta: { blob: blob(q) } };
     const rf = await import('../../app/api/xaman/resolve-fee/route');
     const res = await rf.POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-AFEE', payToken: TOK }) as any);
     return { status: res.status, body: await res.json(), row: T.invoices.find((r) => r.id === 'INV-AFEE')! };
@@ -513,13 +515,41 @@ describe('resolve-fee checks the quoted fee asset', () => {
     expect(r.body.reason).toBe('underpaid');
     expect(r.row.status).toBe('paid_fee_due');
   });
-  it('an XRP quote resolved more than 15 minutes later is refused as stale; RLUSD quotes are not', async () => {
-    const old = Date.now() - 16 * 60_000;
-    const r = await run({ delivered: '2000000' }, { asset: 'XRP', drops: 2_000_000, quotedAt: old });
+  // XRP quote age is measured at signing. Quote made 60 min ago, checked now.
+  const xrpAt = async (signedMinAfterQuote: number | null, where: 'xaman' | 'iso' | 'ripple') => {
+    const quotedAt = Date.now() - 60 * 60_000;
+    const signedAt = signedMinAfterQuote === null ? null : quotedAt + signedMinAfterQuote * 60_000;
+    sessionWallet = A;
+    const l: any = ledger({ dest: FEE_RX, value: '1', memoType: 'platform-fee', memo: 'INV-AFEE', delivered: '2000000' });
+    if (signedAt !== null && where === 'iso') l.close_time_iso = new Date(signedAt).toISOString();
+    if (signedAt !== null && where === 'ripple') l.close_time = Math.floor(signedAt / 1000) - 946684800;
+    ledgerTx = l;
+    const x: any = xaman(true);
+    if (signedAt !== null && where === 'xaman') x.response.resolved_at = new Date(signedAt).toISOString();
+    xamanPayload = { ...x, custom_meta: { blob: blob({ asset: 'XRP', drops: 2_000_000, quotedAt }) } };
+    const rf = await import('../../app/api/xaman/resolve-fee/route');
+    const res = await rf.POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-AFEE', payToken: TOK }) as any);
+    return { status: res.status, body: await res.json(), row: T.invoices.find((r) => r.id === 'INV-AFEE')! };
+  };
+  it('XRP signed 9 min after the quote and checked 60 min later passes (Xaman resolved_at)', async () => {
+    expect((await xrpAt(9, 'xaman')).status).toBe(200);
+  });
+  it('XRP signing time can come from ledger close_time_iso or Ripple-epoch close_time', async () => {
+    expect((await xrpAt(9, 'iso')).status).toBe(200);
+  });
+  it('XRP signed at 9 min via Ripple-epoch close_time passes', async () => {
+    expect((await xrpAt(9, 'ripple')).status).toBe(200);
+  });
+  it('XRP signed 16 min after the quote is refused as stale', async () => {
+    const r = await xrpAt(16, 'xaman');
     expect(r.status).toBe(409);
     expect(r.body.error).toMatch(/fresh quote/);
     expect(r.row.status).toBe('paid_fee_due');
-    expect((await run({ delivered: '2000000' }, { asset: 'XRP', drops: 2_000_000, quotedAt: Date.now() - 14 * 60_000 })).status).toBe(200);
+  });
+  it('XRP with no signing time available fails closed', async () => {
+    const r = await xrpAt(null, 'xaman');
+    expect(r.status).toBe(409);
+    expect(r.row.status).toBe('paid_fee_due');
   });
   it('an old RLUSD quote still settles (no price involved)', async () => {
     expect((await run({}, { quotedAt: Date.now() - 60 * 60_000 })).status).toBe(200);
