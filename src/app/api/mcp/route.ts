@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { calcPlatformFee, PLATFORM_FEE_PERCENT_LABEL, MIN_INVOICE_AMOUNT_USD, validateInvoiceAmount } from '@/lib/constants';
+import { C } from '@/lib/site-copy';
 import { canUsePlatformFeatures, isSettled, isPaidFeeDue, statusLabel } from '@/lib/invoice-status';
 
 /**
@@ -10,12 +11,11 @@ export async function GET() {
   return NextResponse.json({
     name: 'UrsaDeFi',
     version: '1.0',
-    description:
-      'Non-custodial XRPL invoicing. Free drafts. 1% platform fee, minimum invoice $25. Fee charged when invoice is paid. No monthly fee. Tax CSV US · Europe · Japan after settled.',
+    description: `${C.C1} ${C.C4} ${C.C5} ${C.C6} ${C.C9}`,
     tools: [
       {
         name: 'get_product_rules',
-        description: 'Fee model, non-custodial rules, regional tax CSV support',
+        description: 'Fee model, key handling (wallet to wallet; signed in Xaman) and export regions',
       },
       {
         name: 'quote_platform_fee',
@@ -29,7 +29,7 @@ export async function GET() {
       },
       {
         name: 'list_settlement_rails',
-        description: 'Supported settlement options (non-custodial)',
+        description: 'Supported settlement options',
       },
     ],
   });
@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
     switch (tool) {
       case 'get_product_rules':
         return NextResponse.json({
-          non_custodial: true,
+          keys: C.C9,
           monthly_fee: false,
           platform_fee_rate: PLATFORM_FEE_PERCENT_LABEL,
           platform_fee_min_usd: null,
@@ -52,7 +52,6 @@ export async function POST(request: NextRequest) {
           fee_when: 'client_paid',
           unlock_on_settled: ['tax_csv', 'mint_nft'],
           tax_regions: ['US', 'Europe', 'Japan'],
-          keys: 'Xaman — user holds keys',
           settlement_rails: ['xrpl_xrp', 'xrpl_usdc', 'x_money', 'external'],
         });
 
@@ -65,7 +64,7 @@ export async function POST(request: NextRequest) {
           rate: PLATFORM_FEE_PERCENT_LABEL,
           minInvoiceUsd: MIN_INVOICE_AMOUNT_USD,
           invoiceAmountError: validateInvoiceAmount(subtotal),
-          note: 'Fee due after client pays; unlocks tax CSV and mint',
+          note: `${C.C7} ${C.C8}`,
         });
       }
 
@@ -88,27 +87,23 @@ export async function POST(request: NextRequest) {
             {
               id: 'xrpl_xrp',
               label: 'XRP on XRPL',
-              custodial: false,
               primary: true,
             },
             {
               id: 'xrpl_usdc',
               label: 'USDC on XRPL',
-              custodial: false,
               primary: false,
               note: 'Requires trust line to issuer',
             },
             {
               id: 'x_money',
               label: 'X Money',
-              custodial: false,
               primary: false,
               note: 'Optional off-XRPL rail; user records settlement',
             },
             {
               id: 'external',
               label: 'External / bank / other',
-              custodial: false,
               primary: false,
             },
           ],
