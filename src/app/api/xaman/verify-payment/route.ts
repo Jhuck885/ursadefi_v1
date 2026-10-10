@@ -4,7 +4,7 @@ import { assertSameOrigin } from '@/lib/session';
 import { errorStatus } from '@/lib/dal/core';
 import { getPayableInvoice, markInvoicePaidVerified } from '@/lib/dal/invoices';
 import { invoiceQuote } from '@/lib/dal/pay-math';
-import { deliveredIsXrp, txidFromPayload, verifyLedgerTx } from '@/lib/dal/verify-payload';
+import { deliveredIsXrp, isDestinationTag, txidFromPayload, verifyLedgerTx } from '@/lib/dal/verify-payload';
 import { fetchLedgerTx } from '@/lib/xrpl-tx';
 import { AuthStoreUnavailable, clientIp, consumeAttempt } from '@/lib/auth-store';
 import { getXrpUsd } from '@/lib/xrp-price';
@@ -52,6 +52,8 @@ export async function POST(request: NextRequest) {
       usd: quote.total,
       xrpUsd: deliveredIsXrp(ledger) ? await getXrpUsd() : null,
       memoType: 'ursadefi-invoice',
+      // Match by memo OR the invoice's DestinationTag (0008).
+      destinationTag: isDestinationTag(Number(row.destination_tag)) ? Number(row.destination_tag) : null,
     });
     if (!v.ok) {
       return NextResponse.json({ paid: false, pending: !!v.pending, reason: v.reason }, { status: v.pending ? 202 : 422 });

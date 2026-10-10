@@ -109,6 +109,7 @@ export default function InvoicesPage() {
               payment_tx_hash: localCopy.payment_tx_hash || row.payment_tx_hash,
               fee_tx_hash: localCopy.fee_tx_hash || row.fee_tx_hash,
               pay_token: row.pay_token ?? null,
+              destination_tag: row.destination_tag ?? null,
             } as Invoice;
           });
 
@@ -244,11 +245,20 @@ export default function InvoicesPage() {
 
   const handleMarkPaid = async (invoice: Invoice) => {
     setConfirmPaid(null);
-    if (isSettled(invoice.status)) return;
+    if (!['sent', 'overdue'].includes(String(invoice.status || '').toLowerCase())) return;
     setUpdatingId(invoice.id);
-    await persistStatus(invoice, 'paid_fee_due', {
-      settlement_rail: invoice.settlement_rail || 'external',
-    });
+    if (!demo) {
+      // Server first: wallet-scoped, same-origin; only sent/overdue -> paid_fee_due (fee still owed).
+      const { error } = await api.setInvoiceStatus(invoice.id, 'paid_fee_due');
+      if (error) {
+        alert(error || 'Could not mark this invoice as paid.');
+        setUpdatingId(null);
+        return;
+      }
+    }
+    updateLocalInvoice(invoice.id, { status: 'paid_fee_due', settlement_rail: invoice.settlement_rail || 'external' });
+    setInvoices(prev => prev.map(i => (i.id === invoice.id ? { ...i, status: 'paid_fee_due' } : i)));
+    window.dispatchEvent(new Event('invoices-updated'));
     clearReminder(invoice.id);
     setUpdatingId(null);
     setFeeFor({ ...invoice, status: 'paid_fee_due' });
@@ -503,14 +513,14 @@ export default function InvoicesPage() {
                               <Radar className="w-3.5 h-3.5" />
                               {isUpdating ? '…' : 'Detect pay'}
                             </button>
-                            <button
+                            {['sent', 'overdue'].includes(String(inv.status || '').toLowerCase()) && <button
                               onClick={() => setConfirmPaid(inv)}
                               disabled={isUpdating}
                               className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white rounded-full transition disabled:opacity-50"
                             >
                               <CheckCircle2 className="w-3.5 h-3.5" />
-                              Mark Paid
-                            </button>
+                              Mark as paid
+                            </button>}
                           </>
                         )}
                         {feeDue && (
@@ -578,10 +588,13 @@ export default function InvoicesPage() {
       {confirmPaid && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4" onClick={() => setConfirmPaid(null)}>
           <div className="bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-2xl p-6 max-w-sm w-full shadow-xl" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-lg font-semibold mb-2">Client paid?</h3>
+            <h3 className="text-lg font-semibold mb-2">Mark as paid?</h3>
+            <p className="text-sm text-[var(--text-secondary)] mb-2">
+              Use this only if your client paid outside the automatic checks, for example from an exchange without the destination tag.
+              Try <strong className="text-[var(--text-primary)]">Check for payment</strong> first.
+            </p>
             <p className="text-sm text-[var(--text-secondary)] mb-4">
-              Prefer <strong className="text-[var(--text-primary)]">Detect pay</strong> when they paid XRP on-ledger.
-              Manual mark still works for X Money / external.
+              The invoice moves to <strong className="text-[var(--text-primary)]">Paid, fee due</strong>: the 1% platform fee is still owed, and it&apos;s recorded as marked paid manually.
             </p>
             <div className="flex gap-3">
               <button onClick={() => setConfirmPaid(null)} className="flex-1 py-2.5 rounded-full border border-[var(--border-color)] text-sm">Cancel</button>

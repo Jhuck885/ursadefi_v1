@@ -4,7 +4,7 @@ const TOK = 'a'.repeat(64);
 process.env.XUMM_API_KEY = 'test-key';
 process.env.XUMM_API_SECRET = 'test-secret';
 let ledgerTx: any = null;
-vi.mock('../xrpl-tx', () => ({ fetchLedgerTx: async () => ledgerTx }));
+vi.mock('../xrpl-tx', () => ({ fetchLedgerTx: async () => ledgerTx, fetchTaggedPayments: async () => [] }));
 
 let sessionWallet: string | null = null;
 let originOk = true;
@@ -94,6 +94,8 @@ vi.mock('@/lib/auth-store', () => ({
   clientIp: () => '1.2.3.4',
   PAY_VIEW_LIMIT: { max: 60, windowSec: 600, lockoutSec: 600 },
   PAY_VIEW_PREFIX: 'payview:',
+  PAY_CHECK_LIMIT: { max: 20, windowSec: 600, lockoutSec: 600 },
+  PAY_CHECK_PREFIX: 'paycheck:',
   consumeAttempt: async (k: string, lim?: any) => ((globalThis as any).__rlKeys ??= []).push(k) && ((globalThis as any).__rlLims ??= []).push(lim) && ((globalThis as any).__rlBlock ? { ok: false, retryAfterSec: 1800 } : { ok: true, retryAfterSec: 0 }),
   hasRecentKey: async () => false,
   markKey: async () => {},
@@ -704,7 +706,7 @@ describe('public payer view /api/pay/invoice', () => {
     expect(res.headers.get('Referrer-Policy')).toBe('no-referrer');
     expect(res.headers.get('Cache-Control')).toBe('no-store');
     const { invoice } = await res.json();
-    expect(Object.keys(invoice).sort()).toEqual(['currency', 'description', 'dueDate', 'fee', 'id', 'items', 'payable', 'payee', 'receiver', 'status', 'subtotal', 'total']);
+    expect(Object.keys(invoice).sort()).toEqual(['currency', 'description', 'destinationTag', 'dueDate', 'fee', 'id', 'items', 'payable', 'payee', 'receiver', 'status', 'subtotal', 'total', 'xrpAmount'].sort());
     expect(invoice).toMatchObject({ id: 'INV-B', payee: 'Bob LLC', status: 'sent', payable: true, currency: 'USD', subtotal: 40, fee: 0.4, total: 40.4 });
     expect(JSON.stringify(invoice)).not.toContain(TOK);
     expect(JSON.stringify(invoice)).not.toContain('wallet_address');
@@ -740,5 +742,79 @@ describe('public payer view /api/pay/invoice', () => {
     T.invoices.find((r) => r.id === 'INV-B')!.status = 'paid_fee_due';
     const { invoice } = await (await call({ invoiceId: 'INV-B', token: TOK })).json();
     expect(invoice.payable).toBe(false);
+  });
+});
+
+
+describe('0008 destination tag + manual mark as paid', () => {
+  const U = '11111111-2222-3333-4444-555555555555';
+  it('create assigns a random tag in 1..4294967295', async () => {
+    const { POST } = await import('../../app/api/data/invoices/route');
+    T.invoices = T.invoices.filter((r) => r.id !== 'INV-AFEE');
+    sessionWallet = A;
+    const body = { id: 'INV-TAG-000001', items: [{ desc: 'x', qty: 1, price: 50 }], total: 50.5, receiver: A };
+    expect((await POST(req('POST', '/api/data/invoices', body))).status).toBe(200);
+    const t = T.invoices.find((r) => r.id === 'INV-TAG-000001')!.destination_tag;
+    expect(Number.isInteger(t) && t >= 1 && t <= 4294967295).toBe(true);
+  });
+  it('Xaman pay-invoice payload carries the DestinationTag', async () => {
+    T.invoices.find((r) => r.id === 'INV-B')!.destination_tag = 424242;
+    const { POST } = await import('../../app/api/xaman/pay-invoice/route');
+    const res = await POST(req('POST', '/x', { invoiceId: 'INV-B', payToken: TOK, assetId: 'RLUSD' }) as any);
+    expect(res.status).toBe(200);
+    expect((create.mock.calls[0] as any)[0].txjson.DestinationTag).toBe(424242);
+  });
+  it('verify-payment accepts a ledger match by DestinationTag without the memo', async () => {
+    T.invoices.find((r) => r.id === 'INV-B')!.destination_tag = 424242;
+    const { POST } = await import('../../app/api/xaman/verify-payment/route');
+    xamanPayload = payload({ memo: 'INV-OTHER' });
+    ledgerTx.DestinationTag = 424242;
+    const res = await POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-B', payToken: TOK }) as any);
+    expect(res.status).toBe(200);
+    expect(T.invoices.find((r) => r.id === 'INV-B')!.status).toBe('paid_fee_due');
+  });
+  it('manual mark as paid: owner only, sent/overdue only, -> paid_fee_due with paid_manually_at; fee still owed', async () => {
+    const { PATCH } = await import('../../app/api/data/invoices/[id]/route');
+    const { POST } = await import('../../app/api/data/invoices/route');
+    T.invoices = T.invoices.filter((r) => r.id !== 'INV-AFEE');
+    // not the owner
+    sessionWallet = A;
+    expect((await PATCH(req('PATCH', '/x', { status: 'paid_fee_due' }), ctx('INV-B'))).status).toBe(404);
+    // draft refused
+    expect((await PATCH(req('PATCH', '/x', { status: 'paid_fee_due' }), ctx('INV-A'))).status).toBe(400);
+    expect(T.invoices.find((r) => r.id === 'INV-A')!.paid_manually_at).toBeUndefined();
+    // cross-site refused
+    sessionWallet = B;
+    originOk = false;
+    expect((await PATCH(req('PATCH', '/x', { status: 'paid_fee_due' }), ctx('INV-B'))).status).toBe(403);
+    originOk = true;
+    // sent -> paid_fee_due, recorded as manual
+    expect((await PATCH(req('PATCH', '/x', { status: 'paid_fee_due' }), ctx('INV-B'))).status).toBe(200);
+    const row = T.invoices.find((r) => r.id === 'INV-B')!;
+    expect(row.status).toBe('paid_fee_due');
+    expect(typeof row.paid_manually_at).toBe('string');
+    expect(row.fee_paid_at ?? null).toBeNull();
+    // never skips the fee: cannot jump to settled, and the fee block applies to new invoices
+    expect((await PATCH(req('PATCH', '/x', { status: 'settled' }), ctx('INV-B'))).status).toBe(400);
+    const res = await POST(req('POST', '/api/data/invoices', { id: 'INV-TAG-000002', items: [{ desc: 'x', qty: 1, price: 50 }], total: 50.5, receiver: B }));
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe('FEE_DUE');
+  });
+  it('transitions: paid_fee_due only from sent/overdue', () => {
+    expect(canOwnerTransition('sent', 'paid_fee_due')).toBe(true);
+    expect(canOwnerTransition('overdue', 'paid_fee_due')).toBe(true);
+    for (const f of ['draft', 'paid_fee_due', 'settled', 'minted']) expect(canOwnerTransition(f, 'paid_fee_due'), f).toBe(false);
+  });
+  it('/api/pay/check: cross-site 403, rate-limited per IP+invoice (429), unknown token 404', async () => {
+    const { POST } = await import('../../app/api/pay/check/route');
+    originOk = false;
+    expect((await POST(req('POST', '/x', { invoiceId: 'INV-B', token: TOK }))).status).toBe(403);
+    originOk = true;
+    (globalThis as any).__rlKeys = [];
+    expect((await POST(req('POST', '/x', { invoiceId: 'INV-B', token: 'x'.repeat(64) }))).status).toBe(404);
+    expect((globalThis as any).__rlKeys).toContain('paycheck:1.2.3.4:INV-B');
+    (globalThis as any).__rlBlock = true;
+    expect((await POST(req('POST', '/x', { invoiceId: 'INV-B', token: TOK }))).status).toBe(429);
+    (globalThis as any).__rlBlock = false;
   });
 });

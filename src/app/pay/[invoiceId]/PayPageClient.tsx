@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import PayInvoiceButton from '@/components/invoice/PayInvoiceButton';
+import ExchangePayBox from '@/components/invoice/ExchangePayBox';
 import type { Invoice } from '@/types';
 import { readAndStripPayToken, qtyText } from '@/lib/pay-link';
 
@@ -18,6 +19,8 @@ type View = {
   subtotal: number | null;
   fee: number | null;
   total: number | null;
+  xrpAmount?: number | null;
+  destinationTag?: number | null;
 };
 
 const usd = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? '—' : `$${n.toFixed(2)}`);
@@ -117,6 +120,16 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
             <PayInvoiceButton invoice={invoiceForButton} onPaid={() => setPaid(true)} />
           ) : (
             !paid && <p className="text-sm text-[var(--text-muted)]">This invoice is not open for payment.</p>
+          )}
+          {view.payable && !paid && (
+            <ExchangePayBox
+              invoiceId={view.id}
+              token={token}
+              receiver={view.receiver}
+              destinationTag={view.destinationTag}
+              xrpAmount={view.xrpAmount}
+              onPaid={() => setPaid(true)}
+            />
           )}
           {paid && <p className="text-sm text-green-500">Payment verified on the XRP Ledger. Thank you!</p>}
         </div>

@@ -10,6 +10,8 @@ export interface InvoiceRow {
   xrp_amount?: number | string | null;
   receiver?: string | null;
   status?: string | null;
+  /** 0008 */
+  destination_tag?: number | string | null;
 }
 
 /** Statuses where the client (payer) may still pay the invoice. Allow-list. */
