@@ -4,9 +4,29 @@ import { useWallet } from '@/context/WalletContext';
 import Link from 'next/link';
 import LeftSidebar from '@/components/layout/LeftSidebar';
 import { Settings, Wallet, LogOut } from 'lucide-react';
+import { useState } from 'react';
+import { isDemoWallet } from '@/lib/demo';
 
 export default function SettingsPage() {
   const { wallet, disconnect, isConnected } = useWallet();
+  const [allMsg, setAllMsg] = useState<string | null>(null);
+
+  /** R2: revoke every session for this wallet on all devices, then disconnect here. */
+  const logoutEverywhere = async () => {
+    if (!confirm('Log out on every device and browser?')) return;
+    try {
+      const res = await fetch('/api/auth/logout-all', { method: 'POST', credentials: 'same-origin' });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setAllMsg(j.error || 'Could not log out everywhere');
+        return;
+      }
+      setAllMsg(`Logged out of ${j.revoked ?? 0} session(s).`);
+      disconnect();
+    } catch {
+      setAllMsg('Could not log out everywhere');
+    }
+  };
 
   return (
     <div className="flex min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)]">
@@ -49,8 +69,20 @@ export default function SettingsPage() {
                   Disconnect
                 </button>
               )}
+
+              {isConnected && !isDemoWallet(wallet?.address) && (
+                <button
+                  onClick={logoutEverywhere}
+                  className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 border border-red-900/50 text-red-400 hover:bg-red-950/30 rounded-full text-sm transition"
+                >
+                  <LogOut className="w-4 h-4" />
+                  Log out everywhere
+                </button>
+              )}
             </div>
           </div>
+
+          {allMsg && <p className="text-xs text-[var(--text-secondary)] text-center mt-4">{allMsg}</p>}
 
           <p className="text-xs text-[var(--text-muted)] text-center mt-8">
             UrsaDeFi is non-custodial. Your keys stay in Xaman.

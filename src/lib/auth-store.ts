@@ -27,17 +27,59 @@ function fail(error: { code?: string; message?: string } | null): never {
   throw new AuthStoreUnavailable(missing ? 'auth tables missing (apply 0001_auth.sql)' : 'query failed');
 }
 
-export async function isSessionActive(sid: string, wallet: string): Promise<boolean> {
-  const { data, error } = await db()
+/** R2: a session idle longer than this is revoked. Activity slides last_seen_at (0004). */
+export const IDLE_TIMEOUT_SEC = 30 * 60;
+/** Only write last_seen_at when it is older than this, to avoid a DB write per request. */
+export const TOUCH_INTERVAL_SEC = 60;
+
+const missingCol = (e: { code?: string } | null) => e?.code === '42703' || e?.code === 'PGRST204';
+
+export async function isSessionActive(sid: string, wallet: string, nowMs: number = Date.now()): Promise<boolean> {
+  let res = await db()
     .from('auth_sessions')
-    .select('sid, wallet, expires_at, revoked_at')
+    .select('sid, wallet, expires_at, revoked_at, created_at, last_seen_at')
     .eq('sid', sid)
     .maybeSingle();
+  let hasLastSeen = true;
+  if (res.error && missingCol(res.error)) {
+    // 0004 not applied yet: no idle timeout, absolute expiry only.
+    hasLastSeen = false;
+    res = await db().from('auth_sessions').select('sid, wallet, expires_at, revoked_at').eq('sid', sid).maybeSingle();
+  }
+  const { data, error } = res;
   if (error) fail(error);
   if (!data) return false;
   if (data.wallet !== wallet) return false;
   if (data.revoked_at) return false;
-  return new Date(data.expires_at).getTime() > Date.now();
+  if (new Date(data.expires_at).getTime() <= nowMs) return false;
+  if (!hasLastSeen) return true;
+
+  const lastSeen = new Date((data as any).last_seen_at || (data as any).created_at || 0).getTime();
+  if (!(lastSeen > 0) || nowMs - lastSeen > IDLE_TIMEOUT_SEC * 1000) {
+    await revokeSession(sid);
+    return false;
+  }
+  if (nowMs - lastSeen > TOUCH_INTERVAL_SEC * 1000) {
+    const { error: e2 } = await db()
+      .from('auth_sessions')
+      .update({ last_seen_at: new Date(nowMs).toISOString() })
+      .eq('sid', sid)
+      .is('revoked_at', null);
+    if (e2) fail(e2);
+  }
+  return true;
+}
+
+/** "Log out everywhere": revoke every live session for this wallet. Returns how many. */
+export async function revokeAllSessions(wallet: string): Promise<number> {
+  const { data, error } = await db()
+    .from('auth_sessions')
+    .update({ revoked_at: new Date().toISOString() })
+    .eq('wallet', wallet)
+    .is('revoked_at', null)
+    .select('sid');
+  if (error) fail(error);
+  return Array.isArray(data) ? data.length : 0;
 }
 
 export async function insertSession(sid: string, wallet: string, expSec: number): Promise<void> {

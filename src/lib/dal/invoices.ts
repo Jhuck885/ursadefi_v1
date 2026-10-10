@@ -61,6 +61,35 @@ export async function listMyInvoices(): Promise<Record<string, unknown>[]> {
 
 const str = (v: unknown, max = 2000) => (v === undefined || v === null || v === '' ? null : String(v).slice(0, max));
 
+/** Statuses where the client has paid but the platform fee may still be owed. */
+export const FEE_OWED_STATUSES = ['paid_fee_due', 'paid', 'activated', 'minted'] as const;
+
+/**
+ * Unpaid-fee block: id of an invoice owned by `wallet` whose platform fee is still owed
+ * (fee-owed status and fee_paid_at null), or null if none.
+ */
+export async function findUnpaidFeeInvoice(wallet: string): Promise<string | null> {
+  const { data, error } = await db()
+    .from('invoices')
+    .select('id')
+    .eq('wallet_address', wallet)
+    .in('status', FEE_OWED_STATUSES as unknown as string[])
+    .is('fee_paid_at', null)
+    .limit(1);
+  if (error) dbFail(error);
+  return Array.isArray(data) && data.length ? String((data[0] as { id: string }).id) : null;
+}
+
+export const FEE_BLOCK_CODE = 'FEE_DUE';
+async function assertNoUnpaidFee(wallet: string): Promise<void> {
+  const owed = await findUnpaidFeeInvoice(wallet);
+  if (owed) {
+    const e = new DalError(409, `Pay the platform fee on invoice ${owed} before creating or sending new invoices.`);
+    (e as DalError & { code?: string }).code = FEE_BLOCK_CODE;
+    throw e;
+  }
+}
+
 /** Insert a new draft owned by the session wallet. Amounts are validated server-side. */
 export async function createMyInvoice(input: Record<string, any>): Promise<{ id: string }> {
   const wallet = await requireWallet();
@@ -86,6 +115,7 @@ export async function createMyInvoice(input: Record<string, any>): Promise<{ id:
   };
   const a = checkAmounts({ ...row, status: 'draft' });
   if (!a.ok) throw new DalError(400, a.error);
+  await assertNoUnpaidFee(wallet);
   const { error } = await db().from('invoices').insert([row]);
   if (error) {
     if ((error as { code?: string }).code === '23505') throw new DalError(400, 'Invoice id already exists');
@@ -116,6 +146,7 @@ export async function setMyInvoiceStatus(id: unknown, input: Record<string, any>
   if (!canOwnerTransition(row.status, to)) {
     throw new DalError(400, `Status change ${row.status || 'none'} -> ${to || 'none'} not allowed`);
   }
+  if (to === 'sent') await assertNoUnpaidFee(wallet);
   const optional: Record<string, unknown> = {};
   if (to === 'minted') {
     optional.nftoken_id = str(input?.nftoken_id, 128);

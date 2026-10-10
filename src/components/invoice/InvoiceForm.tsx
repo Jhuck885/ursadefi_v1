@@ -205,33 +205,33 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
       user_id: wallet.address,
     };
 
+    // Real wallets: save to the server first so the unpaid-fee block can stop it.
+    // Demo sandbox: never write to shared cloud.
+    if (!demo) {
+      const { error: insErr, code } = await api.createInvoice({
+        id: newInvoice.id,
+        from_name: newInvoice.from,
+        to_name: newInvoice.to,
+        items: newInvoice.items,
+        total: newInvoice.total,
+        xrp_amount: newInvoice.xrpAmount,
+        receiver: newInvoice.receiver,
+        due_date: newInvoice.dueDate,
+        description: newInvoice.description,
+      });
+      if (code === 'FEE_DUE') {
+        warning(insErr || 'Pay the outstanding platform fee before creating new invoices.');
+        return null;
+      }
+      if (insErr) console.warn('Cloud insert failed (saved locally)', insErr);
+    }
+
     try {
       const existing = JSON.parse(localStorage.getItem('invoices') || '[]');
       localStorage.setItem('invoices', JSON.stringify([newInvoice, ...existing]));
       window.dispatchEvent(new Event('invoices-updated'));
     } catch (e) {
       console.error('localStorage save failed', e);
-    }
-
-    // Demo sandbox: never write to shared cloud
-    if (!demo) {
-      try {
-        const { error: insErr } = await api.createInvoice({
-          id: newInvoice.id,
-          from_name: newInvoice.from,
-          to_name: newInvoice.to,
-          items: newInvoice.items,
-          total: newInvoice.total,
-          xrp_amount: newInvoice.xrpAmount,
-          receiver: newInvoice.receiver,
-          due_date: newInvoice.dueDate,
-          description: newInvoice.description,
-          status: newInvoice.status,
-        });
-        if (insErr) console.warn('Cloud insert failed (saved locally)', insErr);
-      } catch (e) {
-        console.warn('Supabase insert failed (saved locally)', e);
-      }
     }
 
     onSuccess?.(newInvoice);
@@ -599,19 +599,13 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
           <button type="submit" disabled={loading || belowInvoiceMin} className={primaryButton}>
             Save draft (free)
           </button>
-          <button
-            type="button"
-            onClick={handleMint}
-            disabled={loading || belowMintMin}
-            className={secondaryButton}
-            title={
-              belowMintMin
-                ? `Optional NFT mint requires service amount ≥ $${MIN_MINT_USD}`
-                : 'Optional: mint a permanent on-chain NFT record'
-            }
-          >
-            {loading && mintStatus ? 'Minting...' : 'Optional: mint as XRPL NFT'}
-          </button>
+          {/* Mint is hidden here: a new invoice is an unpaid draft. Minting unlocks on the invoice
+              card once the invoice is paid and its platform fee is settled. */}
+          {!belowMintMin && subtotal > 0 && (
+            <p className="text-[10px] text-[var(--text-muted)] text-center leading-relaxed">
+              Optional NFT mint becomes available on the invoice after it is paid and the platform fee is settled.
+            </p>
+          )}
           {belowMintMin && subtotal > 0 && (
             <p className="text-[10px] text-[var(--text-muted)] text-center leading-relaxed">
               NFT mint is optional and only for invoices of ${MIN_MINT_USD}+.

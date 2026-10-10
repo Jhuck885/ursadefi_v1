@@ -13,7 +13,8 @@ export async function dalRoute(request: Request, mutation: boolean, fn: () => Pr
     const status = errorStatus(e);
     const msg = status === 500 ? 'Server error' : (e as Error)?.message || 'Error';
     if (status === 500) console.error('[dal]', e);
-    return NextResponse.json({ error: msg }, { status });
+    const code = (e as { code?: unknown })?.code;
+    return NextResponse.json(typeof code === 'string' && status !== 500 ? { error: msg, code } : { error: msg }, { status });
   }
 }
 
