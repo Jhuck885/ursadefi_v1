@@ -488,7 +488,7 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
             <button
               type="button"
               onClick={() => setShowNewClientForm(!showNewClientForm)}
-              className="px-3 py-1 text-xs font-medium rounded-full transition border border-[var(--brand-primary)] text-[var(--brand-primary)] hover:btn-primary hover:"
+              className="px-3 py-1 text-xs font-medium rounded-full transition btn-outline"
             >
               {showNewClientForm ? 'Cancel' : '+ New Client'}
             </button>

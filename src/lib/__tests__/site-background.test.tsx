@@ -45,8 +45,19 @@ describe('profile banner', () => {
   it('only accepts image data URLs for the logo', () => {
     expect(readCachedProfile(JSON.stringify({ companyName: 'A', logoDataUrl: 'javascript:alert(1)' })).logoDataUrl).toBeUndefined();
     expect(readCachedProfile(JSON.stringify({ logoDataUrl: 'data:image/png;base64,AAAA' })).logoDataUrl).toBe('data:image/png;base64,AAAA');
+    expect(readCachedProfile(JSON.stringify({ logoDataUrl: 'data:image/svg+xml;base64,PHN2Zz4=' })).logoDataUrl).toBeUndefined();
+    expect(readCachedProfile(JSON.stringify({ logoDataUrl: 'https://evil.example/x.png' })).logoDataUrl).toBeUndefined();
     expect(readCachedProfile('not json')).toEqual({});
     expect(readCachedProfile(null)).toEqual({});
+  });
+});
+
+describe('profile banner logo gate', () => {
+  it('uses the shared isSafeLogo check', () => {
+    const ok = 'data:image/webp;base64,UklGRg==';
+    expect(readCachedProfile(JSON.stringify({ logoDataUrl: ok })).logoDataUrl).toBe(ok);
+    expect(readCachedProfile(JSON.stringify({ logoDataUrl: 'data:image/png;base64,AA"onerror=x' })).logoDataUrl).toBeUndefined();
+    expect(readCachedProfile(JSON.stringify({ logoDataUrl: 42 })).logoDataUrl).toBeUndefined();
   });
 });
 

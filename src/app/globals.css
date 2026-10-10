@@ -385,3 +385,7 @@ html, body { background-color: var(--site-base); }
 .site-h1 { font-size: clamp(2.5rem, 5vw, 3.5rem); font-weight: 700; letter-spacing: -0.035em; line-height: 1.05; }
 .site-h2 { font-size: clamp(1.75rem, 3vw, 2.25rem); font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
 .site-body { font-size: 1.0625rem; line-height: 1.65; color: var(--text-secondary); }
+
+@media print {
+  .site-bg { display: none; }
+}

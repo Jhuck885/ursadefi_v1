@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import SiteBackground from '@/components/background/SiteBackground';
 import Avatar from '@/components/profile/Avatar';
+import { isSafeLogo } from '@/lib/invoice-html';
 
 type Cached = { companyName?: string; username?: string; logoDataUrl?: string };
 
@@ -17,7 +18,7 @@ export function readCachedProfile(raw: string | null): Cached {
     return {
       companyName: s(p.companyName)?.slice(0, 80),
       username: s(p.username)?.slice(0, 40),
-      logoDataUrl: logo && /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(logo) ? logo : undefined,
+      logoDataUrl: isSafeLogo(logo) ? logo : undefined,
     };
   } catch {
     return {};
