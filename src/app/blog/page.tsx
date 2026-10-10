@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import HeaderBanner from '@/components/blog/HeaderBanner';
 import { BLOG_OG_IMAGE, POSTS } from '@/lib/blog/posts';
 
 const TITLE = 'UrsaDeFi Blog: stablecoin and XRPL payments for small businesses';
@@ -19,6 +20,7 @@ export const dynamic = 'force-static';
 export default function BlogIndex() {
   return (
     <main className="max-w-3xl mx-auto px-4 py-12 text-[var(--text-secondary)]">
+      <HeaderBanner name="blog-index" title="UrsaDeFi Blog" />
       <h1 className="text-4xl font-bold tracking-tight text-[var(--text-primary)] mb-8">Blog</h1>
       <ul className="space-y-8" data-testid="post-list">
         {POSTS.map((p) => (

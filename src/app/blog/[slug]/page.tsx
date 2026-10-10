@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Markdown from '@/components/blog/Markdown';
+import HeaderBanner from '@/components/blog/HeaderBanner';
 import { AUTHOR, POSTS, articleJsonLd, getPost, ogImage, getPostBody, pdfPath } from '@/lib/blog/posts';
 import { ldJson } from '@/lib/site-copy';
 
@@ -54,6 +55,7 @@ export default async function BlogPost({ params }: Props) {
         <Link href="/blog" className="underline">Blog</Link>
       </p>
       <article>
+        <HeaderBanner name={post.slug} title={post.title} />
         <h1 className="text-4xl font-bold tracking-tight text-[var(--text-primary)] mb-3">{post.title}</h1>
         <p className="text-lg italic mb-4">{post.summary}</p>
         <p className="text-sm mb-6">

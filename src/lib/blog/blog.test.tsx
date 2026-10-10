@@ -120,4 +120,29 @@ describe('blog', () => {
     expect(tw.images[0].url).toBe(og.url);
     expect(fs.existsSync(path.join(process.cwd(), 'public', 'blog', 'og', 'blog.png'))).toBe(true);
   });
+
+  it.each([...POSTS.map((p) => [p.slug, p.slug, p.title]), ['index', 'blog-index', 'UrsaDeFi Blog']])(
+    '%s shows light and dark header banners with the title as alt',
+    async (slug, name, title) => {
+      const el = slug === 'index' ? BlogIndex() : await BlogPost({ params: Promise.resolve({ slug }) });
+      const html = renderToStaticMarkup(el);
+      for (const mode of ['light', 'dark']) {
+        const src = `/blog/header/${name}-${mode}.webp`;
+        expect(html).toContain(`src="${src}"`);
+        const buf = fs.readFileSync(path.join(process.cwd(), 'public', src));
+        expect(buf.subarray(8, 12).toString()).toBe('WEBP');
+        expect(buf.length).toBeLessThan(120_000);
+      }
+      expect(html).toMatch(/dark:hidden/);
+      expect(html).toMatch(/hidden dark:block/);
+      expect(html).toContain(`alt="${title.replace(/'/g, '&#x27;')}"`);
+    },
+  );
+
+  it('OG cards are 1200x630 PNGs', () => {
+    for (const n of [...POSTS.map((p) => p.slug), 'blog']) {
+      const png = fs.readFileSync(path.join(process.cwd(), 'public', 'blog', 'og', `${n}.png`));
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+    }
+  });
 });

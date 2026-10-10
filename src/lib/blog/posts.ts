@@ -77,14 +77,14 @@ export function articleJsonLd(slug: string) {
 }
 
 
-/** Temporary 1200x630 share card (final art to be swapped in at the same path) per post (public/blog/og/<slug>.png), absolute for X and Open Graph. */
+/** 1200x630 share card (dark art direction A) per post (public/blog/og/<slug>.png), absolute for X and Open Graph. */
 export const ogImage = (slug: string) => {
   const post = getPost(slug)!;
   return {
     url: `${SITE_URL}/blog/og/${slug}.png`,
     width: 1200,
     height: 630,
-    alt: `${post.title}: UrsaDeFi blog post card with the UrsaDeFi logo and the post's first chart`,
+    alt: post.title,
   };
 };
 
@@ -92,5 +92,5 @@ export const BLOG_OG_IMAGE = {
   url: `${SITE_URL}/blog/og/blog.png`,
   width: 1200,
   height: 630,
-  alt: 'UrsaDeFi Blog card with the UrsaDeFi logo',
+  alt: 'UrsaDeFi Blog',
 };
