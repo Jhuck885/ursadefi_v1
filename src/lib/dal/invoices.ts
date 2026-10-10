@@ -196,6 +196,7 @@ async function updateOwned(wallet: string, id: string, core: Record<string, unkn
   const run = (patch: Record<string, unknown>) =>
     db().from('invoices').update(patch).eq('id', id).eq('wallet_address', wallet).select('id');
   let { data, error } = await run({ ...core, ...optional });
+  if (error && (error as { code?: string }).code === '23505') throw new DalError(409, 'This ledger transaction is already recorded on another invoice');
   if (error && MISSING_COL.has((error as { code?: string }).code ?? '') && Object.keys(optional).length) {
     ({ data, error } = await run(core));
   }
@@ -229,16 +230,31 @@ export async function setMyInvoiceStatus(id: unknown, input: Record<string, any>
       throw e;
     }
   }
-  const optional: Record<string, unknown> = {};
+  if (to === 'minted' && String(row.status || '').toLowerCase() === 'settled') {
+    // settled -> minted only once the fee is recorded as paid. Can't read it -> refuse (503).
+    const { data, error } = await db()
+      .from('invoices')
+      .select('fee_paid_at')
+      .eq('id', row.id)
+      .eq('wallet_address', wallet)
+      .maybeSingle();
+    if (error) dbFail(error);
+    if (!(data as { fee_paid_at?: string | null } | null)?.fee_paid_at) {
+      throw coded(409, `Platform fee on invoice ${row.id} is not recorded as paid`, FEE_BLOCK_CODE);
+    }
+  }
+  const core: Record<string, unknown> = { status: to };
   if (to === 'minted') {
     const v = await verifyNftChange(wallet, row, 'mint', input);
-    optional.nftoken_id = v.nftokenId; // from the ledger, not the client
-    optional.xrpl_tx_hash = v.txid;
+    // Required, not optional: if the columns are missing (0006 not applied) the update fails closed.
+    core.nftoken_id = v.nftokenId; // from the ledger, not the client
+    core.xrpl_tx_hash = v.txid;
   }
-  if (to === 'burned') await verifyNftChange(wallet, row, 'burn', input);
-  const core: Record<string, unknown> = { status: to };
-  if (to === 'burned') core.nftoken_id = null;
-  await updateOwned(wallet, row.id, core, optional);
+  if (to === 'burned') {
+    await verifyNftChange(wallet, row, 'burn', input);
+    core.nftoken_id = null;
+  }
+  await updateOwned(wallet, row.id, core);
   return { status: to };
 }
 

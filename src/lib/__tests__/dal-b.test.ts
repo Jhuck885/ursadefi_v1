@@ -299,7 +299,8 @@ describe('payable statuses', () => {
     expect(canOwnerTransition('paid_fee_due', 'settled')).toBe(false);
     expect(canOwnerTransition('minted', 'burned')).toBe(true);
     expect(canOwnerTransition('paid_fee_due', 'minted')).toBe(true);
-    for (const f of ['draft', 'sent', 'overdue', 'settled', 'burned']) expect(canOwnerTransition(f, 'minted'), f).toBe(false);
+    for (const f of ['draft', 'sent', 'overdue', 'burned']) expect(canOwnerTransition(f, 'minted'), f).toBe(false);
+    expect(canOwnerTransition('settled', 'minted')).toBe(true); // + fee_paid_at check in the DAL
   });
   it('pay-invoice refuses a draft', async () => {
     const { POST } = await import('../../app/api/xaman/pay-invoice/route');
@@ -613,5 +614,49 @@ describe('pay token on payer routes', () => {
     expect(t1).toMatch(/^[0-9a-f]{64}$/);
     expect(t1).not.toBe('x'.repeat(64)); // client cannot choose it
     expect(t1).not.toBe(t2);
+  });
+});
+
+describe('settled -> minted only when fee_paid_at is set', () => {
+  const U2 = 'INV-ST';
+  const setup = (fee: string | null) => {
+    sessionWallet = A;
+    missingFeeCol = false;
+    T.invoices.push({ id: U2, wallet_address: A, pay_token: TOK, items: [{ qty: 1, price: 100 }], total: 101, receiver: A, status: 'settled', fee_paid_at: fee });
+  };
+  const row = () => T.invoices.find((r) => r.id === U2)!;
+  const patch = async (body: Record<string, any>) => {
+    const { PATCH } = await import('../../app/api/data/invoices/[id]/route');
+    return PATCH(req('PATCH', '/x', body), ctx(U2));
+  };
+  it('allowed with fee_paid_at and a verified mint tx', async () => {
+    setup('2026-10-09T00:00:00Z');
+    ledgerTx = mintTx({ memo: U2 });
+    expect((await patch({ status: 'minted', xrpl_tx_hash: TXID })).status).toBe(200);
+    expect(row()).toMatchObject({ status: 'minted', nftoken_id: NFT, xrpl_tx_hash: TXID });
+  });
+  it('refused (409 FEE_DUE) when fee_paid_at is null; nothing changes', async () => {
+    setup(null);
+    ledgerTx = mintTx({ memo: U2 });
+    const r = await patch({ status: 'minted', xrpl_tx_hash: TXID });
+    expect(r.status).toBe(409);
+    expect((await r.json()).code).toBe('FEE_DUE');
+    expect(row().status).toBe('settled');
+  });
+  it('fails closed (503) when fee_paid_at cannot be read', async () => {
+    setup('2026-10-09T00:00:00Z');
+    missingFeeCol = true;
+    ledgerTx = mintTx({ memo: U2 });
+    expect((await patch({ status: 'minted', xrpl_tx_hash: TXID })).status).toBe(503);
+    expect(row().status).toBe('settled');
+  });
+  it('still refused from draft/sent/burned', async () => {
+    for (const st of ['draft', 'sent', 'burned']) {
+      sessionWallet = A;
+      T.invoices = T.invoices.filter((r) => r.id !== U2);
+      T.invoices.push({ id: U2, wallet_address: A, pay_token: TOK, items: [{ qty: 1, price: 100 }], total: 101, receiver: A, status: st, fee_paid_at: '2026-10-09T00:00:00Z' });
+      ledgerTx = mintTx({ memo: U2 });
+      expect((await patch({ status: 'minted', xrpl_tx_hash: TXID })).status).toBe(400);
+    }
   });
 });
