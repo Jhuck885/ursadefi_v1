@@ -8,7 +8,7 @@ import { errorStatus } from '@/lib/dal/core';
 import { getAsset, toXrplAmount } from '@/lib/stablecoins';
 import { buildFeeMemo } from '@/lib/fee-memo';
 import { getXrpUsd } from '@/lib/xrp-price';
-import { encodeFeeQuote, feeAssetFrom, feeDrops } from '@/lib/fee-quote';
+import { encodeFeeQuote, feeAssetFrom, feeDrops, FEE_PAYLOAD_EXPIRE_MIN } from '@/lib/fee-quote';
 
 
 /**
@@ -119,9 +119,9 @@ export async function POST(request: NextRequest) {
             feeMemo,
           ],
         },
-        options: { submit: true },
+        options: { submit: true, expire: FEE_PAYLOAD_EXPIRE_MIN },
         custom_meta: {
-          blob: encodeFeeQuote({ kind: 'platform-fee', invoiceId: String(owned.row.id), asset: feeAsset, feeCents, ...(drops ? { drops } : {}) }),
+          blob: encodeFeeQuote({ kind: 'platform-fee', invoiceId: String(owned.row.id), asset: feeAsset, feeCents, quotedAt: Date.now(), ...(drops ? { drops } : {}) }),
         },
       });
     } catch (xummErr: any) {

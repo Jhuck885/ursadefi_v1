@@ -26,6 +26,17 @@ export interface FeeQuoteBlob {
   asset: FeeAsset;
   feeCents: number;
   drops?: number;
+  /** ms epoch when the server made this quote. */
+  quotedAt: number;
+}
+
+/** XRP quotes older than this are refused at resolve time; the Xaman payload itself expires after 10 min. */
+export const XRP_QUOTE_MAX_AGE_MS = 15 * 60_000;
+export const FEE_PAYLOAD_EXPIRE_MIN = 10;
+
+/** true if an XRP quote is too old to settle against (RLUSD quotes don't depend on a price). */
+export function isStaleXrpQuote(q: FeeQuoteBlob, now = Date.now()): boolean {
+  return q.asset === 'XRP' && !(now - q.quotedAt <= XRP_QUOTE_MAX_AGE_MS);
 }
 
 export function encodeFeeQuote(q: FeeQuoteBlob): Record<string, unknown> {
@@ -47,5 +58,6 @@ export function decodeFeeQuote(blob: unknown, invoiceId: string): FeeQuoteBlob |
   if (q.asset !== 'RLUSD' && q.asset !== 'XRP') return null;
   if (!Number.isInteger(q.feeCents) || q.feeCents <= 0) return null;
   if (q.asset === 'XRP' && !(Number.isSafeInteger(q.drops) && q.drops > 0)) return null;
-  return { kind: 'platform-fee', invoiceId: String(q.invoiceId), asset: q.asset, feeCents: q.feeCents, ...(q.asset === 'XRP' ? { drops: q.drops } : {}) };
+  if (!Number.isSafeInteger(q.quotedAt) || q.quotedAt <= 0) return null;
+  return { kind: 'platform-fee', invoiceId: String(q.invoiceId), asset: q.asset, feeCents: q.feeCents, quotedAt: q.quotedAt, ...(q.asset === 'XRP' ? { drops: q.drops } : {}) };
 }

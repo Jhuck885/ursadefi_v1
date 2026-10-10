@@ -7,7 +7,7 @@ import { getOwnedInvoice, isFeePaid, markFeePaidVerified } from '@/lib/dal/invoi
 import { checkAmounts, isFeePayableStatus } from '@/lib/dal/pay-math';
 import { txidFromPayload, verifyLedgerTx } from '@/lib/dal/verify-payload';
 import { fetchLedgerTx } from '@/lib/xrpl-tx';
-import { decodeFeeQuote } from '@/lib/fee-quote';
+import { decodeFeeQuote, isStaleXrpQuote } from '@/lib/fee-quote';
 
 /**
  * Poll a pay-fee payload for the signed-in owner's invoice. Settles (status settled +
@@ -47,6 +47,12 @@ export async function POST(request: NextRequest) {
     const q = decodeFeeQuote(payloadData?.custom_meta?.blob, String(owned.row.id));
     if (!q || q.feeCents !== a.feeCents) {
       return NextResponse.json({ error: 'This payment request does not match the invoice fee' }, { status: 422 });
+    }
+    if (isStaleXrpQuote(q)) {
+      return NextResponse.json(
+        { error: 'This XRP fee quote is more than 15 minutes old. Start the fee payment again to get a fresh quote.', stale: true },
+        { status: 409 }
+      );
     }
     const x = txidFromPayload(payloadData);
     if (!x.ok) {

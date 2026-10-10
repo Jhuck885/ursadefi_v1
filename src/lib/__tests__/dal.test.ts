@@ -175,6 +175,8 @@ describe('pay routes use server-loaded amounts', () => {
     expect(call.txjson.Amount).toBe('2000000'); // $1.00 fee / $0.50 = 2 XRP
     expect(call.txjson.Destination).not.toBe(A);
     expect(call.custom_meta.blob).toMatchObject({ asset: 'XRP', drops: 2_000_000, feeCents: 100 });
+    expect(Math.abs(call.custom_meta.blob.quotedAt - Date.now())).toBeLessThan(5000);
+    expect(call.options.expire).toBe(10);
     expect((await res.json()).feeXrp).toBe(2);
   });
   it('pay-fee: $25 minimum enforced from DB row', async () => {

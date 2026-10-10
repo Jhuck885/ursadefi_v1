@@ -23,8 +23,8 @@ describe('canonical copy (section 4)', () => {
     const q6 = 'You pay the fee in RLUSD (the default) or in XRP at the live price; USDC is not accepted for the fee.';
     expect(FAQ[5].rest.endsWith(q6)).toBe(true);
     expect(faqJsonLd().mainEntity[5].acceptedAnswer.text).toContain(q6);
-    expect(C.C8).toContain('in RLUSD or XRP');
-    expect(readFileSync('public/llms.txt', 'utf8')).toContain('signed in Xaman, in RLUSD or XRP.');
+    expect(C.C8).toContain('in RLUSD (default) or XRP.');
+    expect(readFileSync('public/llms.txt', 'utf8')).toContain('signed in Xaman, in RLUSD (default) or XRP.');
     const pages = readFileSync('src/app/help/page.tsx', 'utf8') + readFileSync('src/app/HomeClient.tsx', 'utf8');
     for (const bad of [/custodial/i, /guarantee/i, /1099/, /tax csv/i, /\bmint/i, /NFT/, /full control/i, /keep your keys/i]) expect(pages).not.toMatch(bad);
   });
