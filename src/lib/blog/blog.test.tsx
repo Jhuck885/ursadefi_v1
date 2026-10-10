@@ -1,0 +1,66 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import BlogIndex from '@/app/blog/page';
+import BlogPost from '@/app/blog/[slug]/page';
+import sitemap from '@/app/sitemap';
+import { siteJsonLd } from '@/lib/site-copy';
+import { POSTS, getPostBody, readPostMarkdown, articleJsonLd } from './posts';
+import { parseInline, parseMarkdown } from './markdown';
+import registry from '../../../content/blog/charts_registry.json';
+
+describe('blog', () => {
+  it('index lists both posts', () => {
+    const html = renderToStaticMarkup(BlogIndex());
+    expect(POSTS).toHaveLength(2);
+    for (const p of POSTS) {
+      expect(html).toContain(`href="/blog/${p.slug}"`);
+      expect(html).toContain(p.summary);
+    }
+    expect(html.match(/<li /g)).toHaveLength(2);
+  });
+
+  it.each(POSTS.map((p) => p.slug))('post %s has the PDF link, byline and no placeholders', async (slug) => {
+    const html = renderToStaticMarkup(await BlogPost({ params: Promise.resolve({ slug }) }));
+    expect(html).toContain(`href="/blog/${slug}.pdf"`);
+    expect(html).toContain('Download PDF');
+    expect(html).toContain(`download="${slug}.pdf"`);
+    expect(html).toContain('href="https://x.com/UrsaDeFi"');
+    expect(html).toContain('"@type":"Article"');
+    expect(html).not.toContain('{{');
+    expect(readPostMarkdown(slug)).not.toContain('{{');
+    expect(fs.existsSync(path.join(process.cwd(), 'public', 'blog', `${slug}.pdf`))).toBe(true);
+    expect(articleJsonLd(slug).author.url).toBe('https://x.com/UrsaDeFi');
+  });
+
+  it('charts use alt text from charts_registry.json and exist in public/', () => {
+    const reg = registry as Record<string, { alt: string }>;
+    let n = 0;
+    for (const p of POSTS) {
+      for (const b of getPostBody(p.slug)) {
+        if (b.t !== 'img') continue;
+        const file = b.src.split('/').pop()!;
+        expect(b.alt).toBe(reg[file].alt);
+        expect(fs.existsSync(path.join(process.cwd(), 'public', b.src))).toBe(true);
+        n++;
+      }
+    }
+    expect(n).toBe(4);
+  });
+
+  it('never passes raw HTML or unsafe links through', () => {
+    expect(parseMarkdown('<script>alert(1)</script>')).toEqual([
+      { t: 'p', c: [{ t: 'text', v: '<script>alert(1)</script>' }] },
+    ]);
+    expect(parseInline('[x](javascript:alert(1))').some((n) => n.t === 'link')).toBe(false);
+  });
+
+  it('sitemap and Organization JSON-LD include the blog and X profile', () => {
+    const urls = sitemap().map((e) => e.url);
+    expect(urls).toContain('https://www.ursadefi.com/blog');
+    for (const p of POSTS) expect(urls).toContain(`https://www.ursadefi.com/blog/${p.slug}`);
+    const org = siteJsonLd()['@graph'].find((g: { '@type': string }) => g['@type'] === 'Organization') as { sameAs?: string[] };
+    expect(org.sameAs).toEqual(['https://x.com/UrsaDeFi']);
+  });
+});

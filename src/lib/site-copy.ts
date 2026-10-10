@@ -5,6 +5,7 @@
  * Change a fact here first; the pages, FAQPage JSON-LD and meta all read from this file.
  */
 export const SITE_URL = 'https://www.ursadefi.com';
+export const X_PROFILE_URL = 'https://x.com/UrsaDeFi';
 
 export const C = {
   C1: 'UrsaDeFi is an invoicing app on the XRP Ledger.',
@@ -144,6 +145,7 @@ export function siteJsonLd() {
         url: `${SITE_URL}/`,
         logo: `${SITE_URL}/ursa-logo.png`,
         description: `${C.C1} ${C.C2}`,
+        sameAs: [X_PROFILE_URL],
       },
       {
         '@type': 'WebSite',

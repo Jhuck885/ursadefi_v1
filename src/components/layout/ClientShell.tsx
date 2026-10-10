@@ -6,6 +6,7 @@ import BrandMark from '@/components/layout/BrandMark';
 import { Moon, Sun } from 'lucide-react';
 import { WalletProvider, useWallet } from '@/context/WalletContext';
 import { ToastProvider } from '@/components/ui/Toast';
+import { X_PROFILE_URL } from '@/lib/site-copy';
 
 function BrandLink() {
   const { wallet, isReady } = useWallet();
@@ -62,6 +63,12 @@ export default function ClientShell({ children }: { children: React.ReactNode })
               </div>
               <div className="flex items-center gap-3">
                 <Link
+                  href="/blog"
+                  className="text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition"
+                >
+                  Blog
+                </Link>
+                <Link
                   href="/help"
                   className="text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition"
                 >
@@ -77,6 +84,13 @@ export default function ClientShell({ children }: { children: React.ReactNode })
               </div>
             </nav>
             <div className="pt-16">{children}</div>
+            <footer className="border-t border-[var(--border-color)] px-4 py-6 text-sm text-[var(--text-secondary)] flex flex-wrap gap-4 justify-center">
+              <Link href="/blog" className="hover:text-[var(--text-primary)]">Blog</Link>
+              <Link href="/faq" className="hover:text-[var(--text-primary)]">FAQ</Link>
+              <a href={X_PROFILE_URL} target="_blank" rel="noopener noreferrer" className="hover:text-[var(--text-primary)]">
+                X (@UrsaDeFi)
+              </a>
+            </footer>
           </ToastProvider>
         </WalletProvider>
     </>
