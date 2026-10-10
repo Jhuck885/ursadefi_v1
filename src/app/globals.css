@@ -244,3 +244,15 @@ img[src*="ursa-logo"] {
 @media (prefers-reduced-motion: reduce) {
   .ursa-float-a, .ursa-float-b, .ursa-float-c, .ursa-float-d { animation: none; }
 }
+
+/* Header bear mark (public/ursa-mark.png is white-on-transparent, used as a mask). */
+.brand-mark {
+  background-color: #000;
+  -webkit-mask: url('/ursa-mark.png') center / contain no-repeat;
+  mask: url('/ursa-mark.png') center / contain no-repeat;
+  box-shadow: none !important;
+  filter: none !important;
+}
+.dark .brand-mark {
+  background-color: #fff;
+}

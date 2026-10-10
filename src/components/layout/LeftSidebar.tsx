@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import BrandMark from '@/components/layout/BrandMark';
 import { usePathname } from 'next/navigation';
 import { Home, FileText, Users, BarChart3, Settings, User, LogOut, Receipt } from 'lucide-react';
 import { useWallet } from '@/context/WalletContext';
@@ -29,19 +30,7 @@ export default function LeftSidebar() {
     <div className="flex flex-col h-full w-full text-[var(--text-primary)]">
       <div className="p-6 border-b border-[var(--border-color)]">
         <div className="flex items-center gap-3 logo-wrapper">
-          <img
-            src="/ursa-logo.png"
-            alt="UrsaDeFi"
-            className="h-8 w-auto object-contain logo-clean"
-            style={{
-              filter: 'none',
-              WebkitFilter: 'none',
-              boxShadow: 'none',
-              outline: 'none',
-              border: 'none',
-              background: 'transparent',
-            }}
-          />
+          <BrandMark className="h-8 w-8" />
         </div>
         {isConnected && shortAddress && (
           <div className="mt-2 text-xs text-emerald-400 flex items-center gap-1">
