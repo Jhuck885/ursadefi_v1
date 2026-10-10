@@ -43,6 +43,7 @@ export async function isSessionActive(sid: string, wallet: string, nowMs: number
   let hasLastSeen = true;
   if (res.error && missingCol(res.error)) {
     // 0004 not applied yet: no idle timeout, absolute expiry only.
+    console.warn('[auth] auth_sessions.last_seen_at missing (0004_session_idle not applied): 30-min idle timeout DISABLED');
     hasLastSeen = false;
     res = await db().from('auth_sessions').select('sid, wallet, expires_at, revoked_at').eq('sid', sid).maybeSingle();
   }

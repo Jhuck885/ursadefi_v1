@@ -147,6 +147,21 @@ export async function setMyInvoiceStatus(id: unknown, input: Record<string, any>
     throw new DalError(400, `Status change ${row.status || 'none'} -> ${to || 'none'} not allowed`);
   }
   if (to === 'sent') await assertNoUnpaidFee(wallet);
+  if (to === 'burned') {
+    // C1: burning must not lift the fee block. Refuse minted -> burned until this invoice's fee is paid.
+    const { data, error } = await db()
+      .from('invoices')
+      .select('fee_paid_at')
+      .eq('id', row.id)
+      .eq('wallet_address', wallet)
+      .maybeSingle();
+    if (error) dbFail(error);
+    if (!(data as { fee_paid_at?: string | null } | null)?.fee_paid_at) {
+      const e = new DalError(409, `Pay the platform fee on invoice ${row.id} before burning its NFT.`);
+      (e as DalError & { code?: string }).code = FEE_BLOCK_CODE;
+      throw e;
+    }
+  }
   const optional: Record<string, unknown> = {};
   if (to === 'minted') {
     optional.nftoken_id = str(input?.nftoken_id, 128);

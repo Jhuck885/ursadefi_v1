@@ -456,3 +456,33 @@ describe('unpaid-fee block', () => {
     expect((await POST(req('POST', '/x', body))).status).toBe(409);
   });
 });
+
+describe('C1: burn cannot bypass the fee block', () => {
+  it('minted -> burned refused (409 FEE_DUE) while fee_paid_at is null; allowed once paid', async () => {
+    const { PATCH } = await import('../../app/api/data/invoices/[id]/route');
+    sessionWallet = A;
+    missingFeeCol = false; // 0003 applied
+    T.invoices.push({ id: 'INV-MB', wallet_address: A, items: [{ qty: 1, price: 100 }], total: 101, receiver: A, status: 'minted', fee_paid_at: null });
+    const res = await PATCH(req('PATCH', '/x', { status: 'burned' }), ctx('INV-MB'));
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe('FEE_DUE');
+    expect(T.invoices.find((r) => r.id === 'INV-MB')!.status).toBe('minted');
+    T.invoices.find((r) => r.id === 'INV-MB')!.fee_paid_at = '2026-10-09T00:00:00Z';
+    expect((await PATCH(req('PATCH', '/x', { status: 'burned' }), ctx('INV-MB'))).status).toBe(200);
+  });
+});
+
+describe('/api/xaman/mint requires a session and same origin', () => {
+  const body = { invoice: { id: 'INV-A', total: 100, to: 'X' } };
+  it('401 without a session, 403 cross-site; never reaches Xaman', async () => {
+    const { POST } = await import('../../app/api/xaman/mint/route');
+    sessionWallet = null;
+    expect((await POST(req('POST', '/x', body) as any)).status).toBe(401);
+    sessionWallet = A;
+    originOk = false;
+    expect((await POST(req('POST', '/x', body) as any)).status).toBe(403);
+    originOk = true;
+    sessionWallet = LEGACY_DEMO_WALLET_ADDRESS;
+    expect((await POST(req('POST', '/x', body) as any)).status).toBe(403);
+  });
+});
