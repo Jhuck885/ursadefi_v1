@@ -36,7 +36,7 @@ const docs = [
 const faqs = [
   {
     q: 'What is UrsaDeFi?',
-    a: 'UrsaDeFi is a non-custodial, XRPL-native invoicing platform built in Dallas, Texas. Freelancers, operators, and small businesses create invoices in USD, settle in XRP, optionally mint invoices as XRPL NFTs, and export tax-oriented CSVs — while keeping full control of their private keys in Xaman.',
+    a: 'UrsaDeFi is a non-custodial, XRPL-native invoicing platform built in Dallas, Texas. Freelancers, operators, and small businesses create invoices in USD and get paid on the XRP Ledger (RLUSD by default; USDC and XRP also supported), optionally mint invoices as XRPL NFTs, and export tax-oriented CSVs — while keeping full control of their private keys in Xaman.',
   },
   {
     q: 'Is UrsaDeFi custodial?',
@@ -48,7 +48,7 @@ const faqs = [
   },
   {
     q: 'What does UrsaDeFi cost?',
-    a: '1% platform fee, minimum invoice $25. The platform fee is 1% of the service amount, with no minimum fee. Draft invoices are free. No monthly subscription. The fee is paid by the invoice creator when the invoice is settled. End clients simply pay the total shown on the invoice.',
+    a: 'The platform fee is 1% of the service amount, rounded to the cent, with no minimum fee. Invoices start at $25 of service amount. Draft invoices are free. No monthly subscription. Your client pays the invoice total, which is the service amount plus the 1% fee. After your client pays, you send the 1% fee to UrsaDeFi as a separate XRPL payment, signed in Xaman.',
   },
   {
     q: 'What are the minimum amounts?',
@@ -96,7 +96,7 @@ export default function HelpPage() {
           <h1 className="text-4xl font-bold tracking-tight mb-3">About UrsaDeFi</h1>
           <p className="text-[var(--text-secondary)] text-lg leading-relaxed">
             Non-custodial XRPL invoicing for freelancers and small businesses.
-            Bill in USD, settle in XRP, keep your keys.
+            Bill in US dollars, get paid on the XRP Ledger. RLUSD is the default settlement asset, and USDC and XRP are also supported.
           </p>
         </div>
 
@@ -122,7 +122,7 @@ export default function HelpPage() {
               </div>
               <div className="flex flex-col sm:flex-row sm:gap-4">
                 <dt className="text-[var(--text-muted)] sm:w-44 flex-shrink-0">Who pays the fee</dt>
-                <dd className="text-[var(--text-primary)]">Invoice creator, after client pays. Drafts are free.</dd>
+                <dd className="text-[var(--text-primary)]">Your client pays the invoice total (service amount + 1%). After your client pays, you send the 1% fee to UrsaDeFi in Xaman. Drafts are free.</dd>
               </div>
               <div className="flex flex-col sm:flex-row sm:gap-4">
                 <dt className="text-[var(--text-muted)] sm:w-44 flex-shrink-0">Min. invoice amount</dt>
@@ -138,7 +138,7 @@ export default function HelpPage() {
               </div>
               <div className="flex flex-col sm:flex-row sm:gap-4">
                 <dt className="text-[var(--text-muted)] sm:w-44 flex-shrink-0">Settlement</dt>
-                <dd className="text-[var(--text-primary)]">Bill in USD, settle in XRP on the XRP Ledger</dd>
+                <dd className="text-[var(--text-primary)]">Bill in USD; RLUSD by default, USDC and XRP also supported, on the XRP Ledger</dd>
               </div>
               <div className="flex flex-col sm:flex-row sm:gap-4">
                 <dt className="text-[var(--text-muted)] sm:w-44 flex-shrink-0">Tax exports</dt>
@@ -161,7 +161,7 @@ export default function HelpPage() {
             <p>
               <strong className="text-[var(--text-primary)]">UrsaDeFi</strong> is an XRPL-native invoicing
               platform built in Dallas, TX for freelancers, operators, and small businesses who want to bill in USD,
-              settle in XRP, and keep control of their keys.
+              get paid on the XRP Ledger (RLUSD by default), and keep control of their keys.
             </p>
             <p>
               Users create invoices, manage clients, track outstanding balances, optionally mint invoices
@@ -174,7 +174,7 @@ export default function HelpPage() {
               </li>
               <li className="flex items-start gap-2">
                 <Wallet className="w-4 h-4 mt-1 text-[var(--brand-primary)] flex-shrink-0" />
-                <span>1% platform fee, minimum invoice $25 — paid by the invoice creator when the invoice is paid</span>
+                <span>1% platform fee, minimum invoice $25. Your client pays the total (service amount + 1%); you then send the 1% fee to UrsaDeFi in Xaman</span>
               </li>
               <li className="flex items-start gap-2">
                 <FileText className="w-4 h-4 mt-1 text-[var(--brand-primary)] flex-shrink-0" />

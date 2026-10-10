@@ -1,0 +1,86 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'fs';
+import { C, FAQ, HOW_IT_WORKS, META, faqJsonLd, siteJsonLd, faqAnswer, ldJson, SITE_URL } from './site-copy';
+import robots, { CRAWLERS } from '../app/robots';
+import sitemap from '../app/sitemap';
+import { qtyText } from './pay-link';
+
+describe('canonical copy (section 4)', () => {
+  it('14 FAQ answers, each opening with its canonical sentence', () => {
+    expect(FAQ).toHaveLength(14);
+    expect(HOW_IT_WORKS).toHaveLength(3);
+    const leads = FAQ.map((f) => f.lead);
+    for (const c of [C.C1, C.C2, C.C3, C.C4, C.C5, C.C6, C.C7, C.C15]) expect(leads).toContain(c);
+    expect(FAQ[8].rest).not.toMatch(/Held/);
+    expect(FAQ[8].rest).toMatch(/private/);
+  });
+  it('meta lengths match the spec (56/147/51/141)', () => {
+    expect([META.home.title.length, META.home.description.length, META.faq.title.length, META.faq.description.length]).toEqual([56, 147, 51, 141]);
+  });
+  it('never-claim words and the old XRP wording are absent', () => {
+    const all = JSON.stringify([C, FAQ, HOW_IT_WORKS, META, siteJsonLd(), faqJsonLd()]) + readFileSync('public/llms.txt', 'utf8');
+    for (const bad of [/settle in XRP/i, /non-custodial/i, /regulated/i, /guarantee/i, /100%/, /tax-compliant/i, /urn:ursadefi:fee/, /#t=/, /pay_token/]) expect(all).not.toMatch(bad);
+  });
+});
+
+describe('JSON-LD (schema.org)', () => {
+  it('Organization, WebSite, SoftwareApplication with fee Offer', () => {
+    const g = siteJsonLd()['@graph'] as any[];
+    expect(siteJsonLd()['@context']).toBe('https://schema.org');
+    expect(g.map((x) => x['@type'])).toEqual(['Organization', 'WebSite', 'SoftwareApplication']);
+    const app = g[2];
+    expect(app.offers['@type']).toBe('Offer');
+    expect(app.offers.description).toBe(`${C.C5} ${C.C6}`);
+    expect(app.offers.eligibleTransactionVolume).toMatchObject({ '@type': 'PriceSpecification', minPrice: 25, priceCurrency: 'USD' });
+    for (const x of g) expect(String(x['@id'])).toMatch(/^https:\/\/www\.ursadefi\.com\//);
+  });
+  it('FAQPage mirrors the page copy word for word', () => {
+    const f = faqJsonLd();
+    expect(f['@type']).toBe('FAQPage');
+    expect(f.mainEntity).toHaveLength(14);
+    f.mainEntity.forEach((q: any, i: number) => {
+      expect(q['@type']).toBe('Question');
+      expect(q.name).toBe(FAQ[i].q);
+      expect(q.acceptedAnswer).toEqual({ '@type': 'Answer', text: faqAnswer(FAQ[i]) });
+    });
+  });
+  it('ldJson cannot break out of the script tag', () => {
+    expect(ldJson({ a: '</script><script>x' })).not.toContain('</script>');
+  });
+});
+
+describe('robots.txt / sitemap.xml / llms.txt', () => {
+  it('allows each named crawler, but /pay and /api stay disallowed for all', () => {
+    expect([...CRAWLERS]).toEqual(['OAI-SearchBot', 'ChatGPT-User', 'GPTBot', 'PerplexityBot', 'Google-Extended', 'Googlebot', 'Bingbot', 'ClaudeBot', 'Claude-SearchBot', 'Claude-User']);
+    const r = robots();
+    const rules = r.rules as any[];
+    expect(rules.map((x) => x.userAgent)).toEqual([...CRAWLERS, '*']);
+    for (const x of rules) {
+      expect(x.allow).toBe('/');
+      expect(x.disallow).toContain('/pay/');
+      expect(x.disallow).toContain('/api/');
+    }
+    expect(r.sitemap).toBe(`${SITE_URL}/sitemap.xml`);
+  });
+  it('sitemap: canonical www, includes /faq, never /pay', () => {
+    const urls = sitemap().map((e) => e.url);
+    expect(urls).toContain('https://www.ursadefi.com/faq');
+    expect(urls.every((u) => u.startsWith('https://www.ursadefi.com/'))).toBe(true);
+    expect(urls.some((u) => u.includes('/pay'))).toBe(false);
+  });
+  it('llms.txt uses canonical sentences and is labeled an emerging convention', () => {
+    const t = readFileSync('public/llms.txt', 'utf8');
+    expect(t.startsWith('# UrsaDeFi\n')).toBe(true);
+    for (const c of [C.C1, C.C2, C.C3, C.C4, C.C5, C.C6, C.C7, C.C8, C.C9, C.C15]) expect(t).toContain(c);
+    expect(t).toMatch(/emerging convention/);
+    expect(t).toContain('Site: https://www.ursadefi.com/');
+  });
+});
+
+describe('#18 nits', () => {
+  it('qtyText never shows NaN', () => {
+    expect(qtyText(2)).toBe('2');
+    expect(qtyText(1.5)).toBe('1.5');
+    for (const b of [NaN, Infinity, null, undefined, -1, '3']) expect(qtyText(b)).toBe('—');
+  });
+});

@@ -90,8 +90,9 @@ export async function getPayerView(id: unknown, payToken: unknown): Promise<Paye
     description: r.description ? String(r.description).slice(0, 2000) : null,
     items: (Array.isArray(r.items) ? r.items : []).slice(0, 50).map((i: any) => ({
       desc: String(i?.desc ?? '').slice(0, 500),
-      qty: Number(i?.qty ?? 1),
-      price: Number(i?.price),
+      // NaN/Infinity would serialize as null; send null explicitly so the page shows '—'.
+      qty: Number.isFinite(Number(i?.qty ?? 1)) ? Number(i?.qty ?? 1) : (null as unknown as number),
+      price: Number.isFinite(Number(i?.price)) ? Number(i?.price) : (null as unknown as number),
     })),
     subtotal: a.ok ? a.subtotal : null,
     fee: a.ok ? a.feeCents / 100 : null,
