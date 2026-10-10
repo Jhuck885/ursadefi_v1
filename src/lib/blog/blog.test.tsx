@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import BlogIndex from '@/app/blog/page';
@@ -77,5 +78,22 @@ describe('blog', () => {
     expect(safeHref('https://x.com/UrsaDeFi')).toBe('https://x.com/UrsaDeFi');
     expect(safeHref('/blog')).toBe('/blog');
     expect(safeHref('#sources')).toBe('#sources');
+  });
+
+  const hasPdftotext = (() => {
+    try {
+      execFileSync('pdftotext', ['-v'], { stdio: 'ignore' });
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+
+  it.skipIf(!hasPdftotext).each(POSTS.map((p) => p.slug))('PDF %s has no {{ placeholders and shows @UrsaDeFi', (slug) => {
+    const pdf = path.join(process.cwd(), 'public', 'blog', `${slug}.pdf`);
+    const text = execFileSync('pdftotext', [pdf, '-'], { encoding: 'utf8' });
+    expect(text.length).toBeGreaterThan(1000);
+    expect(text).not.toContain('{{');
+    expect(text).toContain('@UrsaDeFi');
   });
 });
