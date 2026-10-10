@@ -25,29 +25,52 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [profileSynced, setProfileSynced] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
+    const finish = () => {
+      if (!cancelled) setIsReady(true);
+    };
     const saved = localStorage.getItem('xrpl_wallet');
+    let parsed: Wallet | null = null;
     if (saved) {
       try {
-        const parsed = JSON.parse(saved);
-        if (parsed?.address) {
-          // Legacy shared demo address: do not rehydrate personal leftovers — wipe and stay logged out
-          if (isDemoWallet(parsed.address) && parsed.address === 'rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh') {
-            resetDemoLocalState();
-            setWalletState(null);
-          } else {
-            setWalletState(parsed);
-            if (!isDemoWallet(parsed.address)) {
-              upsertProfile(parsed.address, parsed.publicKey).then((res) => {
-                setProfileSynced(res.ok);
-              });
-            }
-          }
-        }
+        parsed = JSON.parse(saved);
       } catch {
         localStorage.removeItem('xrpl_wallet');
       }
     }
-    setIsReady(true);
+    // Demo mode stays fully client-side (no real wallet, no server session).
+    if (parsed?.address && isDemoWallet(parsed.address)) {
+      if (parsed.address === 'rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh') {
+        // Legacy shared demo address: wipe and stay logged out
+        resetDemoLocalState();
+      } else {
+        setWalletState(parsed);
+      }
+      finish();
+      return () => {
+        cancelled = true;
+      };
+    }
+    // Real wallets: never trust localStorage. Ask the server for the verified session wallet.
+    fetch('/api/auth/session', { cache: 'no-store', credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : { wallet: null }))
+      .catch(() => ({ wallet: null }))
+      .then((data: { wallet: string | null }) => {
+        if (cancelled) return;
+        if (data?.wallet) {
+          const w = { address: data.wallet, publicKey: '' };
+          localStorage.setItem('xrpl_wallet', JSON.stringify(w));
+          setWalletState(w);
+          upsertProfile(w.address, w.publicKey).then((res) => setProfileSynced(res.ok));
+        } else {
+          localStorage.removeItem('xrpl_wallet');
+          setWalletState(null);
+        }
+        finish();
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const setWallet = (newWallet: Wallet | null) => {
@@ -75,6 +98,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       resetDemoLocalState();
     } else {
       localStorage.removeItem('xrpl_wallet');
+      // Revoke the server session (auth_sessions) and clear the httpOnly cookie.
+      fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
     }
     setWalletState(null);
     setProfileSynced(false);

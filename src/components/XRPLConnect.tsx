@@ -24,17 +24,21 @@ export default function XRPLConnect({ onConnect }: XRPLConnectProps = {}) {
     setUuid('');
 
     try {
-      const res = await fetch('/api/xaman/create-signin', {
-        method: 'POST'
+      const res = await fetch('/api/auth/xaman/start', {
+        method: 'POST',
+        credentials: 'same-origin',
       });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.error) {
+        throw new Error(
+          res.status === 429
+            ? 'Too many sign-in attempts. Please wait and try again.'
+            : data.error || 'Failed to start Xaman sign-in'
+        );
+      }
 
-      if (!res.ok) throw new Error('Failed to create Xaman payload');
-
-      const data = await res.json();
-
-      if (data.error) throw new Error(data.error);
-
-      setQrUrl(data.qr_png || data.next_always);
+      // QR encodes the Xaman sign-in link (no popup: scan, or tap the deep link on mobile).
+      setQrUrl(data.next);
       setUuid(data.uuid);
       setPolling(true);
     } catch (err: any) {
@@ -49,33 +53,43 @@ export default function XRPLConnect({ onConnect }: XRPLConnectProps = {}) {
 
     const interval = setInterval(async () => {
       try {
-        const res = await fetch(`/api/xaman/poll-payload?uuid=${uuid}`);
-        const data = await res.json();
+        const res = await fetch('/api/auth/xaman/status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ uuid }),
+          credentials: 'same-origin',
+          cache: 'no-store',
+        });
+        const data = await res.json().catch(() => ({}));
 
-        if (data.signed && data.address) {
+        if (res.ok && data.wallet) {
           clearInterval(interval);
           setPolling(false);
 
-          const wallet = {
-            address: data.address,
-            publicKey: data.publicKey || ''
-          };
-
+          // Wallet comes from the server-verified session, never from the client.
+          const wallet = { address: data.wallet as string, publicKey: '' };
           setWallet(wallet);
           onConnect?.(wallet);
 
           setTimeout(() => {
             window.location.href = '/dashboard';
           }, 300);
+          return;
         }
 
-        if (data.expired) {
-          clearInterval(interval);
-          setPolling(false);
-          setError('QR code expired. Please try again.');
-          setQrUrl('');
-          setUuid('');
-        }
+        if (res.ok && data.status === 'pending') return;
+
+        clearInterval(interval);
+        setPolling(false);
+        setQrUrl('');
+        setUuid('');
+        setError(
+          data.status === 'expired'
+            ? 'QR code expired. Please try again.'
+            : data.status === 'rejected'
+              ? 'Sign-in was declined or could not be verified.'
+              : data.error || 'Sign-in failed. Please try again.'
+        );
       } catch (err) {
         console.error('Polling error:', err);
       }
@@ -112,10 +126,16 @@ export default function XRPLConnect({ onConnect }: XRPLConnectProps = {}) {
             Try Demo
           </button>
           {error && <p className="text-red-400 text-xs mt-2">{error}</p>}
+          <p className="text-[11px] text-[var(--text-muted)]">
+            Only scan QR codes shown on ursadefi.com. UrsaDeFi will never send you a sign-in QR.
+          </p>
         </div>
       ) : (
         <div className="space-y-4 text-center">
           <p className="text-sm text-[var(--text-secondary)]">Scan with Xaman on your iPhone</p>
+          <p className="text-[11px] text-[var(--text-muted)]">
+            Only scan QR codes shown on ursadefi.com. UrsaDeFi will never send you a sign-in QR.
+          </p>
           <div className="inline-block p-4 bg-white rounded-2xl">
             <QRCodeCanvas value={qrUrl} size={220} />
           </div>
@@ -125,6 +145,10 @@ export default function XRPLConnect({ onConnect }: XRPLConnectProps = {}) {
             <p>3. Scan QR code</p>
             <p>4. Approve SignIn</p>
           </div>
+
+          <a href={qrUrl} rel="noopener noreferrer" className="block text-xs text-[#14B8A6] underline">
+            On this phone? Open in Xaman
+          </a>
 
           {polling && <p className="text-xs text-[#14B8A6]">Waiting for approval in Xaman...</p>}
 
