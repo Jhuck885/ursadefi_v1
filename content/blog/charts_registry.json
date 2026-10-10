@@ -43,23 +43,42 @@
    "usdc_total": 73398532613
   }
  },
- "p1_fee.png": {
+ "p1_fee_rev5.png": {
   "post": 1,
-  "headline": "The fee is 1% of the service amount with no minimum fee, so it scales with the invoice",
-  "alt": "Horizontal bar chart of the 1% fee. $25.00 service amount: fee $0.25, client pays $25.25. $100.00: fee $1.00, client pays $101.00. $1,250.00: fee $12.50, client pays $1,262.50.",
-  "source": "Source: [2] UrsaDeFi FAQ, 'How much does UrsaDeFi cost?' and 'Who pays the 1% fee?', as of 2026-10-10 (accessed). Rule: 1% of the service amount, rounded to the cent, no minimum fee, $25 minimum invoice. The $100 case is the site's own example; the others apply the same rule. XRPL transaction costs not included.",
+  "headline": "Your client pays you the service amount plus 1%; you then send the 1% fee to UrsaDeFi and net the service amount",
+  "alt": "Three-step money flow at three invoice sizes, in order. Client pays you $25.25 → you send $0.25 fee to UrsaDeFi → you net $25.00; client pays you $101.00 → you send $1.00 fee to UrsaDeFi → you net $100.00; client pays you $1,262.50 → you send $12.50 fee to UrsaDeFi → you net $1,250.00.",
+  "source": "Source: [2] UrsaDeFi FAQ, 'How much does UrsaDeFi cost?' and 'Who pays the 1% fee?', as of 2026-10-10 (accessed). Rule: 1% of the service amount, rounded to the cent, no minimum fee, $25 minimum invoice. Step 1 goes wallet to wallet to the address on your invoice; step 2 is a separate XRPL payment you sign in Xaman, in RLUSD by default. The $100 case is the site's own example; the others apply the same rule.",
   "values": [
-   "25.00",
-   "0.25",
    "25.25",
-   "100.00",
-   "1.00",
+   "0.25",
+   "25.00",
    "101.00",
-   "1,250.00",
+   "1.00",
+   "100.00",
+   "1,262.50",
    "12.50",
-   "1,262.50"
+   "1,250.00"
   ],
-  "raw": {}
+  "raw": {
+   "rows": [
+    [
+     25.0,
+     0.25,
+     25.25
+    ],
+    [
+     100.0,
+     1.0,
+     101.0
+    ],
+    [
+     1250.0,
+     12.5,
+     1262.5
+    ]
+   ]
+  },
+  "steps": "client pays you $25.25 → you send $0.25 fee to UrsaDeFi → you net $25.00; client pays you $101.00 → you send $1.00 fee to UrsaDeFi → you net $100.00; client pays you $1,262.50 → you send $12.50 fee to UrsaDeFi → you net $1,250.00"
  },
  "p2_payment_flow.png": {
   "post": 2,
