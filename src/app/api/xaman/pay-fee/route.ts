@@ -3,16 +3,18 @@ import { getXumm } from '@/lib/xaman.server';
 import { PLATFORM_FEE_RECEIVER } from '@/lib/constants';
 import { assertSameOrigin } from '@/lib/session';
 import { getOwnedInvoice, isFeePaid } from '@/lib/dal/invoices';
-import { feeQuote, xrpForUsd } from '@/lib/dal/pay-math';
-import { getXrpUsd } from '@/lib/xrp-price';
+import { feeQuote } from '@/lib/dal/pay-math';
 import { errorStatus } from '@/lib/dal/core';
 import { getAsset, toXrplAmount, type AssetId } from '@/lib/stablecoins';
 import { buildFeeMemo } from '@/lib/fee-memo';
 
+const FEE_ASSET: AssetId = 'RLUSD';
+
 
 /**
- * Platform fee is collected in the same unit the invoice settled in.
- * Default: RLUSD (1:1 with invoice USD). XRP only if the invoice currency is XRP.
+ * Platform fee is collected in RLUSD, 1:1 with the invoice's stored USD amount.
+ * The asset, amount, destination and memo come only from the server: the stored invoice
+ * (owned by the session wallet) and server constants. Client-sent currency/asset is ignored.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -53,25 +55,11 @@ export async function POST(request: NextRequest) {
     }
     const feeUsd = quote.feeUsd;
 
-    const assetId = String(invoice.currency || invoice.settlementAsset || 'RLUSD').toUpperCase() as AssetId;
-    const asset = getAsset(assetId === 'XRP' ? 'XRP' : assetId === 'USDC' ? 'USDC' : 'RLUSD');
+    // Stored invoices are denominated in USD only, so the fee is RLUSD. No body field can change it.
+    const asset = getAsset(FEE_ASSET);
 
-    let xrplAmount: string | { currency: string; issuer: string; value: string };
-    let feeDisplay: string;
-
-    if (asset.id === 'XRP') {
-      // Live price only; no fixed fallback. Refuse when no trustworthy rate is available.
-      const x = xrpForUsd(feeUsd, await getXrpUsd());
-      if (!x.ok) {
-        return NextResponse.json({ error: x.error }, { status: 409 });
-      }
-      const feeXrp = x.xrp;
-      xrplAmount = toXrplAmount('XRP', feeXrp) as string;
-      feeDisplay = `${feeXrp} XRP`;
-    } else {
-      xrplAmount = toXrplAmount(asset.id, feeUsd) as any;
-      feeDisplay = `${feeUsd.toFixed(2)} ${asset.symbol}`;
-    }
+    const xrplAmount = toXrplAmount(asset.id, feeUsd) as { currency: string; issuer: string; value: string };
+    const feeDisplay = `${feeUsd.toFixed(2)} ${asset.symbol}`;
 
     // On-chain fee record (urn:ursadefi:fee) for the future credit tracker.
     // Proof only, no enforcement. See docs/fee-memo.md.

@@ -151,6 +151,24 @@ describe('pay routes use server-loaded amounts', () => {
     const memo = JSON.stringify(create.mock.calls[0][0]);
     expect(memo).not.toContain(Buffer.from(B).toString('hex').toUpperCase().slice(0, 20));
   });
+  it('pay-fee: body currency and asset are ignored (fee is RLUSD from the stored invoice)', async () => {
+    sessionWallet = A;
+    const { POST } = await import('../../app/api/xaman/pay-fee/route');
+    for (const body of [
+      { invoice: { id: 'INV-FEE', currency: 'XRP' } },
+      { invoice: { id: 'INV-FEE', currency: 'USDC', settlementAsset: 'XRP' } },
+      { invoice: { id: 'INV-FEE', settlementAsset: 'XRP' } },
+    ]) {
+      create.mockClear();
+      const res = await POST(post('/api/xaman/pay-fee', body));
+      expect(res.status).toBe(200);
+      const tx = create.mock.calls[0][0].txjson;
+      expect(typeof tx.Amount).toBe('object');
+      expect(Number(tx.Amount.value)).toBe(1);
+      expect(JSON.stringify(tx)).not.toContain(Buffer.from('"asset":"XRP"').toString('hex').toUpperCase());
+      expect(JSON.stringify(tx)).not.toContain(Buffer.from('"asset":"USDC"').toString('hex').toUpperCase());
+    }
+  });
   it('pay-fee: $25 minimum enforced from DB row', async () => {
     sessionWallet = A;
     const { POST } = await import('../../app/api/xaman/pay-fee/route');
@@ -215,13 +233,13 @@ describe('pay routes use server-loaded amounts', () => {
     res = await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-A', payToken: TOK, assetId: 'XRP' }));
     expect(res.status).toBe(409);
   });
-  it('pay-fee: XRP refused without a live price (no 0.4 fallback)', async () => {
+  it('pay-fee: a body asking for XRP still gets an RLUSD fee, with no XRP price needed', async () => {
     sessionWallet = A;
     xrpUsd = null;
     const { POST } = await import('../../app/api/xaman/pay-fee/route');
     const res = await POST(post('/api/xaman/pay-fee', { invoice: { id: 'INV-FEE', currency: 'XRP' } }));
-    expect(res.status).toBe(409);
-    expect(create).not.toHaveBeenCalled();
+    expect(res.status).toBe(200);
+    expect(typeof create.mock.calls[0][0].txjson.Amount).toBe('object');
   });
   it('pay-fee: status checked', async () => {
     sessionWallet = A;
