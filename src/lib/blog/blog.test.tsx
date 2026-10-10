@@ -3,8 +3,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import BlogIndex from '@/app/blog/page';
-import BlogPost from '@/app/blog/[slug]/page';
+import BlogIndex, { metadata as indexMeta } from '@/app/blog/page';
+import BlogPost, { generateMetadata } from '@/app/blog/[slug]/page';
 import sitemap from '@/app/sitemap';
 import { siteJsonLd } from '@/lib/site-copy';
 import { POSTS, getPostBody, readPostMarkdown, articleJsonLd } from './posts';
@@ -95,5 +95,25 @@ describe('blog', () => {
     expect(text.length).toBeGreaterThan(1000);
     expect(text).not.toContain('{{');
     expect(text).toContain('@UrsaDeFi');
+  });
+
+  it.each(POSTS.map((p) => p.slug))('post %s sets absolute 1200x630 og:image, alt and summary_large_image', async (slug) => {
+    const m = await generateMetadata({ params: Promise.resolve({ slug }) });
+    const og = (m.openGraph as { images: { url: string; width: number; height: number; alt: string }[] }).images[0];
+    expect(og.url).toBe(`https://www.ursadefi.com/blog/og/${slug}.png`);
+    expect([og.width, og.height]).toEqual([1200, 630]);
+    expect(og.alt.length).toBeGreaterThan(10);
+    const tw = m.twitter as { card: string; images: { url: string }[] };
+    expect(tw.card).toBe('summary_large_image');
+    expect(tw.images[0].url).toBe(og.url);
+    const png = fs.readFileSync(path.join(process.cwd(), 'public', 'blog', 'og', `${slug}.png`));
+    expect(png.readUInt32BE(16)).toBe(1200);
+    expect(png.readUInt32BE(20)).toBe(630);
+  });
+
+  it('/blog sets og:image to the absolute logo lockup with alt', () => {
+    const og = (indexMeta.openGraph as { images: { url: string; alt: string }[] }).images[0];
+    expect(og.url).toBe('https://www.ursadefi.com/blog/assets/ursadefi-logo-lockup.png');
+    expect(og.alt).toBeTruthy();
   });
 });

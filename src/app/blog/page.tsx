@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { POSTS } from '@/lib/blog/posts';
+import { BLOG_OG_IMAGE, POSTS } from '@/lib/blog/posts';
 
 const TITLE = 'UrsaDeFi Blog: stablecoin and XRPL payments for small businesses';
 const DESCRIPTION =
@@ -10,8 +10,8 @@ export const metadata: Metadata = {
   title: { absolute: TITLE },
   description: DESCRIPTION,
   alternates: { canonical: '/blog' },
-  openGraph: { title: TITLE, description: DESCRIPTION, url: '/blog' },
-  twitter: { title: TITLE, description: DESCRIPTION },
+  openGraph: { title: TITLE, description: DESCRIPTION, url: '/blog', images: [BLOG_OG_IMAGE] },
+  twitter: { card: 'summary', title: TITLE, description: DESCRIPTION, images: [{ url: BLOG_OG_IMAGE.url, alt: BLOG_OG_IMAGE.alt }] },
 };
 
 export const dynamic = 'force-static';

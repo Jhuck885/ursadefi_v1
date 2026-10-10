@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Markdown from '@/components/blog/Markdown';
-import { AUTHOR, POSTS, articleJsonLd, getPost, getPostBody, pdfPath } from '@/lib/blog/posts';
+import { AUTHOR, POSTS, articleJsonLd, getPost, ogImage, getPostBody, pdfPath } from '@/lib/blog/posts';
 import { ldJson } from '@/lib/site-copy';
 
 export const dynamicParams = false;
@@ -17,6 +17,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const post = getPost((await params).slug);
   if (!post) return {};
   const url = `/blog/${post.slug}`;
+  const image = ogImage(post.slug);
   return {
     title: { absolute: `${post.title} | UrsaDeFi` },
     description: post.summary,
@@ -29,8 +30,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       url,
       publishedTime: post.date,
       authors: [AUTHOR.url],
+      images: [image],
     },
-    twitter: { title: post.title, description: post.summary, creator: AUTHOR.handle },
+    twitter: {
+      card: 'summary_large_image',
+      title: post.title,
+      description: post.summary,
+      creator: AUTHOR.handle,
+      images: [{ url: image.url, alt: image.alt }],
+    },
   };
 }
 

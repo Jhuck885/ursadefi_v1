@@ -70,9 +70,27 @@ export function articleJsonLd(slug: string) {
     dateModified: post.date,
     mainEntityOfPage: `${SITE_URL}/blog/${post.slug}`,
     url: `${SITE_URL}/blog/${post.slug}`,
-    image: `${SITE_URL}/blog/assets/ursadefi-logo-lockup.png`,
+    image: `${SITE_URL}/blog/og/${post.slug}.png`,
     author: { '@type': 'Person', name: AUTHOR.name, url: AUTHOR.url },
     publisher: { '@id': `${SITE_URL}/#organization` },
   };
 }
 
+
+/** 1200x630 share card per post (public/blog/og/<slug>.png), absolute for X and Open Graph. */
+export const ogImage = (slug: string) => {
+  const post = getPost(slug)!;
+  return {
+    url: `${SITE_URL}/blog/og/${slug}.png`,
+    width: 1200,
+    height: 630,
+    alt: `${post.title}: UrsaDeFi blog post card with the UrsaDeFi logo and the post's first chart`,
+  };
+};
+
+export const BLOG_OG_IMAGE = {
+  url: `${SITE_URL}/blog/assets/ursadefi-logo-lockup.png`,
+  width: 978,
+  height: 946,
+  alt: 'UrsaDeFi logo: white bear constellation mark with the UrsaDeFi wordmark on black',
+};
