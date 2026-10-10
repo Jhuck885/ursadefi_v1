@@ -9,7 +9,7 @@ import { useWallet } from '@/context/WalletContext';
 import { isDemoWallet } from '@/lib/demo';
 
 type Quote = { usd: number; change24h: number | null; eur: number | null; jpy: number | null } | null;
-type Quotes = { xrp: Quote; btc: Quote } | null;
+type Quotes = { xrp: Quote; btc: Quote; stale?: boolean; asOf?: number } | null;
 
 /** One shared poll of our own /api/quotes/crypto (server-side CoinGecko, cached) for all cards. */
 let shared: { at: number; p: Promise<Quotes> } | null = null;
@@ -40,6 +40,7 @@ const PriceCard = ({ coin, label }: { coin: 'xrp' | 'btc'; label: string }) => {
   const price = q?.[coin]?.usd ?? null;
   const change = q?.[coin]?.change24h ?? null;
   const coinId = coin === 'btc' ? 'bitcoin' : 'ripple';
+  const delayed = !!q?.stale && price != null;
 
   if (loading) {
     return (
@@ -65,7 +66,10 @@ const PriceCard = ({ coin, label }: { coin: 'xrp' | 'btc'; label: string }) => {
           </span>
         )}
       </div>
-      <div className="text-xs text-[var(--text-secondary)] mt-1">Powered by CoinGecko</div>
+      <div className="text-xs text-[var(--text-secondary)] mt-1">
+        {delayed ? <span className="text-amber-500" title="Live price temporarily unavailable; showing the last price">Delayed · </span> : null}
+        Powered by CoinGecko
+      </div>
     </div>
   );
 };

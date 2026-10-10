@@ -7,5 +7,9 @@ export async function GET() {
   if (!q) {
     return NextResponse.json({ error: 'Price unavailable' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
   }
-  return NextResponse.json(q, { headers: { 'Cache-Control': 'public, max-age=30, s-maxage=30' } });
+  // Fresh: cache 30s and serve stale-while-revalidate for 60s more. Stale (last-good): cache briefly.
+  const cc = q.stale
+    ? 'public, max-age=5, s-maxage=5'
+    : 'public, max-age=30, s-maxage=30, stale-while-revalidate=60';
+  return NextResponse.json(q, { headers: { 'Cache-Control': cc } });
 }
