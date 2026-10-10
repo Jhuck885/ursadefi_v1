@@ -1,11 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { XummSdk } from 'xumm-sdk';
+import { getXumm } from '@/lib/xaman.server';
 import { getAsset, type AssetId } from '@/lib/stablecoins';
 
-const xumm = new XummSdk(
-  process.env.XUMM_API_KEY!,
-  process.env.XUMM_API_SECRET!
-);
 
 const DEFAULT_LIMIT = '1000000000';
 
@@ -26,7 +22,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const payload = await xumm.payload.create({
+    const payload = await getXumm().payload.create({
       txjson: {
         TransactionType: 'TrustSet',
         Account: '',

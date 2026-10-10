@@ -1,10 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { XummSdk } from 'xumm-sdk';
+import { getXumm } from '@/lib/xaman.server';
 
-const xumm = new XummSdk(
-  process.env.XUMM_API_KEY!,
-  process.env.XUMM_API_SECRET!
-);
 
 export async function POST(request: NextRequest) {
   try {
@@ -15,7 +11,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Missing nftokenId' }, { status: 400 });
     }
 
-    const payload = await xumm.payload.create({
+    const payload = await getXumm().payload.create({
       txjson: {
         TransactionType: 'NFTokenBurn',
         Account: '', // Xaman fills this

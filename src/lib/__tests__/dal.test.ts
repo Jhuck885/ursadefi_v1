@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('server-only', () => ({}));
+process.env.XUMM_API_KEY = 'test-key';
+process.env.XUMM_API_SECRET = 'test-secret';
 
 // ---- session + DB fakes ----
 let sessionWallet: string | null = null;

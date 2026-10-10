@@ -1,12 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { XummSdk } from 'xumm-sdk';
+import { getXumm } from '@/lib/xaman.server';
 import { Client } from 'xrpl';
 import { serverXrplNetwork } from '@/lib/xrpl-network';
 
-const xumm = new XummSdk(
-  process.env.XUMM_API_KEY!,
-  process.env.XUMM_API_SECRET!
-);
 
 // Node from XRPL_NETWORK (default mainnet: wss://xrplcluster.com)
 const client = new Client(serverXrplNetwork().nodeUrl);
@@ -57,7 +53,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Missing uuid' }, { status: 400 });
     }
 
-    const payload = await xumm.payload.get(uuid);
+    const payload = await getXumm().payload.get(uuid);
 
     if (!payload?.meta?.signed) {
       return NextResponse.json({

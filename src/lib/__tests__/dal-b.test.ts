@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('server-only', () => ({}));
+process.env.XUMM_API_KEY = 'test-key';
+process.env.XUMM_API_SECRET = 'test-secret';
+let ledgerTx: any = null;
+vi.mock('../xrpl-tx', () => ({ fetchLedgerTx: async () => ledgerTx }));
 
 let sessionWallet: string | null = null;
 let originOk = true;
@@ -28,7 +32,7 @@ function q(table: string) {
   const exec = () => {
     if (missingFeeCol && table === 'invoices') {
       const p = Array.isArray(payload) ? payload[0] : payload;
-      if ((op === 'update' && p && 'fee_paid_at' in p) || (op === 'select' && selCols.includes('fee_paid_at')))
+      if ((op === 'update' && p && ['fee_paid_at', 'payment_tx_hash', 'fee_tx_hash'].some((c) => c in p)) || (op === 'select' && selCols.includes('fee_paid_at')))
         return { data: null, error: { code: '42703', message: 'column does not exist' } };
     }
     if (op === 'select') return { data: rows(), error: null };
@@ -94,7 +98,7 @@ import { LEGACY_DEMO_WALLET_ADDRESS } from '../demo';
 import { RLUSD_CURRENCY_HEX, RLUSD_ISSUER } from '../stablecoins';
 import { canOwnerTransition } from '../dal/transitions';
 import { invoiceQuote } from '../dal/pay-math';
-import { verifyPaymentPayload } from '../dal/verify-payload';
+import { verifyLedgerTx, txidFromPayload } from '../dal/verify-payload';
 
 const A = 'rAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 const B = 'rBobBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
@@ -109,19 +113,23 @@ const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 const hex = (s: string) => Buffer.from(s).toString('hex').toUpperCase();
 const TXID = 'A'.repeat(64);
 
-function payload(over: { dest?: string; value?: string; memo?: string; memoType?: string; signed?: boolean; result?: string } = {}) {
+const xaman = (signed = true) => ({ meta: { signed, resolved: signed, expired: false }, response: { txid: signed ? TXID : null } });
+function ledger(over: { dest?: string; value?: string; delivered?: any; issuer?: string; memo?: string; memoType?: string; result?: string; validated?: boolean } = {}) {
+  const amt = { currency: RLUSD_CURRENCY_HEX, issuer: over.issuer ?? RLUSD_ISSUER, value: over.value ?? '40.4' };
   return {
-    meta: { signed: over.signed ?? true, resolved: true, expired: false },
-    response: { txid: TXID, dispatched_result: over.result ?? 'tesSUCCESS' },
-    payload: {
-      request_json: {
-        TransactionType: 'Payment',
-        Destination: over.dest ?? B,
-        Amount: { currency: RLUSD_CURRENCY_HEX, issuer: RLUSD_ISSUER, value: over.value ?? '40.4' },
-        Memos: [{ Memo: { MemoType: hex(over.memoType ?? 'ursadefi-invoice'), MemoData: hex(JSON.stringify({ invoiceId: over.memo ?? 'INV-B' })) } }],
-      },
-    },
+    hash: TXID,
+    validated: over.validated ?? true,
+    TransactionType: 'Payment',
+    Destination: over.dest ?? B,
+    Amount: { currency: RLUSD_CURRENCY_HEX, issuer: RLUSD_ISSUER, value: over.value ?? '40.4' },
+    Memos: [{ Memo: { MemoType: hex(over.memoType ?? 'ursadefi-invoice'), MemoData: hex(JSON.stringify({ invoiceId: over.memo ?? 'INV-B' })) } }],
+    meta: { TransactionResult: over.result ?? 'tesSUCCESS', delivered_amount: over.delivered ?? amt },
   };
+}
+// payload(): sets both the Xaman payload and the ledger tx
+function payload(over: any = {}) {
+  ledgerTx = ledger(over);
+  return xaman(over.signed ?? true);
 }
 
 beforeEach(() => {
@@ -212,7 +220,10 @@ describe('client data routes', () => {
     expect((await PATCH(req('PATCH', '/x', { name: 'pwn' }), ctx('c-b'))).status).toBe(404);
     expect((await DELETE(req('DELETE', '/x'), ctx('c-b'))).status).toBe(404);
     expect(T.clients.find((c) => c.id === 'c-b')!.name).toBe('Bob client');
+    T.clients.find((c) => c.id === 'c-a')!.email = 'keep@x.com';
     expect((await PATCH(req('PATCH', '/x', { name: 'Renamed' }), ctx('c-a'))).status).toBe(200);
+    expect(T.clients.find((c) => c.id === 'c-a')).toMatchObject({ name: 'Renamed', email: 'keep@x.com' });
+    expect((await PATCH(req('PATCH', '/x', { name: '' }), ctx('c-a'))).status).toBe(400);
     originOk = false;
     expect((await DELETE(req('DELETE', '/x'), ctx('c-a'))).status).toBe(403);
   });
@@ -263,6 +274,8 @@ describe('payable statuses', () => {
     expect(canOwnerTransition('sent', 'draft')).toBe(false);
     expect(canOwnerTransition('paid_fee_due', 'settled')).toBe(false);
     expect(canOwnerTransition('minted', 'burned')).toBe(true);
+    expect(canOwnerTransition('paid_fee_due', 'minted')).toBe(true);
+    for (const f of ['draft', 'sent', 'overdue', 'settled', 'burned']) expect(canOwnerTransition(f, 'minted'), f).toBe(false);
   });
   it('pay-invoice refuses a draft', async () => {
     const { POST } = await import('../../app/api/xaman/pay-invoice/route');
@@ -287,12 +300,30 @@ describe('server-verified payment (verify-payment)', () => {
     ['wrong amount', { value: '1' }],
     ['wrong invoice memo', { memo: 'INV-OTHER' }],
     ['failed tx', { result: 'tecPATH_DRY' }],
+    ['partial payment: delivered short while Amount is full', { delivered: { currency: RLUSD_CURRENCY_HEX, issuer: RLUSD_ISSUER, value: '0.01' } }],
+    ['wrong issuer', { issuer: 'rWrongIssuerXXXXXXXXXXXXXXXXXXXXX' }],
   ])('%s is rejected and status unchanged', async (_n, over) => {
     const { POST } = await import('../../app/api/xaman/verify-payment/route');
     xamanPayload = payload(over as any);
     const res = await POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-B' }) as any);
     expect(res.status).toBe(422);
     expect(T.invoices.find((r) => r.id === 'INV-B')!.status).toBe('sent');
+  });
+  it('signed but not yet validated on ledger -> 202, nothing changes', async () => {
+    const { POST } = await import('../../app/api/xaman/verify-payment/route');
+    xamanPayload = payload({ validated: false });
+    expect((await POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-B' }) as any)).status).toBe(202);
+    expect(T.invoices.find((r) => r.id === 'INV-B')!.status).toBe('sent');
+    ledgerTx = null; // not found yet
+    expect((await POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-B' }) as any)).status).toBe(202);
+    expect(T.invoices.find((r) => r.id === 'INV-B')!.status).toBe('sent');
+  });
+  it('validated + correct stores payment_tx_hash when the column exists', async () => {
+    missingFeeCol = false;
+    const { POST } = await import('../../app/api/xaman/verify-payment/route');
+    xamanPayload = payload();
+    expect((await POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-B' }) as any)).status).toBe(200);
+    expect(T.invoices.find((r) => r.id === 'INV-B')!.payment_tx_hash).toBe(TXID);
   });
   it('unsigned pending payload -> 202, nothing changes', async () => {
     const { POST } = await import('../../app/api/xaman/verify-payment/route');
@@ -305,12 +336,15 @@ describe('server-verified payment (verify-payment)', () => {
     originOk = false;
     expect((await POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-B' }) as any)).status).toBe(403);
   });
-  it('verifyPaymentPayload XRP within tolerance', () => {
-    const p: any = payload();
-    p.payload.request_json.Amount = String(20.2 * 1e6); // 40.4 USD at $2
-    expect(verifyPaymentPayload(p, { invoiceId: 'INV-B', destination: B, usd: 40.4, xrpUsd: 2, memoType: 'ursadefi-invoice' }).ok).toBe(true);
-    p.payload.request_json.Amount = String(5 * 1e6);
-    expect(verifyPaymentPayload(p, { invoiceId: 'INV-B', destination: B, usd: 40.4, xrpUsd: 2, memoType: 'ursadefi-invoice' }).ok).toBe(false);
+  it('verifyLedgerTx: XRP delivered drops within tolerance; uses delivered_amount not Amount', () => {
+    const e = { txid: TXID, invoiceId: 'INV-B', destination: B, usd: 40.4, xrpUsd: 2, memoType: 'ursadefi-invoice' as const };
+    const l: any = ledger({ delivered: String(20.2 * 1e6) });
+    l.Amount = String(20.2 * 1e6);
+    expect(verifyLedgerTx(l, e).ok).toBe(true);
+    l.meta.delivered_amount = String(5 * 1e6); // short delivery, full Amount
+    expect(verifyLedgerTx(l, e).ok).toBe(false);
+    expect(verifyLedgerTx(ledger({ validated: false }), e)).toMatchObject({ ok: false, pending: true });
+    expect(txidFromPayload({ meta: { signed: true }, response: { txid: 'bad' } }).ok).toBe(false);
   });
 });
 
@@ -346,5 +380,27 @@ describe('platform fee cannot be charged twice', () => {
     expect((await rf.POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-AFEE' }) as any)).status).toBe(401);
     sessionWallet = B;
     expect((await rf.POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-AFEE' }) as any)).status).toBe(404);
+  });
+  it('resolve-fee refuses a non-fee-payable status (e.g. sent) without reading Xaman', async () => {
+    sessionWallet = A;
+    T.invoices.push({ id: 'INV-S', wallet_address: A, items: [{ qty: 1, price: 100 }], total: 101, receiver: A, status: 'sent' });
+    const rf = await import('../../app/api/xaman/resolve-fee/route');
+    xamanPayload = feePayload({ memo: 'INV-S' });
+    expect((await rf.POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-S' }) as any)).status).toBe(409);
+  });
+  it('resolve-fee: unvalidated ledger tx -> 202, no change', async () => {
+    sessionWallet = A;
+    const rf = await import('../../app/api/xaman/resolve-fee/route');
+    xamanPayload = feePayload({ validated: false });
+    expect((await rf.POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-AFEE' }) as any)).status).toBe(202);
+    expect(T.invoices.find((r) => r.id === 'INV-AFEE')!.status).toBe('paid_fee_due');
+  });
+  it('resolve-fee stores fee_tx_hash + fee_paid_at when columns exist', async () => {
+    missingFeeCol = false;
+    sessionWallet = A;
+    const rf = await import('../../app/api/xaman/resolve-fee/route');
+    xamanPayload = feePayload();
+    expect((await rf.POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-AFEE' }) as any)).status).toBe(200);
+    expect(T.invoices.find((r) => r.id === 'INV-AFEE')).toMatchObject({ status: 'settled', fee_tx_hash: TXID });
   });
 });

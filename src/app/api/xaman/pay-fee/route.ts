@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { XummSdk } from 'xumm-sdk';
+import { getXumm } from '@/lib/xaman.server';
 import { PLATFORM_FEE_RECEIVER } from '@/lib/constants';
 import { assertSameOrigin } from '@/lib/session';
 import { getOwnedInvoice, isFeePaid } from '@/lib/dal/invoices';
@@ -9,10 +9,6 @@ import { errorStatus } from '@/lib/dal/core';
 import { getAsset, toXrplAmount, type AssetId } from '@/lib/stablecoins';
 import { buildFeeMemo } from '@/lib/fee-memo';
 
-const xumm = new XummSdk(
-  process.env.XUMM_API_KEY!,
-  process.env.XUMM_API_SECRET!
-);
 
 /**
  * Platform fee is collected in the same unit the invoice settled in.
@@ -89,7 +85,7 @@ export async function POST(request: NextRequest) {
 
     let payload;
     try {
-      payload = await xumm.payload.create({
+      payload = await getXumm().payload.create({
         txjson: {
           TransactionType: 'Payment',
           Account: '',

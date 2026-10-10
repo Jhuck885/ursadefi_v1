@@ -1,19 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { XummSdk } from 'xumm-sdk';
+import { getXumm } from '@/lib/xaman.server';
 import { assertSameOrigin } from '@/lib/session';
 import { errorStatus } from '@/lib/dal/core';
 import { getPayableInvoice, markInvoicePaidVerified } from '@/lib/dal/invoices';
 import { invoiceQuote } from '@/lib/dal/pay-math';
-import { verifyPaymentPayload } from '@/lib/dal/verify-payload';
+import { deliveredIsXrp, txidFromPayload, verifyLedgerTx } from '@/lib/dal/verify-payload';
+import { fetchLedgerTx } from '@/lib/xrpl-tx';
 import { AuthStoreUnavailable, clientIp, consumeAttempt } from '@/lib/auth-store';
 import { getXrpUsd } from '@/lib/xrp-price';
 
-const xumm = new XummSdk(process.env.XUMM_API_KEY!, process.env.XUMM_API_SECRET!);
-
 /**
- * Body: { uuid, invoiceId }. Reads the Xaman payload server-side and marks the invoice
- * paid (paid_fee_due) only if it is a successful Payment of the stored amount to the stored
- * destination, tagged for this invoice. The browser never sets paid status.
+ * Body: { uuid, invoiceId }. Gets the txid from the Xaman payload, then verifies the VALIDATED
+ * XRPL transaction (tesSUCCESS, Payment, stored destination, meta.delivered_amount, invoice memo).
+ * Only then: sent/overdue -> paid_fee_due + payment_tx_hash. Not validated yet -> 202, no change.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -39,15 +38,19 @@ export async function POST(request: NextRequest) {
     }
     const quote = invoiceQuote(row);
     if (!quote.ok) {
-      // Already paid (or otherwise not payable): report state, change nothing.
       return NextResponse.json({ paid: false, status: row.status ?? null, error: quote.error }, { status: 409 });
     }
-    const payload = (await xumm.payload.get(uuid)) as any;
-    const v = verifyPaymentPayload(payload, {
+
+    const x = txidFromPayload((await getXumm().payload.get(uuid)) as any);
+    if (!x.ok) return NextResponse.json({ paid: false, pending: !!x.pending, reason: x.reason }, { status: x.pending ? 202 : 422 });
+
+    const ledger = await fetchLedgerTx(x.txid);
+    const v = verifyLedgerTx(ledger, {
+      txid: x.txid,
       invoiceId: String(row.id),
       destination: quote.destination,
       usd: quote.total,
-      xrpUsd: typeof payload?.payload?.request_json?.Amount === 'string' ? await getXrpUsd() : null,
+      xrpUsd: deliveredIsXrp(ledger) ? await getXrpUsd() : null,
       memoType: 'ursadefi-invoice',
     });
     if (!v.ok) {

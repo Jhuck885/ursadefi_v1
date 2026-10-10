@@ -4,13 +4,17 @@
  * - 'paid_fee_due' by the owner = "mark paid manually / detected on ledger". It only makes
  *   the owner's own fee due, so it is not a privilege gain. Payer payments are verified
  *   server-side (verify-payment) instead.
- * - Minting is allowed from any live state because the UI mints drafts directly.
+ * - 'minted' only from fee-due states (paid_fee_due / paid / activated): the invoice is paid and the
+ *   mint flow then collects the fee. Not from draft/sent/overdue (unpaid), settled (would overwrite
+ *   the settled marker before 0003) or burned. Note: InvoiceForm's "mint now" on a brand-new draft
+ *   still mints on-chain but its DB status update is refused; the row stays draft (follow-up: gate
+ *   the form mint button on paid status).
  */
 const RULES: Record<string, string[]> = {
   sent: ['draft'],
   overdue: ['sent'],
   paid_fee_due: ['draft', 'sent', 'overdue'],
-  minted: ['draft', 'sent', 'overdue', 'paid_fee_due', 'paid', 'activated', 'settled'],
+  minted: ['paid_fee_due', 'paid', 'activated'],
   burned: ['minted'],
 };
 

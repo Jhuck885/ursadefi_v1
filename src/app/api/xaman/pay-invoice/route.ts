@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { XummSdk } from 'xumm-sdk';
+import { getXumm } from '@/lib/xaman.server';
 import { getAsset, toXrplAmount, isIssued, type AssetId } from '@/lib/stablecoins';
 import { getPayableInvoice } from '@/lib/dal/invoices';
 import { invoiceQuote, xrpForUsd } from '@/lib/dal/pay-math';
@@ -8,10 +8,6 @@ import { assertSameOrigin } from '@/lib/session';
 import { AuthStoreUnavailable, clientIp, consumeAttempt, hasRecentKey, markKey } from '@/lib/auth-store';
 import { getXrpUsd } from '@/lib/xrp-price';
 
-const xumm = new XummSdk(
-  process.env.XUMM_API_KEY!,
-  process.env.XUMM_API_SECRET!
-);
 
 /** Xaman payload lifetime; also the window in which a second payload for the same invoice is refused. */
 export const PAY_PAYLOAD_EXPIRE_MIN = 10;
@@ -78,7 +74,7 @@ export async function POST(request: NextRequest) {
     const xrplAmount = toXrplAmount(asset.id, amount);
     const memoPayload = { invoiceId, asset: asset.symbol, amount };
 
-    const payload = await xumm.payload.create({
+    const payload = await getXumm().payload.create({
       txjson: {
         TransactionType: 'Payment',
         Account: '',

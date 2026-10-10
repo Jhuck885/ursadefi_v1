@@ -1,11 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { XummSdk } from 'xumm-sdk';
+import { getXumm } from '@/lib/xaman.server';
 import { MIN_MINT_USD } from '@/lib/constants';
 
-const xumm = new XummSdk(
-  process.env.XUMM_API_KEY!,
-  process.env.XUMM_API_SECRET!
-);
 
 /** Hex-encode a UTF-8 string for XRPL URI / Memo fields */
 function toHex(str: string): string {
@@ -59,7 +55,7 @@ export async function POST(request: NextRequest) {
     // Taxon: fixed project taxon for UrsaDeFi invoices
     const URSA_INVOICE_TAXON = 2026;
 
-    const payload = await xumm.payload.create({
+    const payload = await getXumm().payload.create({
       txjson: {
         TransactionType: 'NFTokenMint',
         Account: '',

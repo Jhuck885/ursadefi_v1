@@ -1,20 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { XummSdk } from 'xumm-sdk';
-import { PLATFORM_FEE_RECEIVER } from '@/lib/constants';
+import { getXumm } from '@/lib/xaman.server';
+import { PLATFORM_FEE_RECEIVER, calcPlatformFee } from '@/lib/constants';
 import { assertSameOrigin } from '@/lib/session';
 import { errorStatus } from '@/lib/dal/core';
 import { getOwnedInvoice, isFeePaid, markFeePaidVerified } from '@/lib/dal/invoices';
-import { calcPlatformFee } from '@/lib/constants';
-import { checkAmounts } from '@/lib/dal/pay-math';
-import { verifyPaymentPayload } from '@/lib/dal/verify-payload';
+import { checkAmounts, isFeePayableStatus } from '@/lib/dal/pay-math';
+import { deliveredIsXrp, txidFromPayload, verifyLedgerTx } from '@/lib/dal/verify-payload';
+import { fetchLedgerTx } from '@/lib/xrpl-tx';
 import { getXrpUsd } from '@/lib/xrp-price';
 
-const xumm = new XummSdk(process.env.XUMM_API_KEY!, process.env.XUMM_API_SECRET!);
-
 /**
- * Poll a pay-fee Xaman payload for the signed-in owner's invoice. Server-verified: settles the
- * invoice (status settled + fee_paid_at) only when the payload is a successful Payment of the
- * 1% fee to PLATFORM_FEE_RECEIVER, tagged with this invoice id.
+ * Poll a pay-fee payload for the signed-in owner's invoice. Settles (status settled +
+ * fee_paid_at + fee_tx_hash) only after the VALIDATED XRPL tx delivers the 1% fee to
+ * PLATFORM_FEE_RECEIVER with this invoice's platform-fee memo.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -36,27 +34,32 @@ export async function POST(request: NextRequest) {
     if (await isFeePaid(owned.row.id, owned.row.status)) {
       return NextResponse.json({ signed: true, settled: true, expired: false, alreadyPaid: true });
     }
+    if (!isFeePayableStatus(owned.row.status)) {
+      return NextResponse.json({ error: 'Platform fee is not payable for this invoice' }, { status: 409 });
+    }
     const a = checkAmounts(owned.row);
     if (!a.ok) return NextResponse.json({ error: a.error }, { status: 400 });
 
-    const payload = (await xumm.payload.get(uuid)) as any;
-    if (payload?.meta?.expired && !payload?.meta?.signed) {
-      return NextResponse.json({ signed: false, settled: false, expired: true });
+    const x = txidFromPayload((await getXumm().payload.get(uuid)) as any);
+    if (!x.ok) {
+      return NextResponse.json({ signed: false, settled: false, expired: x.reason === 'expired', reason: x.reason });
     }
-    if (!payload?.meta?.signed) {
-      return NextResponse.json({ signed: false, settled: false, expired: false });
-    }
-    const v = verifyPaymentPayload(payload, {
+    const ledger = await fetchLedgerTx(x.txid);
+    const v = verifyLedgerTx(ledger, {
+      txid: x.txid,
       invoiceId: String(owned.row.id),
       destination: PLATFORM_FEE_RECEIVER,
       usd: calcPlatformFee(a.subtotal),
-      xrpUsd: typeof payload?.payload?.request_json?.Amount === 'string' ? await getXrpUsd() : null,
+      xrpUsd: deliveredIsXrp(ledger) ? await getXrpUsd() : null,
       memoType: 'platform-fee',
     });
     if (!v.ok) {
-      return NextResponse.json({ signed: true, settled: false, expired: false, reason: v.reason }, { status: v.pending ? 200 : 422 });
+      return NextResponse.json(
+        { signed: true, settled: false, expired: false, pending: !!v.pending, reason: v.reason },
+        { status: v.pending ? 202 : 422 }
+      );
     }
-    await markFeePaidVerified(owned.wallet, owned.row);
+    await markFeePaidVerified(owned.wallet, owned.row, v.txid);
     return NextResponse.json({ signed: true, settled: true, expired: false, txid: v.txid, destination: PLATFORM_FEE_RECEIVER });
   } catch (error) {
     if (errorStatus(error) !== 500) return NextResponse.json({ error: (error as Error).message }, { status: errorStatus(error) });

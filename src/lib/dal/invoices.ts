@@ -139,41 +139,52 @@ export async function deleteMyInvoice(id: unknown): Promise<void> {
   if (!Array.isArray(data) || data.length === 0) throw new DalError(404, 'Invoice not found');
 }
 
-/** Server-verified client payment: sent/overdue -> paid_fee_due. No session needed (payer). */
-export async function markInvoicePaidVerified(id: string, txid: string | null): Promise<boolean> {
-  const { data, error } = await db()
-    .from('invoices')
-    .update({ status: 'paid_fee_due' })
-    .eq('id', id)
-    .in('status', ['sent', 'overdue'])
-    .select('id');
+const isUnique = (e: unknown) => (e as { code?: string } | null)?.code === '23505';
+const isMissingCol = (e: unknown) => MISSING_COL.has((e as { code?: string } | null)?.code ?? '');
+
+/**
+ * Server-verified client payment: sent/overdue -> paid_fee_due, storing payment_tx_hash
+ * (UNIQUE after 0003, so a txid can't settle two invoices). Tolerates the column missing.
+ * No session needed (payer).
+ */
+export async function markInvoicePaidVerified(id: string, txid: string): Promise<boolean> {
+  const run = (patch: Record<string, unknown>) =>
+    db().from('invoices').update(patch).eq('id', id).in('status', ['sent', 'overdue']).select('id');
+  let { data, error } = await run({ status: 'paid_fee_due', payment_tx_hash: txid });
+  if (error && isMissingCol(error)) ({ data, error } = await run({ status: 'paid_fee_due' }));
+  if (error && isUnique(error)) throw new DalError(409, 'Transaction already used for another invoice');
   if (error) dbFail(error);
-  void txid;
   return Array.isArray(data) && data.length === 1;
 }
 
-/** Fee already paid? Uses fee_paid_at (0003) when present, else status. */
+/** Fee already paid? settled status, or fee_paid_at set (column from 0003; missing -> status only). */
 export async function isFeePaid(id: string, status?: string | null): Promise<boolean> {
   const s = String(status || '').toLowerCase();
   if (s === 'settled') return true;
   const { data, error } = await db().from('invoices').select('fee_paid_at').eq('id', id).maybeSingle();
   if (error) {
-    if (MISSING_COL.has((error as { code?: string }).code ?? '')) return false;
+    if (isMissingCol(error)) return false;
     dbFail(error);
   }
   return Boolean((data as { fee_paid_at?: string | null } | null)?.fee_paid_at);
 }
 
-/** Server-verified fee payment for the session owner: status -> settled (unless minted), fee_paid_at set. */
-export async function markFeePaidVerified(wallet: string, row: InvoiceRow): Promise<void> {
+/**
+ * Server-verified fee payment for the session owner: status -> settled (minted stays minted),
+ * fee_paid_at + fee_tx_hash (UNIQUE) set. Optional columns are skipped if 0003 isn't applied yet.
+ */
+export async function markFeePaidVerified(wallet: string, row: InvoiceRow, txid: string): Promise<void> {
   const s = String(row.status || '').toLowerCase();
   const core: Record<string, unknown> = s === 'minted' ? {} : { status: 'settled' };
-  const optional = { fee_paid_at: new Date().toISOString() };
-  if (Object.keys(core).length === 0) {
-    // minted: only the flag changes; if the column is missing there is nothing to record
-    const { error } = await db().from('invoices').update(optional).eq('id', row.id).eq('wallet_address', wallet);
-    if (error && !MISSING_COL.has((error as { code?: string }).code ?? '')) dbFail(error);
-    return;
+  const optional = { fee_paid_at: new Date().toISOString(), fee_tx_hash: txid };
+  const run = (patch: Record<string, unknown>) =>
+    db().from('invoices').update(patch).eq('id', row.id).eq('wallet_address', wallet).select('id');
+  let { data, error } = await run({ ...core, ...optional });
+  if (error && isMissingCol(error)) {
+    if (Object.keys(core).length === 0) return; // minted, columns missing: nothing to record until 0003
+    ({ data, error } = await run(core));
   }
-  await updateOwned(wallet, row.id, core, optional);
+  if (error && isUnique(error)) throw new DalError(409, 'Transaction already used for another fee');
+  if (error) dbFail(error);
+  if (!Array.isArray(data) || data.length === 0) throw new DalError(404, 'Invoice not found');
 }
