@@ -7,7 +7,7 @@ import BlogPost from '@/app/blog/[slug]/page';
 import sitemap from '@/app/sitemap';
 import { siteJsonLd } from '@/lib/site-copy';
 import { POSTS, getPostBody, readPostMarkdown, articleJsonLd } from './posts';
-import { parseInline, parseMarkdown } from './markdown';
+import { parseInline, parseMarkdown, safeHref } from './markdown';
 import registry from '../../../content/blog/charts_registry.json';
 
 describe('blog', () => {
@@ -62,5 +62,20 @@ describe('blog', () => {
     for (const p of POSTS) expect(urls).toContain(`https://www.ursadefi.com/blog/${p.slug}`);
     const org = siteJsonLd()['@graph'].find((g: { '@type': string }) => g['@type'] === 'Organization') as { sameAs?: string[] };
     expect(org.sameAs).toEqual(['https://x.com/UrsaDeFi']);
+  });
+
+  it.each(['//evil.com', '//evil.com/x', '/\\evil.com', '\\\\evil.com', '/\\/evil.com', ' //evil.com', 'https:\\\\evil.com'])(
+    'safeHref rejects off-site form %s and renders it as text',
+    (href) => {
+      expect(safeHref(href)).toBeNull();
+      const nodes = parseInline(`[x](${href.trim()})`);
+      expect(nodes.some((n) => n.t === 'link')).toBe(false);
+    },
+  );
+
+  it('safeHref still allows https, site paths and anchors', () => {
+    expect(safeHref('https://x.com/UrsaDeFi')).toBe('https://x.com/UrsaDeFi');
+    expect(safeHref('/blog')).toBe('/blog');
+    expect(safeHref('#sources')).toBe('#sources');
   });
 });

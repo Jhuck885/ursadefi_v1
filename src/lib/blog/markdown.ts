@@ -21,6 +21,8 @@ export type Block =
 /** Only http(s), site-relative and in-page links are allowed; anything else becomes text. */
 export function safeHref(href: string): string | null {
   const h = href.trim();
+  // Protocol-relative ('//host') and backslash forms ('/\\host', '\\host') leave the site; reject them.
+  if (h.includes('\\') || h.startsWith('//')) return null;
   if (/^https?:\/\//i.test(h) || h.startsWith('/') || h.startsWith('#')) return h;
   return null;
 }
