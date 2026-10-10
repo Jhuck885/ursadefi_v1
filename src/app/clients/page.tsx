@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useWallet } from '@/context/WalletContext';
-import { supabaseBrowser } from '@/lib/supabase';
+import { api } from '@/lib/data-client';
 import { isDemoWallet } from '@/lib/demo';
 import Link from 'next/link';
 import { AlertTriangle } from 'lucide-react';
@@ -64,11 +64,7 @@ export default function ClientsPage() {
       return;
     }
 
-    const { data, error: err } = await supabaseBrowser
-      .from('clients')
-      .select('*')
-      .eq('wallet_address', wallet.address)
-      .order('created_at', { ascending: false });
+    const { data, error: err } = await api.listClients();
     if (!err && data) setClients(data as Client[]);
     setLoading(false);
   };
@@ -106,17 +102,12 @@ export default function ClientsPage() {
       return;
     }
 
-    const { data, error: err } = await supabaseBrowser
-      .from('clients')
-      .insert([{
-        wallet_address: wallet.address,
-        name: newName.trim(),
-        email: newEmail.trim() || null,
-        address: newAddress.trim() || null,
-        city_state: newPhone.trim() || null,
-      }])
-      .select()
-      .single();
+    const { data, error: err } = await api.createClient({
+      name: newName.trim(),
+      email: newEmail.trim() || null,
+      address: newAddress.trim() || null,
+      city_state: newPhone.trim() || null,
+    });
 
     if (err) {
       error('Failed to add client');
@@ -144,10 +135,7 @@ export default function ClientsPage() {
       return;
     }
 
-    const { error: err } = await supabaseBrowser
-      .from('clients')
-      .delete()
-      .eq('id', clientToDelete.id);
+    const { error: err } = await api.deleteClient(String(clientToDelete.id));
 
     if (err) {
       error('Failed to delete client');
@@ -188,15 +176,12 @@ export default function ClientsPage() {
       return;
     }
 
-    const { error: err } = await supabaseBrowser
-      .from('clients')
-      .update({
-        name: editName.trim(),
-        email: editEmail.trim() || null,
-        address: editAddress.trim() || null,
-        city_state: editPhone.trim() || null,
-      })
-      .eq('id', editingClient.id);
+    const { error: err } = await api.updateClient(String(editingClient.id), {
+      name: editName.trim(),
+      email: editEmail.trim() || null,
+      address: editAddress.trim() || null,
+      city_state: editPhone.trim() || null,
+    });
 
     if (err) {
       error('Failed to update client');

@@ -12,7 +12,7 @@ export interface InvoiceRow {
 }
 
 /** Statuses where the client (payer) may still pay the invoice. Allow-list. */
-export const PAYABLE_INVOICE_STATUSES = ['draft', 'sent', 'overdue'] as const;
+export const PAYABLE_INVOICE_STATUSES = ['sent', 'overdue'] as const;
 /**
  * Statuses where the owner may pay the platform fee. Allow-list.
  * 'minted' is kept for the legacy auto-fee-after-mint flow in InvoiceForm.
@@ -22,7 +22,8 @@ export const FEE_PAYABLE_STATUSES = ['paid_fee_due', 'paid', 'activated', 'minte
 /** Max deviation of stored xrp_amount from total / live price. */
 export const XRP_TOLERANCE = 0.1;
 
-const norm = (s?: string | null) => (s || 'draft').toLowerCase();
+// A missing status is NOT treated as draft/payable.
+const norm = (s?: string | null) => (s || '').toLowerCase();
 export const isPayableStatus = (s?: string | null) => (PAYABLE_INVOICE_STATUSES as readonly string[]).includes(norm(s));
 export const isFeePayableStatus = (s?: string | null) => (FEE_PAYABLE_STATUSES as readonly string[]).includes(norm(s));
 

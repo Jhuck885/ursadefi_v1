@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Invoice } from '@/types';
 import BrowserInvoicePDF from './BrowserInvoicePDF';
 import PayInvoiceButton from './PayInvoiceButton';
-import { supabaseBrowser } from '@/lib/supabase';
+import { api } from '@/lib/data-client';
 import { useToast } from '@/components/ui/Toast';
 import { useWallet } from '@/context/WalletContext';
 import { isDemoWallet } from '@/lib/demo';
@@ -43,6 +43,27 @@ export default function InvoiceCard({ invoice }: Props) {
     };
   }, []);
 
+  /** draft -> sent (server checks ownership + allowed transition). Payment is only offered once sent. */
+  const handleMarkSent = async () => {
+    const persistLocal = () => {
+      try {
+        const existing: any[] = JSON.parse(localStorage.getItem('invoices') || '[]');
+        localStorage.setItem('invoices', JSON.stringify(existing.map((i) => (i.id === invoice.id ? { ...i, status: 'sent' } : i))));
+      } catch {}
+    };
+    if (!demo) {
+      const { error: err } = await api.setInvoiceStatus(invoice.id, 'sent');
+      if (err) {
+        error(`Could not mark as sent: ${err}`);
+        return;
+      }
+    }
+    persistLocal();
+    setLocalStatus('sent');
+    window.dispatchEvent(new Event('invoices-updated'));
+    success('Invoice marked as sent');
+  };
+
   const settled = isSettled(localStatus) || Boolean(localNftId || mintSigned);
   const feeDue = isPaidFeeDue(localStatus) && !settled;
 
@@ -67,14 +88,8 @@ export default function InvoiceCard({ invoice }: Props) {
     }
 
     if (!demo) {
-      try {
-        await supabaseBrowser
-          .from('invoices')
-          .update({ nftoken_id: nftokenId, xrpl_tx_hash: txHash, status: 'minted' })
-          .eq('id', invoice.id);
-      } catch (e) {
-        console.warn('Supabase NFT update failed', e);
-      }
+      const { error } = await api.setInvoiceStatus(invoice.id, 'minted', { nftoken_id: nftokenId, xrpl_tx_hash: txHash });
+      if (error) console.warn('Cloud NFT update failed', error);
     }
 
     window.dispatchEvent(new Event('invoices-updated'));
@@ -233,9 +248,8 @@ export default function InvoiceCard({ invoice }: Props) {
           localStorage.setItem('invoices', JSON.stringify(next));
         } catch {}
         if (!demo) {
-          try {
-            await supabaseBrowser.from('invoices').update({ nftoken_id: null, status: 'burned' }).eq('id', invoice.id);
-          } catch {}
+          const { error } = await api.setInvoiceStatus(invoice.id, 'burned');
+          if (error) console.warn('Cloud burn update failed', error);
         }
         window.dispatchEvent(new Event('invoices-updated'));
         success('Invoice NFT burned');
@@ -309,9 +323,17 @@ export default function InvoiceCard({ invoice }: Props) {
         <div className="text-sm text-[var(--text-secondary)] mb-4 line-clamp-2 pr-2">{invoice.description}</div>
       )}
 
-      {!settled && localStatus !== 'burned' && (
+      {!settled && (localStatus || 'draft') === 'draft' && (
         <div className="mb-4">
-          <PayInvoiceButton invoice={invoice} />
+          <button type="button" onClick={handleMarkSent} className="btn-secondary text-xs px-3.5 py-1.5">
+            Mark as sent (enable payment)
+          </button>
+        </div>
+      )}
+
+      {!settled && ['sent', 'overdue'].includes(String(localStatus || '')) && (
+        <div className="mb-4">
+          <PayInvoiceButton invoice={{ ...invoice, status: localStatus }} onPaid={() => setLocalStatus('paid_fee_due')} />
         </div>
       )}
 

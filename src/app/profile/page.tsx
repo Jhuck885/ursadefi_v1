@@ -7,7 +7,8 @@ const xrplNet = publicXrplNetwork();
 import { useWallet } from '@/context/WalletContext';
 import Link from 'next/link';
 import LeftSidebar from '@/components/layout/LeftSidebar';
-import { supabaseBrowser, loadProfile } from '@/lib/supabase';
+import { loadProfile } from '@/lib/supabase';
+import { api } from '@/lib/data-client';
 import { isDemoWallet } from '@/lib/demo';
 import {
   Copy, Check, ExternalLink, Wallet, User, Settings, LogOut,
@@ -144,10 +145,7 @@ export default function ProfilePage() {
       // Never write personal profile onto the shared demo wallet in the cloud
       if (!demo) {
         try {
-          const { error } = await supabaseBrowser
-            .from('profiles')
-            .upsert({
-              wallet_address: wallet.address,
+          const { error } = await api.saveProfile({
               username: profile.username || null,
               company_name: profile.companyName || null,
               website: profile.website || null,
@@ -159,11 +157,10 @@ export default function ProfilePage() {
               ein: profile.ein || null,
               tagline: profile.tagline || null,
               logo_data_url: profile.logoDataUrl || null,
-              updated_at: new Date().toISOString(),
-            }, { onConflict: 'wallet_address' });
+            });
 
           if (!error) setCloudSynced(true);
-          else console.warn('Cloud profile save failed:', error.message);
+          else console.warn('Cloud profile save failed:', error);
         } catch (e) {
           console.warn('Cloud profile save exception:', e);
         }

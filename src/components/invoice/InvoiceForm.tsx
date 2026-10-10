@@ -5,7 +5,7 @@ import { useForm, SubmitHandler } from 'react-hook-form';
 import { useWallet } from '@/context/WalletContext';
 import BrowserInvoicePDF from './BrowserInvoicePDF';
 import { Invoice } from '@/types';
-import { supabaseBrowser } from '@/lib/supabase';
+import { api } from '@/lib/data-client';
 import { useToast } from '@/components/ui/Toast';
 import { isDemoWallet } from '@/lib/demo';
 import {
@@ -86,11 +86,7 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
   const fetchClients = async () => {
     if (!wallet?.address || demo) return; // demo: local-only, never cloud
     try {
-      const { data, error: err } = await supabaseBrowser
-        .from('clients')
-        .select('*')
-        .eq('wallet_address', wallet.address)
-        .order('created_at', { ascending: false });
+      const { data, error: err } = await api.listClients();
       if (!err && data) setClients(data as Client[]);
     } catch (err) {
       console.warn('Supabase clients fetch failed (offline mode)', err);
@@ -128,17 +124,12 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
         setValue('to', localClient.name);
       } else {
         try {
-          const { data, error: err } = await supabaseBrowser
-            .from('clients')
-            .insert([{
-              wallet_address: wallet.address,
-              name: newClientName.trim(),
-              email: newClientEmail.trim() || null,
-              address: newClientAddress.trim() || null,
-              city_state: newClientPhone.trim() || null,
-            }])
-            .select()
-            .single();
+          const { data, error: err } = await api.createClient({
+            name: newClientName.trim(),
+            email: newClientEmail.trim() || null,
+            address: newClientAddress.trim() || null,
+            city_state: newClientPhone.trim() || null,
+          });
           if (!err && data) {
             setClients(prev => [data as Client, ...prev]);
             setSelectedClientId(data.id);
@@ -225,9 +216,8 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
     // Demo sandbox: never write to shared cloud
     if (!demo) {
       try {
-        await supabaseBrowser.from('invoices').insert([{
+        const { error: insErr } = await api.createInvoice({
           id: newInvoice.id,
-          wallet_address: wallet.address,
           from_name: newInvoice.from,
           to_name: newInvoice.to,
           items: newInvoice.items,
@@ -237,7 +227,8 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
           due_date: newInvoice.dueDate,
           description: newInvoice.description,
           status: newInvoice.status,
-        }]);
+        });
+        if (insErr) console.warn('Cloud insert failed (saved locally)', insErr);
       } catch (e) {
         console.warn('Supabase insert failed (saved locally)', e);
       }
@@ -398,16 +389,13 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
               localStorage.setItem('invoices', JSON.stringify(next));
             } catch {}
 
-            try {
-              await supabaseBrowser
-                .from('invoices')
-                .update({
-                  nftoken_id: resolveData.nftokenId,
-                  xrpl_tx_hash: resolveData.txid,
-                  status: 'minted',
-                })
-                .eq('id', invoice.id);
-            } catch {}
+            {
+              const { error: upErr } = await api.setInvoiceStatus(invoice.id, 'minted', {
+                nftoken_id: resolveData.nftokenId,
+                xrpl_tx_hash: resolveData.txid,
+              });
+              if (upErr) console.warn('Cloud NFT update failed', upErr);
+            }
 
             window.dispatchEvent(new Event('invoices-updated'));
             success(`Minted successfully · ${resolveData.nftokenId.slice(0, 12)}…`);

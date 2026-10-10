@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { XummSdk } from 'xumm-sdk';
 import { PLATFORM_FEE_RECEIVER } from '@/lib/constants';
 import { assertSameOrigin } from '@/lib/session';
-import { getOwnedInvoice } from '@/lib/dal/invoices';
+import { getOwnedInvoice, isFeePaid } from '@/lib/dal/invoices';
 import { feeQuote, xrpForUsd } from '@/lib/dal/pay-math';
 import { getXrpUsd } from '@/lib/xrp-price';
 import { errorStatus } from '@/lib/dal/core';
@@ -46,6 +46,10 @@ export async function POST(request: NextRequest) {
       owned = await getOwnedInvoice(invoiceId);
     } catch (e: any) {
       return NextResponse.json({ error: e?.message || 'Invoice not found' }, { status: errorStatus(e) });
+    }
+    // Fee can't be charged twice (status settled or fee_paid_at set).
+    if (await isFeePaid(String(owned.row.id), owned.row.status)) {
+      return NextResponse.json({ error: 'Platform fee already paid' }, { status: 409 });
     }
     const quote = feeQuote(owned.row);
     if (!quote.ok) {

@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import InvoiceCard from './InvoiceCard';
 import { Invoice } from '@/types';
-import { supabaseBrowser as supabase } from '@/lib/supabase';
+import { api } from '@/lib/data-client';
 import { useWallet } from '@/context/WalletContext';
 import { isDemoWallet } from '@/lib/demo';
 
@@ -25,11 +25,7 @@ export default function InvoiceFeed() {
     if (isDemoWallet(walletAddress)) return [];
 
     try {
-      const { data, error } = await supabase
-        .from('invoices')
-        .select('*')
-        .eq('wallet_address', walletAddress)
-        .order('created_at', { ascending: false });
+      const { data, error } = await api.listInvoices();
 
       if (error || !data) return [];
 

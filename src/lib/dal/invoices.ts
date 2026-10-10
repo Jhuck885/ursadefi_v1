@@ -38,3 +38,142 @@ export async function getPayableInvoice(id: unknown): Promise<InvoiceRow> {
   if (!data) throw new DalError(404, 'Invoice not found');
   return data as InvoiceRow;
 }
+
+// ---------------------------------------------------------------------------
+// Owner-scoped invoice CRUD (PR B). Every query filters on the session wallet.
+// ---------------------------------------------------------------------------
+import { checkAmounts } from './pay-math';
+import { canOwnerTransition } from './transitions';
+
+const MISSING_COL = new Set(['42703', 'PGRST204']);
+
+/** All invoices owned by the session wallet, newest first. */
+export async function listMyInvoices(): Promise<Record<string, unknown>[]> {
+  const wallet = await requireWallet();
+  const { data, error } = await db()
+    .from('invoices')
+    .select('*')
+    .eq('wallet_address', wallet)
+    .order('created_at', { ascending: false });
+  if (error) dbFail(error);
+  return (data ?? []) as Record<string, unknown>[];
+}
+
+const str = (v: unknown, max = 2000) => (v === undefined || v === null || v === '' ? null : String(v).slice(0, max));
+
+/** Insert a new draft owned by the session wallet. Amounts are validated server-side. */
+export async function createMyInvoice(input: Record<string, any>): Promise<{ id: string }> {
+  const wallet = await requireWallet();
+  const id = cleanId(input?.id);
+  if (!/^INV-[A-Za-z0-9-]{6,80}$/.test(id)) throw new DalError(400, 'Invalid invoice id');
+  const items = Array.isArray(input?.items)
+    ? input.items.slice(0, 50).map((i: any) => ({ desc: str(i?.desc, 500) ?? '', qty: Number(i?.qty ?? 1), price: Number(i?.price) }))
+    : [];
+  const receiver = String(input?.receiver || '').trim();
+  if (!/^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(receiver)) throw new DalError(400, 'Invalid receiver address');
+  const row = {
+    id,
+    wallet_address: wallet,
+    from_name: str(input?.from_name, 200),
+    to_name: str(input?.to_name, 200),
+    items,
+    total: Number(input?.total),
+    xrp_amount: Number(input?.xrp_amount) > 0 ? Number(input.xrp_amount) : null,
+    receiver,
+    due_date: str(input?.due_date, 40),
+    description: str(input?.description),
+    status: 'draft',
+  };
+  const a = checkAmounts({ ...row, status: 'draft' });
+  if (!a.ok) throw new DalError(400, a.error);
+  const { error } = await db().from('invoices').insert([row]);
+  if (error) {
+    if ((error as { code?: string }).code === '23505') throw new DalError(400, 'Invoice id already exists');
+    dbFail(error);
+  }
+  return { id };
+}
+
+/** Update an existing owned row; retries without optional columns if they don't exist yet. */
+async function updateOwned(wallet: string, id: string, core: Record<string, unknown>, optional: Record<string, unknown> = {}) {
+  const run = (patch: Record<string, unknown>) =>
+    db().from('invoices').update(patch).eq('id', id).eq('wallet_address', wallet).select('id');
+  let { data, error } = await run({ ...core, ...optional });
+  if (error && MISSING_COL.has((error as { code?: string }).code ?? '') && Object.keys(optional).length) {
+    ({ data, error } = await run(core));
+  }
+  if (error) dbFail(error);
+  if (!Array.isArray(data) || data.length === 0) throw new DalError(404, 'Invoice not found');
+}
+
+/**
+ * Owner-requested status change. Only transitions in transitions.ts are allowed;
+ * 'settled' and payer-paid states are never set from here (server verification only).
+ */
+export async function setMyInvoiceStatus(id: unknown, input: Record<string, any>): Promise<{ status: string }> {
+  const { wallet, row } = await getOwnedInvoice(id);
+  const to = String(input?.status || '').toLowerCase();
+  if (!canOwnerTransition(row.status, to)) {
+    throw new DalError(400, `Status change ${row.status || 'none'} -> ${to || 'none'} not allowed`);
+  }
+  const optional: Record<string, unknown> = {};
+  if (to === 'minted') {
+    optional.nftoken_id = str(input?.nftoken_id, 128);
+    optional.xrpl_tx_hash = str(input?.xrpl_tx_hash, 128);
+  }
+  const core: Record<string, unknown> = { status: to };
+  if (to === 'burned') core.nftoken_id = null;
+  await updateOwned(wallet, row.id, core, optional);
+  return { status: to };
+}
+
+export async function deleteMyInvoice(id: unknown): Promise<void> {
+  const wallet = await requireWallet();
+  const { data, error } = await db()
+    .from('invoices')
+    .delete()
+    .eq('id', cleanId(id))
+    .eq('wallet_address', wallet)
+    .select('id');
+  if (error) dbFail(error);
+  if (!Array.isArray(data) || data.length === 0) throw new DalError(404, 'Invoice not found');
+}
+
+/** Server-verified client payment: sent/overdue -> paid_fee_due. No session needed (payer). */
+export async function markInvoicePaidVerified(id: string, txid: string | null): Promise<boolean> {
+  const { data, error } = await db()
+    .from('invoices')
+    .update({ status: 'paid_fee_due' })
+    .eq('id', id)
+    .in('status', ['sent', 'overdue'])
+    .select('id');
+  if (error) dbFail(error);
+  void txid;
+  return Array.isArray(data) && data.length === 1;
+}
+
+/** Fee already paid? Uses fee_paid_at (0003) when present, else status. */
+export async function isFeePaid(id: string, status?: string | null): Promise<boolean> {
+  const s = String(status || '').toLowerCase();
+  if (s === 'settled') return true;
+  const { data, error } = await db().from('invoices').select('fee_paid_at').eq('id', id).maybeSingle();
+  if (error) {
+    if (MISSING_COL.has((error as { code?: string }).code ?? '')) return false;
+    dbFail(error);
+  }
+  return Boolean((data as { fee_paid_at?: string | null } | null)?.fee_paid_at);
+}
+
+/** Server-verified fee payment for the session owner: status -> settled (unless minted), fee_paid_at set. */
+export async function markFeePaidVerified(wallet: string, row: InvoiceRow): Promise<void> {
+  const s = String(row.status || '').toLowerCase();
+  const core: Record<string, unknown> = s === 'minted' ? {} : { status: 'settled' };
+  const optional = { fee_paid_at: new Date().toISOString() };
+  if (Object.keys(core).length === 0) {
+    // minted: only the flag changes; if the column is missing there is nothing to record
+    const { error } = await db().from('invoices').update(optional).eq('id', row.id).eq('wallet_address', wallet);
+    if (error && !MISSING_COL.has((error as { code?: string }).code ?? '')) dbFail(error);
+    return;
+  }
+  await updateOwned(wallet, row.id, core, optional);
+}

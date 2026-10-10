@@ -9,9 +9,11 @@ import { useWallet } from '@/context/WalletContext';
 
 interface Props {
   invoice: Invoice;
+  /** Called once the server has verified the payment (status -> paid_fee_due). */
+  onPaid?: () => void;
 }
 
-export default function PayInvoiceButton({ invoice }: Props) {
+export default function PayInvoiceButton({ invoice, onPaid }: Props) {
   const { wallet } = useWallet();
   const demo = isDemoWallet(wallet?.address);
   const { success, error, warning, info } = useToast();
@@ -38,6 +40,33 @@ export default function PayInvoiceButton({ invoice }: Props) {
       error(e.message || 'Could not open TrustSet');
     } finally {
       setBusy(false);
+    }
+  };
+
+  /** Server reads the Xaman payload and marks the invoice paid only if it checks out. */
+  const pollVerify = async (uuid: string) => {
+    for (let i = 0; i < 60; i++) {
+      await new Promise((r) => setTimeout(r, 3000));
+      try {
+        const res = await fetch('/api/xaman/verify-payment', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ uuid, invoiceId: invoice.id }),
+        });
+        const d = await res.json().catch(() => ({}));
+        if (d.paid) {
+          success('Payment verified');
+          onPaid?.();
+          window.dispatchEvent(new Event('invoices-updated'));
+          return;
+        }
+        if (res.status === 202) continue;
+        if (d.reason === 'expired') return;
+        if (!res.ok) {
+          if (res.status !== 429) warning(d.reason || d.error || 'Payment could not be verified');
+          return;
+        }
+      } catch {}
     }
   };
 
@@ -79,6 +108,7 @@ export default function PayInvoiceButton({ invoice }: Props) {
       if (!res.ok) throw new Error(data.error || 'Payment payload failed');
       success(data.message || 'Open Xaman to pay');
       if (data.next) window.open(data.next, '_blank');
+      if (data.uuid) void pollVerify(data.uuid);
     } catch (e: any) {
       error(e.message || 'Payment failed');
     } finally {
