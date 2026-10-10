@@ -1,0 +1,307 @@
+// Builds the printable invoice HTML. Pure: no DOM, no network, so it can be tested and sampled.
+import type { Invoice } from '@/types';
+import { PLATFORM_FEE_PERCENT_LABEL } from '@/lib/constants';
+
+export const esc = (v: unknown) =>
+  String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+export interface InvoiceHtmlInput {
+  invoice: Invoice;
+  cleanId: string;
+  companyName: string;
+  companyTagline: string;
+  companyAddress: string;
+  companyCity: string;
+  companyCountry: string;
+  companyPhone: string;
+  companyEmail: string;
+  companyWebsite: string;
+  companyEin: string;
+  /** Issuer logo (uploaded data:image URL, or tinted bear avatar PNG data URL). '' = none. */
+  companyLogoSrc: string;
+  /** UrsaDeFi footer mark: transparent PNG, black bear lines. */
+  footerMarkSrc: string;
+  subtotal: number;
+  platformFee: number;
+  total: number;
+  xrpFixed: string;
+  qrDataUrl: string;
+  autoPrint?: boolean;
+}
+
+export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
+  const { invoice, cleanId, companyName, companyTagline, companyAddress, companyCity, companyCountry, companyPhone, companyEmail, companyWebsite, companyEin, companyLogoSrc, footerMarkSrc, subtotal, platformFee, total, xrpFixed, qrDataUrl, autoPrint = true } = v;
+  const companyLines = [
+    companyTagline ? `<p>${companyTagline}</p>` : '',
+    companyAddress ? `<p>${companyAddress}</p>` : '',
+    companyCity ? `<p>${companyCity}</p>` : '',
+    companyCountry ? `<p>${companyCountry}</p>` : '',
+    companyPhone ? `<p>Phone: ${companyPhone}</p>` : '',
+    companyEmail ? `<p>${companyEmail}</p>` : '',
+    companyWebsite ? `<p>${companyWebsite}</p>` : '',
+    companyEin ? `<p>EIN: ${companyEin}</p>` : '',
+  ]
+    .filter(Boolean)
+    .join('');
+
+  const logoHtml = companyLogoSrc
+    ? `<img src="${companyLogoSrc}" alt="${esc(companyName)} logo" class="company-logo" />`
+    : '';
+
+  const invDate = invoice.created_at
+    ? new Date(invoice.created_at).toLocaleDateString('en-US', {
+        month: 'numeric',
+        day: 'numeric',
+        year: '2-digit',
+      })
+    : new Date().toLocaleDateString('en-US', {
+        month: 'numeric',
+        day: 'numeric',
+        year: '2-digit',
+      });
+
+  const serviceDesc =
+    invoice.description ||
+    invoice.items?.[0]?.desc ||
+    'Professional services';
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+<title>Invoice #${cleanId}</title>
+<meta charset="utf-8">
+<style>
+  @page { size: letter; margin: 0.4in; }
+  * { box-sizing: border-box; }
+  html, body { height: auto; }
+  body {
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    margin: 0;
+    padding: 0.35in 0.5in;
+    color: #111;
+    line-height: 1.3;
+    font-size: 12px;
+  }
+  img { max-width: 100%; height: auto; }
+  .company-logo {
+    display: block;
+    height: 32px !important;
+    width: auto !important;
+    max-height: 32px !important;
+    max-width: 110px !important;
+    object-fit: contain;
+    margin: 0 0 6px 0;
+  }
+  .footer-logo {
+    display: block;
+    margin: 0 auto 4px auto;
+    height: 22px !important;
+    width: auto !important;
+    max-height: 22px !important;
+    max-width: 72px !important;
+    object-fit: contain;
+  }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    border-bottom: 2px solid #111;
+    padding-bottom: 8px;
+    margin-bottom: 14px;
+  }
+  .company-info h1 {
+    margin: 0 0 2px 0;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+  }
+  .company-info p { margin: 0; font-size: 10px; color: #444; }
+  .invoice-title { text-align: right; }
+  .invoice-title h1 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: 2px;
+  }
+  .invoice-meta { text-align: right; margin-top: 4px; font-size: 11px; }
+  .sections {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    gap: 24px;
+  }
+  .section { width: 48%; }
+  .section strong {
+    display: block;
+    font-size: 10px;
+    color: #555;
+    margin-bottom: 2px;
+    letter-spacing: 0.4px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 8px 0 4px;
+    font-size: 11.5px;
+  }
+  th {
+    text-align: left;
+    padding: 5px 0 4px;
+    border-bottom: 1.5px solid #111;
+    font-weight: 600;
+    font-size: 10px;
+    color: #333;
+  }
+  th.right { text-align: right; }
+  td { padding: 5px 0; border-bottom: 1px solid #ddd; vertical-align: top; }
+  td.right { text-align: right; }
+  .muted { color: #555; font-size: 10.5px; }
+  .total-row { border-top: 2px solid #111; font-weight: 700; }
+  .total-row td { padding-top: 6px; border-bottom: none; }
+  .payment-line { margin-top: 10px; font-size: 11px; }
+  .qr-section { margin-top: 12px; text-align: center; page-break-inside: avoid; }
+  .qr-section img {
+    width: 120px !important;
+    height: 120px !important;
+    border: 1px solid #ddd;
+    padding: 3px;
+    background: white;
+  }
+  .footer-text {
+    margin-top: 14px;
+    font-size: 10px;
+    color: #444;
+    line-height: 1.4;
+    page-break-inside: avoid;
+  }
+  .footer-brand {
+    text-align: center;
+    margin-top: 12px;
+    font-size: 10px;
+    page-break-inside: avoid;
+  }
+  .footer-brand .powered { font-size: 9px; color: #666; margin-top: 2px; }
+  @media print {
+    body { padding: 0.25in 0.35in; }
+    .company-logo {
+      height: 28px !important;
+      max-height: 28px !important;
+      max-width: 100px !important;
+    }
+    .footer-logo {
+      height: 20px !important;
+      max-height: 20px !important;
+      max-width: 64px !important;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="company-info">
+    ${logoHtml}
+    <h1>${esc(companyName)}</h1>
+    ${companyLines}
+  </div>
+  <div class="invoice-title">
+    <h1>INVOICE</h1>
+    <div class="invoice-meta">
+      <div><strong>INVOICE:</strong> #${cleanId}</div>
+      <div><strong>DATE:</strong> ${invDate}</div>
+    </div>
+  </div>
+</div>
+
+<div class="sections">
+  <div class="section">
+    <strong>TO:</strong>
+    <div style="margin-top:2px; line-height:1.3;">
+      ${invoice.to || 'Client Name'}<br>
+      ${invoice.clientAddress || ''}<br>
+      ${invoice.clientCityState || ''}<br>
+      United States
+    </div>
+  </div>
+  <div class="section" style="text-align:right;">
+    <strong>FOR:</strong>
+    <div style="margin-top:2px; line-height:1.3;">
+      ${serviceDesc}<br>
+      XRPL settlement via UrsaDeFi
+    </div>
+  </div>
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th>DESCRIPTION</th>
+      <th class="right" style="width: 70px;">QTY</th>
+      <th class="right" style="width: 70px;">RATE</th>
+      <th class="right" style="width: 90px;">AMOUNT</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>${serviceDesc}</td>
+      <td class="right">1</td>
+      <td class="right">$${subtotal.toFixed(2)}</td>
+      <td class="right">$${subtotal.toFixed(2)}</td>
+    </tr>
+    <tr>
+      <td>
+        UrsaDeFi platform fee
+        <div class="muted">${PLATFORM_FEE_PERCENT_LABEL} of services — processing & XRPL settlement</div>
+      </td>
+      <td class="right">1</td>
+      <td class="right">$${platformFee.toFixed(2)}</td>
+      <td class="right">$${platformFee.toFixed(2)}</td>
+    </tr>
+  </tbody>
+  <tfoot>
+    <tr>
+      <td colspan="3" style="text-align:right; padding-right:8px;" class="muted">Subtotal (services)</td>
+      <td class="right muted">$${subtotal.toFixed(2)}</td>
+    </tr>
+    <tr>
+      <td colspan="3" style="text-align:right; padding-right:8px;" class="muted">Platform fee</td>
+      <td class="right muted">$${platformFee.toFixed(2)}</td>
+    </tr>
+    <tr class="total-row">
+      <td colspan="3" style="text-align:right; padding-right:8px;"><strong>TOTAL DUE</strong></td>
+      <td class="right" style="font-size:13px;"><strong>$${total.toFixed(2)}</strong></td>
+    </tr>
+  </tfoot>
+</table>
+
+<div class="payment-line">
+  <strong>Pay ${xrpFixed} XRP</strong> to wallet:
+  <span style="font-family:monospace; font-size:10px;">${invoice.receiver || ''}</span>
+</div>
+
+<div class="qr-section">
+  <img src="${qrDataUrl}" alt="XRP Payment QR Code" width="120" height="120" />
+  <p style="margin: 4px 0 0; font-size:9.5px; color:#555;">
+    Scan with Xaman • Invoice #${cleanId} • Amount locked
+  </p>
+</div>
+
+<div class="footer-text">
+  Make all checks payable to ${esc(companyName)}.
+  Total due in 15 days. Overdue accounts subject to a service charge of 1% per month.<br>
+  The ${PLATFORM_FEE_PERCENT_LABEL} platform fee is collected by UrsaDeFi. Client payments go wallet to wallet on the XRP Ledger. UrsaDeFi doesn&apos;t receive your keys.<br>
+  <strong>THANK YOU FOR YOUR BUSINESS!</strong>
+</div>
+
+<div class="footer-brand">
+  <img src="${footerMarkSrc}" alt="UrsaDeFi" class="footer-logo" />
+  <div class="powered">Powered by ursadefi.com</div>
+</div>
+
+${autoPrint ? `<script>
+  window.onload = function() {
+    setTimeout(function() { window.print(); }, 400);
+  };
+</script>` : ''}
+</body>
+</html>`;
+}
