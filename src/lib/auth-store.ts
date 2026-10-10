@@ -69,6 +69,16 @@ export async function claimSigninUuid(uuid: string): Promise<boolean> {
   return Array.isArray(data) && data.length === 1;
 }
 
+/** True if `key` was recorded within the last `sinceSec` seconds (generic marker over auth_attempts). */
+export async function hasRecentKey(key: string, sinceSec: number): Promise<boolean> {
+  return (await countSince(key, sinceSec)) > 0;
+}
+
+/** Record a marker row for `key` (auth_attempts). */
+export async function markKey(key: string): Promise<void> {
+  await record(key);
+}
+
 export const RATE_LIMIT = { max: 10, windowSec: 10 * 60, lockoutSec: 30 * 60 };
 
 async function countSince(key: string, sinceSec: number): Promise<number> {

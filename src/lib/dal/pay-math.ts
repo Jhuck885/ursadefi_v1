@@ -11,52 +11,103 @@ export interface InvoiceRow {
   status?: string | null;
 }
 
+/** Statuses where the client (payer) may still pay the invoice. Allow-list. */
+export const PAYABLE_INVOICE_STATUSES = ['draft', 'sent', 'overdue'] as const;
 /**
- * Service subtotal, derived only from server-stored data: sum of line items,
- * falling back to total / (1 + fee rate). Never from the request body.
+ * Statuses where the owner may pay the platform fee. Allow-list.
+ * 'minted' is kept for the legacy auto-fee-after-mint flow in InvoiceForm.
  */
+export const FEE_PAYABLE_STATUSES = ['paid_fee_due', 'paid', 'activated', 'minted'] as const;
+
+/** Max deviation of stored xrp_amount from total / live price. */
+export const XRP_TOLERANCE = 0.1;
+
+const norm = (s?: string | null) => (s || 'draft').toLowerCase();
+export const isPayableStatus = (s?: string | null) => (PAYABLE_INVOICE_STATUSES as readonly string[]).includes(norm(s));
+export const isFeePayableStatus = (s?: string | null) => (FEE_PAYABLE_STATUSES as readonly string[]).includes(norm(s));
+
+const cents = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * Validates stored amounts and returns { subtotal, total } from server data only.
+ * Rejects negative / non-finite line items and a total that is not subtotal x (1 + fee) within 1 cent.
+ */
+export function checkAmounts(row: InvoiceRow): { ok: true; subtotal: number; total: number } | { ok: false; error: string } {
+  const items = Array.isArray(row.items) ? row.items : [];
+  if (items.length === 0) return { ok: false, error: 'Invoice has no line items' };
+  let sum = 0;
+  for (const i of items) {
+    const qty = Number(i?.qty ?? 1);
+    const price = Number(i?.price);
+    if (!Number.isFinite(qty) || !Number.isFinite(price) || qty < 0 || price < 0) {
+      return { ok: false, error: 'Invalid line item' };
+    }
+    sum += qty * price;
+  }
+  const subtotal = cents(sum);
+  const amountErr = validateInvoiceAmount(subtotal);
+  if (amountErr) return { ok: false, error: amountErr };
+  const total = Number(row.total);
+  if (!Number.isFinite(total)) return { ok: false, error: 'Invalid amount' };
+  const expected = cents(subtotal + calcPlatformFee(subtotal));
+  if (Math.abs(total - expected) > 0.01 + 1e-9) {
+    return { ok: false, error: 'Invoice total does not match its line items' };
+  }
+  return { ok: true, subtotal, total: cents(total) };
+}
+
+/** Kept for compatibility: subtotal from stored line items, else total / (1 + rate). */
 export function rowSubtotal(row: InvoiceRow): number {
   const items = Array.isArray(row.items) ? row.items : [];
   const fromItems = items.reduce((s, i) => s + (Number(i?.qty ?? 1) || 0) * (Number(i?.price) || 0), 0);
-  if (fromItems > 0) return Math.round(fromItems * 100) / 100;
-  const total = Number(row.total) || 0;
-  return Math.round((total / (1 + PLATFORM_FEE_RATE)) * 100) / 100;
+  if (fromItems > 0) return cents(fromItems);
+  return cents((Number(row.total) || 0) / (1 + PLATFORM_FEE_RATE));
 }
 
 export type PayQuote =
-  | { ok: true; subtotal: number; feeUsd: number; total: number; destination: string; xrpPerUsd: number | null }
-  | { ok: false; error: string };
+  | { ok: true; subtotal: number; feeUsd: number; total: number; destination: string }
+  | { ok: false; error: string; status?: number };
 
-/** Fee quote for the invoice owner (pay-fee). $25 minimum on subtotal, 1% fee, no floor. */
+/** Fee quote for the invoice owner (pay-fee). */
 export function feeQuote(row: InvoiceRow): PayQuote {
-  const subtotal = rowSubtotal(row);
-  const err = validateInvoiceAmount(subtotal);
-  if (err) return { ok: false, error: err };
-  const feeUsd = calcPlatformFee(subtotal);
+  if (!isFeePayableStatus(row.status)) return { ok: false, error: 'Platform fee is not payable for this invoice', status: 409 };
+  const a = checkAmounts(row);
+  if (!a.ok) return a;
+  const feeUsd = calcPlatformFee(a.subtotal);
   if (feeUsd <= 0) return { ok: false, error: 'No platform fee due' };
-  const total = Number(row.total) || 0;
-  const xrp = Number(row.xrp_amount) || 0;
-  return {
-    ok: true,
-    subtotal,
-    feeUsd,
-    total,
-    destination: '',
-    xrpPerUsd: xrp > 0 && total > 0 ? xrp / total : null,
-  };
+  return { ok: true, subtotal: a.subtotal, feeUsd, total: a.total, destination: '' };
 }
 
 /** Payment quote for the payer (pay-invoice): amount and destination come from the stored row. */
 export function invoiceQuote(row: InvoiceRow): PayQuote {
-  const subtotal = rowSubtotal(row);
-  const err = validateInvoiceAmount(subtotal);
-  if (err) return { ok: false, error: err };
-  const total = Number(row.total) || 0;
-  if (!Number.isFinite(total) || total <= 0) return { ok: false, error: 'Invalid amount' };
+  if (!isPayableStatus(row.status)) return { ok: false, error: 'Invoice is not payable', status: 409 };
+  const a = checkAmounts(row);
+  if (!a.ok) return a;
   const destination = String(row.receiver || row.wallet_address || '').trim();
   if (!destination.startsWith('r')) return { ok: false, error: 'Invalid destination address' };
-  if (['paid', 'settled', 'burned', 'cancelled'].includes(String(row.status || '').toLowerCase())) {
-    return { ok: false, error: 'Invoice is not payable' };
+  return { ok: true, subtotal: a.subtotal, feeUsd: calcPlatformFee(a.subtotal), total: a.total, destination };
+}
+
+/**
+ * XRP amount for a USD total at a live price. If a stored xrp_amount is given it must be
+ * within XRP_TOLERANCE of the live conversion. No price -> refuse.
+ */
+export function xrpForUsd(
+  usd: number,
+  xrpUsd: number | null,
+  storedXrp?: number | string | null,
+): { ok: true; xrp: number } | { ok: false; error: string } {
+  if (!xrpUsd || !Number.isFinite(xrpUsd) || xrpUsd <= 0) {
+    return { ok: false, error: 'XRP price unavailable; pay with RLUSD or USDC, or try again later' };
   }
-  return { ok: true, subtotal, feeUsd: calcPlatformFee(subtotal), total, destination, xrpPerUsd: null };
+  const live = parseFloat((usd / xrpUsd).toFixed(6));
+  if (!Number.isFinite(live) || live <= 0) return { ok: false, error: 'Invalid XRP amount' };
+  if (storedXrp !== undefined && storedXrp !== null && storedXrp !== '') {
+    const s = Number(storedXrp);
+    if (!Number.isFinite(s) || s <= 0 || Math.abs(s - live) / live > XRP_TOLERANCE) {
+      return { ok: false, error: 'Stored XRP amount is out of date; pay with RLUSD or USDC' };
+    }
+    return { ok: true, xrp: s };
+  }
+  return { ok: true, xrp: live };
 }

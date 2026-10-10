@@ -3,7 +3,8 @@ import { XummSdk } from 'xumm-sdk';
 import { PLATFORM_FEE_RECEIVER } from '@/lib/constants';
 import { assertSameOrigin } from '@/lib/session';
 import { getOwnedInvoice } from '@/lib/dal/invoices';
-import { feeQuote } from '@/lib/dal/pay-math';
+import { feeQuote, xrpForUsd } from '@/lib/dal/pay-math';
+import { getXrpUsd } from '@/lib/xrp-price';
 import { errorStatus } from '@/lib/dal/core';
 import { getAsset, toXrplAmount, type AssetId } from '@/lib/stablecoins';
 import { buildFeeMemo } from '@/lib/fee-memo';
@@ -48,7 +49,7 @@ export async function POST(request: NextRequest) {
     }
     const quote = feeQuote(owned.row);
     if (!quote.ok) {
-      return NextResponse.json({ error: quote.error }, { status: 400 });
+      return NextResponse.json({ error: quote.error }, { status: quote.status ?? 400 });
     }
     const feeUsd = quote.feeUsd;
 
@@ -59,17 +60,12 @@ export async function POST(request: NextRequest) {
     let feeDisplay: string;
 
     if (asset.id === 'XRP') {
-      let xrpPerUsd = 0;
-      if (quote.xrpPerUsd && quote.xrpPerUsd > 0) {
-        xrpPerUsd = quote.xrpPerUsd;
-      } else {
-        // TODO(review 2026-10-07): fixed fallback rate; replace with a live, time-stamped price.
-        xrpPerUsd = 0.4;
+      // Live price only; no fixed fallback. Refuse when no trustworthy rate is available.
+      const x = xrpForUsd(feeUsd, await getXrpUsd());
+      if (!x.ok) {
+        return NextResponse.json({ error: x.error }, { status: 409 });
       }
-      const feeXrp = parseFloat((feeUsd * xrpPerUsd).toFixed(6));
-      if (!Number.isFinite(feeXrp) || feeXrp <= 0) {
-        return NextResponse.json({ error: `Invalid fee XRP amount (${feeXrp})` }, { status: 400 });
-      }
+      const feeXrp = x.xrp;
       xrplAmount = toXrplAmount('XRP', feeXrp) as string;
       feeDisplay = `${feeXrp} XRP`;
     } else {
