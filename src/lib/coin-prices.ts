@@ -13,6 +13,9 @@ const URL =
   'https://api.coingecko.com/api/v3/simple/price?ids=ripple,bitcoin&vs_currencies=usd,eur,jpy&include_24hr_change=true';
 export const TTL_MS = 60_000;
 export const STALE_MS = 10 * 60_000;
+/** After an upstream failure, don't call CoinGecko again for this long (SuperGrok #22 note). */
+export const BACKOFF_MS = 15_000;
+let failedAt: number | null = null;
 
 let cache: { q: Omit<CoinQuotes, 'stale'>; at: number } | null = null;
 
@@ -29,6 +32,7 @@ function parseCoin(c: any): CoinQuote | null {
 
 export async function getCoinQuotes(fetchImpl: typeof fetch = fetch, now = Date.now()): Promise<CoinQuotes | null> {
   if (cache && now - cache.at < TTL_MS) return { ...cache.q, stale: false };
+  if (failedAt != null && now - failedAt < BACKOFF_MS) return lastGood(now);
   try {
     const res = await fetchImpl(URL, { signal: AbortSignal.timeout(4000), cache: 'no-store', headers: { Accept: 'application/json' } });
     if (res.ok) {
@@ -37,17 +41,23 @@ export async function getCoinQuotes(fetchImpl: typeof fetch = fetch, now = Date.
       const btc = parseCoin(j?.bitcoin);
       if (xrp || btc) {
         cache = { q: { xrp, btc, asOf: now }, at: now };
+        failedAt = null;
         return { ...cache.q, stale: false };
       }
     }
   } catch {
     /* fall through to last-good */
   }
-  if (cache && now - cache.at < STALE_MS) return { ...cache.q, stale: true };
-  return null;
+  failedAt = now;
+  return lastGood(now);
+}
+
+function lastGood(now: number): CoinQuotes | null {
+  return cache && now - cache.at < STALE_MS ? { ...cache.q, stale: true } : null;
 }
 
 /** Test hook. */
 export function __resetCoinQuotesCache() {
   cache = null;
+  failedAt = null;
 }

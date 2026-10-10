@@ -32,3 +32,25 @@ describe('coin-prices (server-side CoinGecko for XRP + BTC)', () => {
     expect(await getCoinQuotes(vi.fn(async () => { throw new Error('net'); }) as unknown as typeof fetch, 2)).toBeNull();
   });
 });
+
+describe('coin-prices backoff (SuperGrok #22 note)', () => {
+  beforeEach(() => __resetCoinQuotesCache());
+  it('after a failure, no upstream call for 15s; serves last-good meanwhile', async () => {
+    const { BACKOFF_MS } = await import('../coin-prices');
+    expect(BACKOFF_MS).toBe(15_000);
+    await getCoinQuotes(ok(GOOD), 0);
+    const b = bad();
+    expect((await getCoinQuotes(b, TTL_MS + 1))?.stale).toBe(true);
+    const g = ok(GOOD);
+    expect((await getCoinQuotes(g, TTL_MS + 1 + BACKOFF_MS - 1))?.stale).toBe(true);
+    expect(g).toHaveBeenCalledTimes(0);
+    expect((await getCoinQuotes(g, TTL_MS + 1 + BACKOFF_MS))?.stale).toBe(false);
+    expect(g).toHaveBeenCalledTimes(1);
+  });
+  it('cold failure backs off too and returns null', async () => {
+    const b = bad();
+    expect(await getCoinQuotes(b, 0)).toBeNull();
+    expect(await getCoinQuotes(b, 5000)).toBeNull();
+    expect(b).toHaveBeenCalledTimes(1);
+  });
+});
