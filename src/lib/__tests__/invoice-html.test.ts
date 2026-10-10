@@ -64,7 +64,7 @@ describe('invoice HTML escaping (every field)', () => {
 describe('invoice HTML: destination tag (0008)', () => {
   it('shows the tag, exchange steps and the Xaman no-tag note when the invoice has a tag', () => {
     const h = buildInvoiceHtml({ ...base, invoice: { ...base.invoice, destination_tag: 123456789 } });
-    expect(h).toContain('Destination tag:</strong> <span style="font-family:monospace; font-size:12px;">123456789</span>');
+    expect(h).toContain('Destination tag:</strong> <span class="tag-value" style="font-family:monospace; font-size:12px;">123456789</span>');
     expect(h).toContain('Paying from an exchange (Kraken, etc.)');
     expect(h).toContain('the app adds it automatically');
     expect(h).toContain("won&#39;t be matched to this invoice automatically");
@@ -75,5 +75,16 @@ describe('invoice HTML: destination tag (0008)', () => {
       expect(h).not.toContain('Destination tag:');
       expect(h).not.toContain('<b>');
     }
+  });
+});
+
+describe('invoice print brand accents', () => {
+  it('teal heading, table rule, total and tag box; print-safe colors', async () => {
+    const { buildInvoiceHtml } = await import('../invoice-html');
+    const html = buildInvoiceHtml({ invoice: { id: 'X', receiver: 'rABC', destination_tag: 42, items: [] } as any, cleanId: 'X', companyName: 'C', companyTagline: '', companyAddress: '', companyCity: '', companyCountry: '', companyPhone: '', companyEmail: '', companyWebsite: '', companyEin: '', companyLogoSrc: '', footerMarkSrc: '', subtotal: 100, platformFee: 1, total: 101, xrpFixed: '50', qrDataUrl: '', autoPrint: false });
+    expect(html).toContain('border-bottom: 2px solid #0D9488');
+    expect(html).toContain('print-color-adjust: exact');
+    expect(html).toContain('class="tag-value"');
+    expect(html).toContain('rABC');
   });
 });

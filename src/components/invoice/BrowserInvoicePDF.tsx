@@ -3,6 +3,7 @@ import { Invoice } from '@/types';
 import { calcPlatformFee } from '@/lib/constants';
 import { buildInvoiceHtml } from '@/lib/invoice-html';
 import { resolveIssuerLogo, tintMark } from '@/lib/invoice-logo';
+import { api } from '@/lib/data-client';
 
 interface CompanyProfile {
   username?: string;
@@ -63,6 +64,20 @@ export function buildPaymentUri(invoice: Invoice): string {
   return `xrp:${receiver}?amount=${amount}${dt}`;
 }
 
+async function withServerTag(inv: Invoice): Promise<Invoice> {
+  const t = Number(inv.destination_tag);
+  if (Number.isInteger(t) && t >= 1 && t <= 4294967295 && inv.receiver) return inv;
+  if (!inv.id || String(inv.id).startsWith('PREVIEW-')) return inv;
+  try {
+    const rows = (await api.listInvoices()).data;
+    const row = Array.isArray(rows) ? rows.find((r: any) => r?.id === inv.id) : null;
+    if (!row) return inv;
+    return { ...inv, destination_tag: row.destination_tag ?? inv.destination_tag ?? null, receiver: inv.receiver || row.receiver || '' };
+  } catch {
+    return inv;
+  }
+}
+
 export default function BrowserInvoicePDF({
   invoice,
   compact = false,
@@ -79,6 +94,9 @@ export default function BrowserInvoicePDF({
     }
     win.opener = null;
 
+    // The client copy (local state / form) may predate 0008 or the server row: fill the
+    // destination tag and receiving address from the owner's server row when missing.
+    invoice = await withServerTag(invoice);
     const profile = loadCompanyProfile();
     const { subtotal, platformFee, total } = resolveFeeBreakdown(invoice);
 
