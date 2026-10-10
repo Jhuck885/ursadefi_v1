@@ -16,6 +16,15 @@ const nextConfig = {
     return [
       { source: '/:path*', headers: securityHeaders },
       // Public NFT metadata must stay readable by wallets/explorers (later rule wins).
+      // Public payer page: no referrer (token is in the fragment, but be strict), never indexed.
+      {
+        source: '/pay/:path*',
+        headers: [
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
+          { key: 'Cache-Control', value: 'no-store' },
+        ],
+      },
       {
         source: '/api/nft-metadata/:path*',
         headers: [{ key: 'Access-Control-Allow-Origin', value: '*' }],

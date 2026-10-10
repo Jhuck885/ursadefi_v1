@@ -143,13 +143,19 @@ async function record(key: string): Promise<void> {
  * Postgres-backed rate limit: max N attempts per window per key; exceeding it writes a
  * lock row that blocks the key for lockoutSec. Returns { ok, retryAfterSec }.
  */
-export async function consumeAttempt(key: string): Promise<{ ok: boolean; retryAfterSec: number }> {
-  if ((await countSince(`lock:${key}`, RATE_LIMIT.lockoutSec)) > 0) {
-    return { ok: false, retryAfterSec: RATE_LIMIT.lockoutSec };
+export type RateLimit = { max: number; windowSec: number; lockoutSec: number };
+
+/** Public payer view (/api/pay/invoice): looser, own key prefix ('payview:'). */
+export const PAY_VIEW_LIMIT: RateLimit = { max: 60, windowSec: 10 * 60, lockoutSec: 10 * 60 };
+export const PAY_VIEW_PREFIX = 'payview:';
+
+export async function consumeAttempt(key: string, limit: RateLimit = RATE_LIMIT): Promise<{ ok: boolean; retryAfterSec: number }> {
+  if ((await countSince(`lock:${key}`, limit.lockoutSec)) > 0) {
+    return { ok: false, retryAfterSec: limit.lockoutSec };
   }
-  if ((await countSince(key, RATE_LIMIT.windowSec)) >= RATE_LIMIT.max) {
+  if ((await countSince(key, limit.windowSec)) >= limit.max) {
     await record(`lock:${key}`);
-    return { ok: false, retryAfterSec: RATE_LIMIT.lockoutSec };
+    return { ok: false, retryAfterSec: limit.lockoutSec };
   }
   await record(key);
   return { ok: true, retryAfterSec: 0 };
