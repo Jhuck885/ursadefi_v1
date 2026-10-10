@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getXumm } from '@/lib/xaman.server';
 import { MIN_MINT_USD } from '@/lib/constants';
+import { assertSameOrigin, OriginError } from '@/lib/session';
+import { requireWallet, errorStatus } from '@/lib/dal/core';
 
 
 /** Hex-encode a UTF-8 string for XRPL URI / Memo fields */
@@ -9,6 +11,18 @@ function toHex(str: string): string {
 }
 
 export async function POST(request: NextRequest) {
+  try {
+    assertSameOrigin(request);
+  } catch (e) {
+    if (e instanceof OriginError) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    throw e;
+  }
+  try {
+    await requireWallet(); // signed-in, non-demo session only
+  } catch (e) {
+    const status = errorStatus(e);
+    return NextResponse.json({ error: status === 500 ? 'Server error' : (e as Error).message }, { status });
+  }
   try {
     const body = await request.json();
     const { invoice } = body;

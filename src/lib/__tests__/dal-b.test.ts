@@ -65,6 +65,8 @@ function q(table: string) {
     delete: () => ((op = 'delete'), api),
     eq: (k: string, v: unknown) => (f.push((r) => r[k] === v), api),
     in: (k: string, v: unknown[]) => (f.push((r) => v.includes(r[k])), api),
+    is: (k: string, v: unknown) => (f.push((r) => (r[k] ?? null) === v), api),
+    limit: () => api,
     order: () => api,
     maybeSingle: async () => {
       const r = exec();
@@ -160,6 +162,7 @@ describe('invoice data routes', () => {
   });
   it('create: wallet from session (body wallet ignored), forced draft, amounts validated', async () => {
     const { POST } = await import('../../app/api/data/invoices/route');
+    T.invoices = T.invoices.filter((r) => r.id !== 'INV-AFEE'); // no fee owed
     sessionWallet = A;
     const body = { id: 'INV-123456-abc', wallet_address: B, status: 'settled', items: [{ desc: 'x', qty: 1, price: 50 }], total: 50.5, receiver: A };
     expect((await POST(req('POST', '/api/data/invoices', body))).status).toBe(200);
@@ -185,6 +188,7 @@ describe('invoice data routes', () => {
   });
   it('status: draft -> sent allowed; settled never settable by owner', async () => {
     const { PATCH } = await import('../../app/api/data/invoices/[id]/route');
+    T.invoices.find((r) => r.id === 'INV-AFEE')!.fee_paid_at = '2026-10-09T00:00:00Z'; // fee paid
     sessionWallet = A;
     expect((await PATCH(req('PATCH', '/x', { status: 'settled' }), ctx('INV-A'))).status).toBe(400);
     expect((await PATCH(req('PATCH', '/x', { status: 'sent' }), ctx('INV-A'))).status).toBe(200);
@@ -410,5 +414,75 @@ describe('platform fee cannot be charged twice', () => {
     xamanPayload = feePayload();
     expect((await rf.POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-AFEE' }) as any)).status).toBe(200);
     expect(T.invoices.find((r) => r.id === 'INV-AFEE')).toMatchObject({ status: 'settled', fee_tx_hash: TXID });
+  });
+});
+
+describe('unpaid-fee block', () => {
+  const body = { id: 'INV-999999-abc', items: [{ desc: 'x', qty: 1, price: 50 }], total: 50.5, receiver: 'rAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' };
+  it('create is refused (409 FEE_DUE) while an invoice owes its fee', async () => {
+    const { POST } = await import('../../app/api/data/invoices/route');
+    sessionWallet = A; // owns INV-AFEE (paid_fee_due, fee_paid_at null)
+    const res = await POST(req('POST', '/x', body));
+    expect(res.status).toBe(409);
+    const j = await res.json();
+    expect(j.code).toBe('FEE_DUE');
+    expect(j.error).toContain('INV-AFEE');
+    expect(T.invoices.some((r) => r.id === body.id)).toBe(false);
+  });
+  it('mark-as-sent is refused while a fee is owed', async () => {
+    const { PATCH } = await import('../../app/api/data/invoices/[id]/route');
+    sessionWallet = A;
+    const res = await PATCH(req('PATCH', '/x', { status: 'sent' }), ctx('INV-A'));
+    expect(res.status).toBe(409);
+    expect(T.invoices.find((r) => r.id === 'INV-A')!.status).toBe('draft');
+  });
+  it('allowed again once the fee is paid (fee_paid_at set or settled)', async () => {
+    const inv = await import('../../app/api/data/invoices/route');
+    const one = await import('../../app/api/data/invoices/[id]/route');
+    sessionWallet = A;
+    T.invoices.find((r) => r.id === 'INV-AFEE')!.status = 'settled';
+    expect((await inv.POST(req('POST', '/x', body))).status).toBe(200);
+    expect((await one.PATCH(req('PATCH', '/x', { status: 'sent' }), ctx('INV-A'))).status).toBe(200);
+  });
+  it("another wallet's unpaid fee does not block", async () => {
+    const { POST } = await import('../../app/api/data/invoices/route');
+    sessionWallet = B; // INV-AFEE belongs to A
+    expect((await POST(req('POST', '/x', { ...body, id: 'INV-999999-abd', receiver: 'rBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB' }))).status).toBe(200);
+  });
+  it('a minted invoice with unpaid fee also blocks', async () => {
+    const { POST } = await import('../../app/api/data/invoices/route');
+    sessionWallet = A;
+    T.invoices.find((r) => r.id === 'INV-AFEE')!.status = 'minted';
+    expect((await POST(req('POST', '/x', body))).status).toBe(409);
+  });
+});
+
+describe('C1: burn cannot bypass the fee block', () => {
+  it('minted -> burned refused (409 FEE_DUE) while fee_paid_at is null; allowed once paid', async () => {
+    const { PATCH } = await import('../../app/api/data/invoices/[id]/route');
+    sessionWallet = A;
+    missingFeeCol = false; // 0003 applied
+    T.invoices.push({ id: 'INV-MB', wallet_address: A, items: [{ qty: 1, price: 100 }], total: 101, receiver: A, status: 'minted', fee_paid_at: null });
+    const res = await PATCH(req('PATCH', '/x', { status: 'burned' }), ctx('INV-MB'));
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe('FEE_DUE');
+    expect(T.invoices.find((r) => r.id === 'INV-MB')!.status).toBe('minted');
+    T.invoices.find((r) => r.id === 'INV-MB')!.fee_paid_at = '2026-10-09T00:00:00Z';
+    expect((await PATCH(req('PATCH', '/x', { status: 'burned' }), ctx('INV-MB'))).status).toBe(200);
+  });
+});
+
+describe('/api/xaman/mint requires a session and same origin', () => {
+  const body = { invoice: { id: 'INV-A', total: 100, to: 'X' } };
+  it('401 without a session, 403 cross-site; never reaches Xaman', async () => {
+    const { POST } = await import('../../app/api/xaman/mint/route');
+    sessionWallet = null;
+    expect((await POST(req('POST', '/x', body) as any)).status).toBe(401);
+    sessionWallet = A;
+    originOk = false;
+    expect((await POST(req('POST', '/x', body) as any)).status).toBe(403);
+    originOk = true;
+    sessionWallet = LEGACY_DEMO_WALLET_ADDRESS;
+    expect((await POST(req('POST', '/x', body) as any)).status).toBe(403);
   });
 });

@@ -4,7 +4,7 @@
  * wallet from the session cookie; nothing here sends or trusts a wallet address.
  * Callers must skip these in demo mode (demo is local-only).
  */
-type Res<T> = { data: T | null; error: string | null };
+type Res<T> = { data: T | null; error: string | null; code?: string };
 
 async function call<T>(method: string, url: string, body?: unknown): Promise<Res<T>> {
   try {
@@ -16,7 +16,7 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<Res
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
     const j = await res.json().catch(() => ({}));
-    if (!res.ok) return { data: null, error: j?.error || `HTTP ${res.status}` };
+    if (!res.ok) return { data: null, error: j?.error || `HTTP ${res.status}`, code: j?.code };
     return { data: (j?.data ?? null) as T, error: null };
   } catch (e: any) {
     return { data: null, error: e?.message || 'Network error' };
