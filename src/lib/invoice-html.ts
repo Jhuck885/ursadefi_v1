@@ -21,7 +21,7 @@ export interface InvoiceHtmlInput {
   companyEmail: string;
   companyWebsite: string;
   companyEin: string;
-  /** Issuer logo (uploaded data:image URL, or tinted bear avatar PNG data URL). '' = none. */
+  /** Issuer logo (uploaded data:image URL only). '' = none: header shows the bold business name alone. */
   companyLogoSrc: string;
   /** UrsaDeFi footer mark: transparent PNG, black bear lines. */
   footerMarkSrc: string;
@@ -92,10 +92,10 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
   img { max-width: 100%; height: auto; }
   .company-logo {
     display: block;
-    height: 32px !important;
+    height: auto !important;
     width: auto !important;
-    max-height: 32px !important;
-    max-width: 110px !important;
+    max-height: 64px !important;
+    max-width: 200px !important;
     object-fit: contain;
     margin: 0 0 6px 0;
   }
@@ -185,6 +185,7 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
   }
   .footer-brand {
     text-align: center;
+    display: flex; flex-direction: column; align-items: center;
     margin-top: 12px;
     font-size: 10px;
     page-break-inside: avoid;
@@ -193,9 +194,9 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
   @media print {
     body { padding: 0.25in 0.35in; }
     .company-logo {
-      height: 28px !important;
-      max-height: 28px !important;
-      max-width: 100px !important;
+      height: auto !important;
+      max-height: 64px !important;
+      max-width: 200px !important;
     }
     .footer-logo {
       height: 20px !important;

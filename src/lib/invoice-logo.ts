@@ -34,16 +34,14 @@ export async function tintMark(color: string, px = 256): Promise<string> {
   }
 }
 
-/** Uploaded logo if present (local profile first, then server profile), else the avatar-preset bear. */
+/** Uploaded logo if present (local profile first, then server profile), else '' (name-only header; no bear fallback). */
 export async function resolveIssuerLogo(localLogo?: string, skipServer = false): Promise<string> {
   if (isSafeLogo(localLogo)) return localLogo;
-  let avatar: unknown = null;
   if (!skipServer) {
     try {
       const r = await api.getProfile();
       if (isSafeLogo(r?.data?.logo_data_url)) return r.data.logo_data_url;
-      avatar = r?.data?.avatar;
     } catch {}
   }
-  return tintMark(avatarColor(avatarOrDefault(avatar)) ?? '#000000');
+  return '';
 }
