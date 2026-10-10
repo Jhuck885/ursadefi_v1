@@ -30,6 +30,8 @@ export interface Invoice {
   clientAddress?: string;
   clientCityState?: string;
   nftoken_id?: string | null;
+  /** Unguessable per-invoice token required by payer-facing pay routes (0005). Owner-only. */
+  pay_token?: string | null;
   nft_uri?: string | null;
   xrpl_tx_hash?: string | null;
   /** Client payment tx (if detected) */

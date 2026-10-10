@@ -108,6 +108,7 @@ export default function InvoicesPage() {
               settlement_rail: localCopy.settlement_rail || row.settlement_rail,
               payment_tx_hash: localCopy.payment_tx_hash || row.payment_tx_hash,
               fee_tx_hash: localCopy.fee_tx_hash || row.fee_tx_hash,
+              pay_token: row.pay_token ?? null,
             } as Invoice;
           });
 

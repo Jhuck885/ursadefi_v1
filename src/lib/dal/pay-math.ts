@@ -1,4 +1,5 @@
-import { calcPlatformFee, PLATFORM_FEE_RATE, validateInvoiceAmount } from '../constants';
+import { PLATFORM_FEE_RATE, MIN_INVOICE_AMOUNT_USD } from '../constants';
+import { centsToUsd, feeCents, lineCents, toCents } from '../money';
 
 /** Shape of a public.invoices row as stored (subset used for payment). */
 export interface InvoiceRow {
@@ -29,32 +30,32 @@ export const isFeePayableStatus = (s?: string | null) => (FEE_PAYABLE_STATUSES a
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 
+export type Amounts = { ok: true; subtotal: number; total: number; subtotalCents: number; feeCents: number; totalCents: number };
+
 /**
- * Validates stored amounts and returns { subtotal, total } from server data only.
- * Rejects negative / non-finite line items and a total that is not subtotal x (1 + fee) within 1 cent.
+ * Validates stored amounts in integer cents, from server data only.
+ * Line prices must be whole cents; qty finite and >= 0 (fractional allowed, line rounded to the cent).
+ * total must equal subtotal + 1% fee exactly, in cents.
  */
-export function checkAmounts(row: InvoiceRow): { ok: true; subtotal: number; total: number } | { ok: false; error: string } {
+export function checkAmounts(row: InvoiceRow): Amounts | { ok: false; error: string } {
   const items = Array.isArray(row.items) ? row.items : [];
   if (items.length === 0) return { ok: false, error: 'Invoice has no line items' };
-  let sum = 0;
+  let sub = 0;
   for (const i of items) {
     const qty = Number(i?.qty ?? 1);
-    const price = Number(i?.price);
-    if (!Number.isFinite(qty) || !Number.isFinite(price) || qty < 0 || price < 0) {
+    const priceC = toCents(i?.price as unknown);
+    if (!Number.isFinite(qty) || qty < 0 || qty > 1e6 || priceC === null) {
       return { ok: false, error: 'Invalid line item' };
     }
-    sum += qty * price;
+    sub += lineCents(qty, priceC);
   }
-  const subtotal = cents(sum);
-  const amountErr = validateInvoiceAmount(subtotal);
-  if (amountErr) return { ok: false, error: amountErr };
-  const total = Number(row.total);
-  if (!Number.isFinite(total)) return { ok: false, error: 'Invalid amount' };
-  const expected = cents(subtotal + calcPlatformFee(subtotal));
-  if (Math.abs(total - expected) > 0.01 + 1e-9) {
-    return { ok: false, error: 'Invoice total does not match its line items' };
-  }
-  return { ok: true, subtotal, total: cents(total) };
+  if (!Number.isSafeInteger(sub) || sub <= 0) return { ok: false, error: 'Invoice amount must be a positive number' };
+  if (sub < MIN_INVOICE_AMOUNT_USD * 100) return { ok: false, error: `Minimum invoice amount is $${MIN_INVOICE_AMOUNT_USD} (service subtotal)` };
+  const totalC = toCents(row.total as unknown);
+  if (totalC === null) return { ok: false, error: 'Invalid amount' };
+  const fee = feeCents(sub);
+  if (totalC !== sub + fee) return { ok: false, error: 'Invoice total does not match its line items' };
+  return { ok: true, subtotal: centsToUsd(sub), total: centsToUsd(totalC), subtotalCents: sub, feeCents: fee, totalCents: totalC };
 }
 
 /** Kept for compatibility: subtotal from stored line items, else total / (1 + rate). */
@@ -74,9 +75,8 @@ export function feeQuote(row: InvoiceRow): PayQuote {
   if (!isFeePayableStatus(row.status)) return { ok: false, error: 'Platform fee is not payable for this invoice', status: 409 };
   const a = checkAmounts(row);
   if (!a.ok) return a;
-  const feeUsd = calcPlatformFee(a.subtotal);
-  if (feeUsd <= 0) return { ok: false, error: 'No platform fee due' };
-  return { ok: true, subtotal: a.subtotal, feeUsd, total: a.total, destination: '' };
+  if (a.feeCents <= 0) return { ok: false, error: 'No platform fee due' };
+  return { ok: true, subtotal: a.subtotal, feeUsd: centsToUsd(a.feeCents), total: a.total, destination: '' };
 }
 
 /** Payment quote for the payer (pay-invoice): amount and destination come from the stored row. */
@@ -86,7 +86,7 @@ export function invoiceQuote(row: InvoiceRow): PayQuote {
   if (!a.ok) return a;
   const destination = String(row.receiver || row.wallet_address || '').trim();
   if (!destination.startsWith('r')) return { ok: false, error: 'Invalid destination address' };
-  return { ok: true, subtotal: a.subtotal, feeUsd: calcPlatformFee(a.subtotal), total: a.total, destination };
+  return { ok: true, subtotal: a.subtotal, feeUsd: centsToUsd(a.feeCents), total: a.total, destination };
 }
 
 /**

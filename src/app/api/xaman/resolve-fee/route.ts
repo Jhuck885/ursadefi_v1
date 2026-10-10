@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
       txid: x.txid,
       invoiceId: String(owned.row.id),
       destination: PLATFORM_FEE_RECEIVER,
-      usd: calcPlatformFee(a.subtotal),
+      usd: a.feeCents / 100,
       xrpUsd: deliveredIsXrp(ledger) ? await getXrpUsd() : null,
       memoType: 'platform-fee',
     });

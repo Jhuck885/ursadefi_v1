@@ -1,4 +1,5 @@
 import { RLUSD_CURRENCY_HEX, RLUSD_ISSUER, USDC_CURRENCY_HEX, USDC_ISSUER } from '../stablecoins';
+import { toCents } from '../money';
 import { XRP_TOLERANCE } from './pay-math';
 
 /**
@@ -28,9 +29,9 @@ export function txidFromPayload(p: XamanPayloadLike): XamanStep {
 
 export type Verdict = { ok: true; txid: string; asset: 'XRP' | 'RLUSD' | 'USDC' } | { ok: false; reason: string; pending?: boolean };
 
-const hex = (s: string) => Buffer.from(s, 'utf8').toString('hex').toUpperCase();
+export const hex = (s: string) => Buffer.from(s, 'utf8').toString('hex').toUpperCase();
 
-function memoJson(tx: Record<string, any>, typeHex: string): any {
+export function memoJson(tx: Record<string, any>, typeHex: string): any {
   for (const m of Array.isArray(tx?.Memos) ? tx.Memos : []) {
     if (String(m?.Memo?.MemoType || '').toUpperCase() !== typeHex) continue;
     try {
@@ -84,8 +85,10 @@ export function verifyLedgerTx(r: Record<string, any> | null | undefined, e: Led
   const asset =
     cur === RLUSD_CURRENCY_HEX && iss === RLUSD_ISSUER ? 'RLUSD' : cur === USDC_CURRENCY_HEX && iss === USDC_ISSUER ? 'USDC' : null;
   if (!asset) return { ok: false, reason: 'wrong currency or issuer' };
-  const value = Number(d?.value);
-  if (!Number.isFinite(value) || Math.round(value * 100) !== Math.round(e.usd * 100)) {
+  // Integer cents: delivered value must be exact whole cents equal to the expected amount.
+  const got = toCents(d.value);
+  const want = toCents(Math.round(e.usd * 100) / 100);
+  if (got === null || want === null || got !== want) {
     return { ok: false, reason: 'wrong delivered amount' };
   }
   return { ok: true, txid: e.txid.toUpperCase(), asset };
@@ -93,3 +96,69 @@ export function verifyLedgerTx(r: Record<string, any> | null | undefined, e: Led
 
 /** Does this verdict need a live XRP price? (delivered in drops) */
 export const deliveredIsXrp = (r: Record<string, any> | null | undefined) => typeof (r?.meta || r?.metaData)?.delivered_amount === 'string';
+
+// ---------------------------------------------------------------------------
+// NFT mint / burn verification (server-side, before the owner may set minted / burned).
+// ---------------------------------------------------------------------------
+export type NftVerdict = { ok: true; txid: string; nftokenId: string } | { ok: false; reason: string; pending?: boolean };
+
+export interface NftExpect {
+  txid: string;
+  kind: 'mint' | 'burn';
+  /** Session wallet: must be the tx Account (minter / burner) and, for burn, the owner. */
+  wallet: string;
+  invoiceId: string;
+  /** mint: optional NFTokenID claimed by the client; burn: the NFTokenID stored on the invoice. */
+  nftokenId?: string | null;
+}
+
+const NFT_ID_RX = /^[A-F0-9]{64}$/;
+
+/** NFTokenIDs added by a tx, from NFTokenPage nodes in meta (fallback when meta.nftoken_id is absent). */
+export function mintedIdsFromMeta(meta: Record<string, any>): string[] {
+  const before = new Set<string>();
+  const after = new Set<string>();
+  const ids = (arr: any) => (Array.isArray(arr) ? arr.map((t: any) => String(t?.NFToken?.NFTokenID || '').toUpperCase()).filter(Boolean) : []);
+  for (const n of Array.isArray(meta?.AffectedNodes) ? meta.AffectedNodes : []) {
+    const node = n?.CreatedNode || n?.ModifiedNode;
+    if (!node || node.LedgerEntryType !== 'NFTokenPage') continue;
+    ids(node.PreviousFields?.NFTokens).forEach((i: string) => before.add(i));
+    ids((node.FinalFields || node.NewFields)?.NFTokens).forEach((i: string) => after.add(i));
+    if (n?.ModifiedNode && !node.PreviousFields?.NFTokens) ids(node.FinalFields?.NFTokens).forEach((i: string) => before.add(i));
+  }
+  return [...after].filter((i) => !before.has(i));
+}
+
+/** Pure check of an XRPL `tx` result for an NFTokenMint / NFTokenBurn by the session wallet. */
+export function verifyNftTx(r: Record<string, any> | null | undefined, e: NftExpect): NftVerdict {
+  if (!r || r.error) return { ok: false, reason: 'not found on ledger yet', pending: true };
+  if (r.validated !== true) return { ok: false, reason: 'not validated yet', pending: true };
+  const tx = (r.tx_json && typeof r.tx_json === 'object' ? { ...r, ...r.tx_json } : r) as Record<string, any>;
+  const meta = (r.meta || r.metaData) as Record<string, any> | undefined;
+  const hash = String(r.hash || tx.hash || '').toUpperCase();
+  if (hash && hash !== e.txid.toUpperCase()) return { ok: false, reason: 'hash mismatch' };
+  if (!meta || meta.TransactionResult !== 'tesSUCCESS') return { ok: false, reason: `ledger result ${meta?.TransactionResult || 'missing'}` };
+  if (tx.Account !== e.wallet) return { ok: false, reason: 'transaction not from the session wallet' };
+  const claimed = e.nftokenId ? String(e.nftokenId).toUpperCase() : null;
+
+  if (e.kind === 'mint') {
+    if (tx.TransactionType !== 'NFTokenMint') return { ok: false, reason: 'not an NFTokenMint' };
+    if (tx.Issuer && tx.Issuer !== e.wallet) return { ok: false, reason: 'minted for another issuer' };
+    const memo = memoJson(tx, hex('ursa-invoice'));
+    if (!memo || String(memo.id) !== e.invoiceId) return { ok: false, reason: 'wrong invoice' };
+    let id = typeof meta.nftoken_id === 'string' ? meta.nftoken_id.toUpperCase() : '';
+    if (!id) {
+      const added = mintedIdsFromMeta(meta);
+      id = claimed && added.includes(claimed) ? claimed : added.length === 1 ? added[0] : '';
+    }
+    if (!NFT_ID_RX.test(id)) return { ok: false, reason: 'minted NFTokenID not found' };
+    if (claimed && claimed !== id) return { ok: false, reason: 'NFTokenID mismatch' };
+    return { ok: true, txid: e.txid.toUpperCase(), nftokenId: id };
+  }
+
+  if (tx.TransactionType !== 'NFTokenBurn') return { ok: false, reason: 'not an NFTokenBurn' };
+  if (tx.Owner && tx.Owner !== e.wallet) return { ok: false, reason: 'NFT not owned by the session wallet' };
+  const burned = String(tx.NFTokenID || '').toUpperCase();
+  if (!claimed || !NFT_ID_RX.test(burned) || burned !== claimed) return { ok: false, reason: "burned NFT is not this invoice's NFT" };
+  return { ok: true, txid: e.txid.toUpperCase(), nftokenId: burned };
+}
