@@ -1,0 +1,148 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { describe, expect, it } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import BlogIndex, { metadata as indexMeta } from '@/app/blog/page';
+import BlogPost, { generateMetadata } from '@/app/blog/[slug]/page';
+import sitemap from '@/app/sitemap';
+import { siteJsonLd } from '@/lib/site-copy';
+import { POSTS, getPostBody, readPostMarkdown, articleJsonLd } from './posts';
+import { parseInline, parseMarkdown, safeHref } from './markdown';
+import registry from '../../../content/blog/charts_registry.json';
+
+describe('blog', () => {
+  it('index lists both posts', () => {
+    const html = renderToStaticMarkup(BlogIndex());
+    expect(POSTS).toHaveLength(2);
+    for (const p of POSTS) {
+      expect(html).toContain(`href="/blog/${p.slug}"`);
+      expect(html).toContain(p.summary);
+    }
+    expect(html.match(/<li /g)).toHaveLength(2);
+  });
+
+  it.each(POSTS.map((p) => p.slug))('post %s has the PDF link, byline and no placeholders', async (slug) => {
+    const html = renderToStaticMarkup(await BlogPost({ params: Promise.resolve({ slug }) }));
+    expect(html).toContain(`href="/blog/${slug}.pdf"`);
+    expect(html).toContain('Download PDF');
+    expect(html).toContain(`download="${slug}.pdf"`);
+    expect(html).toContain('href="https://x.com/UrsaDeFi"');
+    expect(html).toContain('"@type":"Article"');
+    expect(html).not.toContain('{{');
+    expect(readPostMarkdown(slug)).not.toContain('{{');
+    expect(fs.existsSync(path.join(process.cwd(), 'public', 'blog', `${slug}.pdf`))).toBe(true);
+    expect(articleJsonLd(slug).author.url).toBe('https://x.com/UrsaDeFi');
+  });
+
+  it('charts use alt text from charts_registry.json and exist in public/', () => {
+    const reg = registry as Record<string, { alt: string }>;
+    let n = 0;
+    for (const p of POSTS) {
+      for (const b of getPostBody(p.slug)) {
+        if (b.t !== 'img') continue;
+        const file = b.src.split('/').pop()!;
+        expect(b.alt).toBe(reg[file].alt);
+        expect(fs.existsSync(path.join(process.cwd(), 'public', b.src))).toBe(true);
+        n++;
+      }
+    }
+    expect(n).toBe(4);
+  });
+
+  it('never passes raw HTML or unsafe links through', () => {
+    expect(parseMarkdown('<script>alert(1)</script>')).toEqual([
+      { t: 'p', c: [{ t: 'text', v: '<script>alert(1)</script>' }] },
+    ]);
+    expect(parseInline('[x](javascript:alert(1))').some((n) => n.t === 'link')).toBe(false);
+  });
+
+  it('sitemap and Organization JSON-LD include the blog and X profile', () => {
+    const urls = sitemap().map((e) => e.url);
+    expect(urls).toContain('https://www.ursadefi.com/blog');
+    for (const p of POSTS) expect(urls).toContain(`https://www.ursadefi.com/blog/${p.slug}`);
+    const org = siteJsonLd()['@graph'].find((g: { '@type': string }) => g['@type'] === 'Organization') as { sameAs?: string[] };
+    expect(org.sameAs).toEqual(['https://x.com/UrsaDeFi']);
+  });
+
+  it.each(['//evil.com', '//evil.com/x', '/\\evil.com', '\\\\evil.com', '/\\/evil.com', ' //evil.com', 'https:\\\\evil.com'])(
+    'safeHref rejects off-site form %s and renders it as text',
+    (href) => {
+      expect(safeHref(href)).toBeNull();
+      const nodes = parseInline(`[x](${href.trim()})`);
+      expect(nodes.some((n) => n.t === 'link')).toBe(false);
+    },
+  );
+
+  it('safeHref still allows https, site paths and anchors', () => {
+    expect(safeHref('https://x.com/UrsaDeFi')).toBe('https://x.com/UrsaDeFi');
+    expect(safeHref('/blog')).toBe('/blog');
+    expect(safeHref('#sources')).toBe('#sources');
+  });
+
+  const hasPdftotext = (() => {
+    try {
+      execFileSync('pdftotext', ['-v'], { stdio: 'ignore' });
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+
+  it.skipIf(!hasPdftotext).each(POSTS.map((p) => p.slug))('PDF %s has no {{ placeholders and shows @UrsaDeFi', (slug) => {
+    const pdf = path.join(process.cwd(), 'public', 'blog', `${slug}.pdf`);
+    const text = execFileSync('pdftotext', [pdf, '-'], { encoding: 'utf8' });
+    expect(text.length).toBeGreaterThan(1000);
+    expect(text).not.toContain('{{');
+    expect(text).toContain('@UrsaDeFi');
+  });
+
+  it.each(POSTS.map((p) => p.slug))('post %s sets absolute 1200x630 og:image, alt and summary_large_image', async (slug) => {
+    const m = await generateMetadata({ params: Promise.resolve({ slug }) });
+    const og = (m.openGraph as { images: { url: string; width: number; height: number; alt: string }[] }).images[0];
+    expect(og.url).toBe(`https://www.ursadefi.com/blog/og/${slug}.png`);
+    expect([og.width, og.height]).toEqual([1200, 630]);
+    expect(og.alt.length).toBeGreaterThan(10);
+    const tw = m.twitter as { card: string; images: { url: string }[] };
+    expect(tw.card).toBe('summary_large_image');
+    expect(tw.images[0].url).toBe(og.url);
+    const png = fs.readFileSync(path.join(process.cwd(), 'public', 'blog', 'og', `${slug}.png`));
+    expect(png.readUInt32BE(16)).toBe(1200);
+    expect(png.readUInt32BE(20)).toBe(630);
+  });
+
+  it('/blog sets absolute og:image and twitter:image with alt', () => {
+    const og = (indexMeta.openGraph as { images: { url: string; alt: string }[] }).images[0];
+    expect(og.url).toBe('https://www.ursadefi.com/blog/og/blog.png');
+    expect(og.alt).toBeTruthy();
+    const tw = indexMeta.twitter as { card: string; images: { url: string }[] };
+    expect(tw.card).toBe('summary_large_image');
+    expect(tw.images[0].url).toBe(og.url);
+    expect(fs.existsSync(path.join(process.cwd(), 'public', 'blog', 'og', 'blog.png'))).toBe(true);
+  });
+
+  it.each([...POSTS.map((p) => [p.slug, p.slug, p.title]), ['index', 'blog-index', 'UrsaDeFi Blog']])(
+    '%s shows light and dark header banners with the title as alt',
+    async (slug, name, title) => {
+      const el = slug === 'index' ? BlogIndex() : await BlogPost({ params: Promise.resolve({ slug }) });
+      const html = renderToStaticMarkup(el);
+      for (const mode of ['light', 'dark']) {
+        const src = `/blog/header/${name}-${mode}.webp`;
+        expect(html).toContain(`src="${src}"`);
+        const buf = fs.readFileSync(path.join(process.cwd(), 'public', src));
+        expect(buf.subarray(8, 12).toString()).toBe('WEBP');
+        expect(buf.length).toBeLessThan(120_000);
+      }
+      expect(html).toMatch(/dark:hidden/);
+      expect(html).toMatch(/hidden dark:block/);
+      expect(html).toContain(`alt="${title.replace(/'/g, '&#x27;')}"`);
+    },
+  );
+
+  it('OG cards are 1200x630 PNGs', () => {
+    for (const n of [...POSTS.map((p) => p.slug), 'blog']) {
+      const png = fs.readFileSync(path.join(process.cwd(), 'public', 'blog', 'og', `${n}.png`));
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+    }
+  });
+});
