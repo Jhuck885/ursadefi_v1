@@ -3,7 +3,7 @@ import { Invoice } from '@/types';
 import { calcPlatformFee } from '@/lib/constants';
 import { buildInvoiceHtml } from '@/lib/invoice-html';
 import { resolveIssuerLogo, tintMark } from '@/lib/invoice-logo';
-import { api } from '@/lib/data-client';
+import { withServerTag } from '@/lib/invoice-server-fill';
 
 interface CompanyProfile {
   username?: string;
@@ -62,20 +62,6 @@ export function buildPaymentUri(invoice: Invoice): string {
   // Older cached URIs put the invoice id in dt; reuse a frozen URI only if its dt is the real tag.
   if (frozen && frozen.startsWith('xrp:') && (dt ? frozen.endsWith(dt) : !/[?&]dt=/.test(frozen))) return frozen;
   return `xrp:${receiver}?amount=${amount}${dt}`;
-}
-
-async function withServerTag(inv: Invoice): Promise<Invoice> {
-  const t = Number(inv.destination_tag);
-  if (Number.isInteger(t) && t >= 1 && t <= 4294967295 && inv.receiver) return inv;
-  if (!inv.id || String(inv.id).startsWith('PREVIEW-')) return inv;
-  try {
-    const rows = (await api.listInvoices()).data;
-    const row = Array.isArray(rows) ? rows.find((r: any) => r?.id === inv.id) : null;
-    if (!row) return inv;
-    return { ...inv, destination_tag: row.destination_tag ?? inv.destination_tag ?? null, receiver: inv.receiver || row.receiver || '' };
-  } catch {
-    return inv;
-  }
 }
 
 export default function BrowserInvoicePDF({
