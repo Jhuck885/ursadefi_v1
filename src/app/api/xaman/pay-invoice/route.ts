@@ -1,42 +1,81 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { XummSdk } from 'xumm-sdk';
-import { validateInvoiceAmount } from '@/lib/constants';
 import { getAsset, toXrplAmount, isIssued, type AssetId } from '@/lib/stablecoins';
+import { getPayableInvoice } from '@/lib/dal/invoices';
+import { invoiceQuote, xrpForUsd } from '@/lib/dal/pay-math';
+import { errorStatus } from '@/lib/dal/core';
+import { assertSameOrigin } from '@/lib/session';
+import { AuthStoreUnavailable, clientIp, consumeAttempt, hasRecentKey, markKey } from '@/lib/auth-store';
+import { getXrpUsd } from '@/lib/xrp-price';
 
 const xumm = new XummSdk(
   process.env.XUMM_API_KEY!,
   process.env.XUMM_API_SECRET!
 );
 
+/** Xaman payload lifetime; also the window in which a second payload for the same invoice is refused. */
+export const PAY_PAYLOAD_EXPIRE_MIN = 10;
+
 /**
  * Create a Xaman Payment payload for XRP or an issued stablecoin.
- * Body: { invoiceId, destination, amount, assetId }
+ * Body: { invoiceId, assetId }. Amount and destination are loaded from the DB.
  */
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const destination = String(body.destination || body.receiver || '').trim();
+    try {
+      assertSameOrigin(request);
+    } catch (e) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: errorStatus(e) });
+    }
+    const body = await request.json().catch(() => ({}));
     const assetId = String(body.assetId || 'RLUSD').toUpperCase() as AssetId;
-    const amount = Number(body.amount ?? body.total ?? 0);
-    const invoiceId = String(body.invoiceId || body.id || '');
-
-    if (!destination.startsWith('r')) {
-      return NextResponse.json({ error: 'Invalid destination address' }, { status: 400 });
-    }
-    if (!Number.isFinite(amount) || amount <= 0) {
-      return NextResponse.json({ error: 'Invalid amount' }, { status: 400 });
-    }
-    // Minimum invoice is checked on the service subtotal (before platform fee).
-    // Falls back to the payment amount when an older client doesn't send subtotal.
-    const subtotalUsd = Number(body.subtotal ?? amount);
-    const amountError = validateInvoiceAmount(subtotalUsd);
-    if (amountError) {
-      return NextResponse.json({ error: amountError }, { status: 400 });
+    const invoiceIdIn = String(body.invoiceId || body.id || '').slice(0, 128);
+    if (!invoiceIdIn) {
+      return NextResponse.json({ error: 'Missing invoice id' }, { status: 400 });
     }
 
+    // Postgres rate limit per IP + invoice (fails closed).
+    const ip = clientIp(request);
+    const rl = await consumeAttempt(`pay-invoice:${ip}:${invoiceIdIn}`);
+    if (!rl.ok) {
+      return NextResponse.json(
+        { error: 'Too many attempts. Try again later.' },
+        { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
+      );
+    }
+
+    // Destination and amount come from the stored invoice, never the request body.
+    let row;
+    try {
+      row = await getPayableInvoice(invoiceIdIn);
+    } catch (e: any) {
+      return NextResponse.json({ error: e?.message || 'Invoice not found' }, { status: errorStatus(e) });
+    }
+    const quote = invoiceQuote(row);
+    if (!quote.ok) {
+      return NextResponse.json({ error: quote.error }, { status: quote.status ?? 400 });
+    }
+    const destination = quote.destination;
+    const invoiceId = String(row.id);
     const asset = getAsset(assetId);
-    const xrplAmount = toXrplAmount(asset.id, amount);
 
+    let amount = quote.total;
+    if (asset.id === 'XRP') {
+      const x = xrpForUsd(quote.total, await getXrpUsd(), row.xrp_amount);
+      if (!x.ok) return NextResponse.json({ error: x.error }, { status: 409 });
+      amount = x.xrp;
+    }
+
+    // Double-pay guard: refuse while an unexpired payment payload for this invoice is open.
+    const openKey = `pay-open:${invoiceId}`;
+    if (await hasRecentKey(openKey, PAY_PAYLOAD_EXPIRE_MIN * 60)) {
+      return NextResponse.json(
+        { error: 'A payment request for this invoice is already open. Finish it in Xaman or try again in a few minutes.' },
+        { status: 409 }
+      );
+    }
+
+    const xrplAmount = toXrplAmount(asset.id, amount);
     const memoPayload = { invoiceId, asset: asset.symbol, amount };
 
     const payload = await xumm.payload.create({
@@ -56,7 +95,7 @@ export async function POST(request: NextRequest) {
           },
         ],
       },
-      options: { submit: true },
+      options: { submit: true, expire: PAY_PAYLOAD_EXPIRE_MIN },
     });
 
     if (!payload?.uuid) {
@@ -65,6 +104,7 @@ export async function POST(request: NextRequest) {
         { status: 502 }
       );
     }
+    await markKey(openKey);
 
     return NextResponse.json({
       uuid: payload.uuid,
@@ -76,13 +116,13 @@ export async function POST(request: NextRequest) {
       amount,
       issued: isIssued(asset.id),
       issuer: asset.issuer || null,
-      message: `Pay ${amount} ${asset.symbol} to settle invoice ${invoiceId || ''}`.trim(),
+      message: `Pay ${amount} ${asset.symbol} to settle invoice ${invoiceId}`.trim(),
     });
   } catch (error: any) {
+    if (error instanceof AuthStoreUnavailable) {
+      return NextResponse.json({ error: 'Temporarily unavailable' }, { status: 503 });
+    }
     console.error('pay-invoice error:', error);
-    return NextResponse.json(
-      { error: error.message || 'Failed to create payment payload' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to create payment payload' }, { status: 500 });
   }
 }

@@ -196,7 +196,8 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
     const xrpAmount = xrpRate > 0 ? parseFloat((due / xrpRate).toFixed(6)) : 0;
 
     const newInvoice: Invoice = {
-      id: 'INV-' + Date.now(),
+      // Random suffix so ids can't be enumerated from a timestamp (SuperGrok PR #13 S1).
+      id: 'INV-' + Date.now() + '-' + crypto.randomUUID().replace(/-/g, '').slice(0, 12),
       from: formData.invoiceName,
       to: formData.to,
       items: [{ desc: formData.description, qty: 1, price: serviceAmount }],

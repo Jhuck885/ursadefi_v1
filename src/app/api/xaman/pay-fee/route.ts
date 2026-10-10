@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { XummSdk } from 'xumm-sdk';
-import { PLATFORM_FEE_RECEIVER, calcPlatformFee, validateInvoiceAmount } from '@/lib/constants';
+import { PLATFORM_FEE_RECEIVER } from '@/lib/constants';
+import { assertSameOrigin } from '@/lib/session';
+import { getOwnedInvoice } from '@/lib/dal/invoices';
+import { feeQuote, xrpForUsd } from '@/lib/dal/pay-math';
+import { getXrpUsd } from '@/lib/xrp-price';
+import { errorStatus } from '@/lib/dal/core';
 import { getAsset, toXrplAmount, type AssetId } from '@/lib/stablecoins';
 import { buildFeeMemo } from '@/lib/fee-memo';
 
@@ -15,10 +20,16 @@ const xumm = new XummSdk(
  */
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { invoice } = body;
+    try {
+      assertSameOrigin(request);
+    } catch (e) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: errorStatus(e) });
+    }
+    const body = await request.json().catch(() => ({}));
+    const invoice = body?.invoice ?? {};
+    const invoiceId = invoice?.id ?? body?.invoiceId;
 
-    if (!invoice?.id) {
+    if (!invoiceId) {
       return NextResponse.json({ error: 'Missing invoice data' }, { status: 400 });
     }
 
@@ -29,16 +40,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const subtotal = Number(invoice.subtotal) || Number(invoice.total) || 0;
-    const amountError = validateInvoiceAmount(subtotal);
-    if (amountError) {
-      return NextResponse.json({ error: amountError }, { status: 400 });
+    // Amounts and wallet come from the DB row owned by the session wallet, never the body.
+    let owned;
+    try {
+      owned = await getOwnedInvoice(invoiceId);
+    } catch (e: any) {
+      return NextResponse.json({ error: e?.message || 'Invoice not found' }, { status: errorStatus(e) });
     }
-    const feeUsd = calcPlatformFee(subtotal);
-
-    if (feeUsd <= 0) {
-      return NextResponse.json({ error: 'No platform fee due' }, { status: 400 });
+    const quote = feeQuote(owned.row);
+    if (!quote.ok) {
+      return NextResponse.json({ error: quote.error }, { status: quote.status ?? 400 });
     }
+    const feeUsd = quote.feeUsd;
 
     const assetId = String(invoice.currency || invoice.settlementAsset || 'RLUSD').toUpperCase() as AssetId;
     const asset = getAsset(assetId === 'XRP' ? 'XRP' : assetId === 'USDC' ? 'USDC' : 'RLUSD');
@@ -47,19 +60,12 @@ export async function POST(request: NextRequest) {
     let feeDisplay: string;
 
     if (asset.id === 'XRP') {
-      let xrpPerUsd = 0;
-      if (Number(invoice.xrpRate) > 0) {
-        xrpPerUsd = 1 / Number(invoice.xrpRate);
-      } else if (Number(invoice.xrpAmount) > 0 && Number(invoice.total) > 0) {
-        xrpPerUsd = Number(invoice.xrpAmount) / Number(invoice.total);
-      } else {
-        // TODO(review 2026-10-07): fixed fallback rate; replace with a live, time-stamped price.
-        xrpPerUsd = 0.4;
+      // Live price only; no fixed fallback. Refuse when no trustworthy rate is available.
+      const x = xrpForUsd(feeUsd, await getXrpUsd());
+      if (!x.ok) {
+        return NextResponse.json({ error: x.error }, { status: 409 });
       }
-      const feeXrp = parseFloat((feeUsd * xrpPerUsd).toFixed(6));
-      if (!Number.isFinite(feeXrp) || feeXrp <= 0) {
-        return NextResponse.json({ error: `Invalid fee XRP amount (${feeXrp})` }, { status: 400 });
-      }
+      const feeXrp = x.xrp;
       xrplAmount = toXrplAmount('XRP', feeXrp) as string;
       feeDisplay = `${feeXrp} XRP`;
     } else {
@@ -71,8 +77,8 @@ export async function POST(request: NextRequest) {
     // Proof only, no enforcement. See docs/fee-memo.md.
     // fee_amount/fee_currency mirror the Amount actually sent (RLUSD by default).
     const feeMemo = buildFeeMemo({
-      invoiceId: String(invoice.id),
-      wallet: String(invoice.user_id || ''),
+      invoiceId: String(owned.row.id),
+      wallet: owned.wallet,
       amount: xrplAmount,
       currency: asset.symbol,
     });
@@ -91,7 +97,7 @@ export async function POST(request: NextRequest) {
                 MemoType: Buffer.from('platform-fee', 'utf8').toString('hex').toUpperCase(),
                 MemoData: Buffer.from(
                   JSON.stringify({
-                    invoiceId: invoice.id,
+                    invoiceId: owned.row.id,
                     feeUsd,
                     asset: asset.symbol,
                   }),

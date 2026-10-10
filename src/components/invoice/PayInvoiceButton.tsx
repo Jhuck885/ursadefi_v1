@@ -21,10 +21,6 @@ export default function PayInvoiceButton({ invoice }: Props) {
   );
 
   const destination = invoice.receiver || invoice.recipient || '';
-  const amount =
-    getAsset(assetId).id === 'XRP'
-      ? Number(invoice.xrpAmount) || Number(invoice.total)
-      : Number(invoice.total);
 
   const enableTrustline = async () => {
     setBusy(true);
@@ -74,10 +70,8 @@ export default function PayInvoiceButton({ invoice }: Props) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          // Server loads amount and destination from the stored invoice.
           invoiceId: invoice.id,
-          destination,
-          amount,
-          subtotal: invoice.subtotal,
           assetId,
         }),
       });

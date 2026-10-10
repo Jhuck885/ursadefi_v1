@@ -1,0 +1,244 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+vi.mock('server-only', () => ({}));
+
+// ---- session + DB fakes ----
+let sessionWallet: string | null = null;
+vi.mock('../session', async (orig) => ({
+  ...(await orig<typeof import('../session')>()),
+  readSession: async () => (sessionWallet ? { wallet: sessionWallet, sid: 's', iat: 0, exp: 0 } : null),
+  assertSameOrigin: () => {},
+}));
+
+type Row = Record<string, any>;
+let invoices: Row[] = [];
+const dbCalls: string[] = [];
+function q(table: string) {
+  const f: ((r: Row) => boolean)[] = [];
+  const api: any = {
+    select: () => api,
+    eq: (k: string, v: unknown) => (f.push((r) => r[k] === v), api),
+    maybeSingle: async () => ({ data: (table === 'invoices' ? invoices : []).find((r) => f.every((g) => g(r))) ?? null, error: null }),
+  };
+  return api;
+}
+vi.mock('../supabase-admin', () => ({
+  getSupabaseAdmin: () => ({ from: (t: string) => (dbCalls.push(t), q(t)) }),
+}));
+
+const create = vi.fn(async (p: any) => ({ uuid: 'u1', next: { always: 'x' }, refs: {}, _p: p }));
+vi.mock('xumm-sdk', () => ({ XummSdk: class { payload = { create }; } }));
+const marks: string[] = [];
+let rlOk = true;
+vi.mock('@/lib/auth-store', () => ({
+  AuthStoreUnavailable: class extends Error {},
+  clientIp: () => '1.2.3.4',
+  consumeAttempt: vi.fn(async () => ({ ok: rlOk, retryAfterSec: rlOk ? 0 : 1800 })),
+  hasRecentKey: async (k: string) => marks.includes(k),
+  markKey: async (k: string) => void marks.push(k),
+}));
+let xrpUsd: number | null = 2;
+vi.mock('@/lib/xrp-price', () => ({ getXrpUsd: async () => xrpUsd }));
+vi.mock('@/lib/constants', async () => {
+  const m = await import('../constants');
+  return { ...m, PLATFORM_FEE_RECEIVER: 'rFeeReceiverXXXXXXXXXXXXXXXXXXXX' };
+});
+
+import { getOwnedInvoice, getPayableInvoice } from '../dal/invoices';
+import { requireWallet } from '../dal/core';
+import { feeQuote, invoiceQuote, rowSubtotal, checkAmounts, xrpForUsd } from '../dal/pay-math';
+import { LEGACY_DEMO_WALLET_ADDRESS } from '../demo';
+
+const A = 'rAliceAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+const B = 'rBobBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
+const post = (url: string, body: unknown) =>
+  new Request(`https://www.ursadefi.com${url}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: 'https://www.ursadefi.com' },
+    body: JSON.stringify(body),
+  }) as any;
+
+beforeEach(() => {
+  sessionWallet = null;
+  dbCalls.length = 0;
+  create.mockClear();
+  marks.length = 0;
+  rlOk = true;
+  xrpUsd = 2;
+  invoices = [
+    { id: 'INV-FEE', wallet_address: A, items: [{ qty: 1, price: 100 }], total: 101, receiver: A, status: 'paid_fee_due' },
+    { id: 'INV-A', wallet_address: A, items: [{ qty: 1, price: 100 }], total: 101, xrp_amount: 50, receiver: A, status: 'sent' },
+    { id: 'INV-B', wallet_address: B, items: [{ qty: 1, price: 40 }], total: 40.4, receiver: B, status: 'sent' },
+    { id: 'INV-SMALL-FEE', wallet_address: A, items: [{ qty: 1, price: 10 }], total: 10.1, receiver: A, status: 'paid_fee_due' },
+    { id: 'INV-SMALL', wallet_address: A, items: [{ qty: 1, price: 10 }], total: 10.1, receiver: A, status: 'sent' },
+  ];
+});
+
+describe('DAL ownership scoping', () => {
+  it('rejects unauthenticated', async () => {
+    await expect(getOwnedInvoice('INV-A')).rejects.toMatchObject({ status: 401 });
+    expect(dbCalls).toEqual([]);
+  });
+  it('returns own invoice', async () => {
+    sessionWallet = A;
+    const r = await getOwnedInvoice('INV-A');
+    expect(r.wallet).toBe(A);
+    expect(r.row.id).toBe('INV-A');
+  });
+  it("denies another wallet's invoice", async () => {
+    sessionWallet = A;
+    await expect(getOwnedInvoice('INV-B')).rejects.toMatchObject({ status: 404 });
+  });
+  it('demo wallet never touches the DB', async () => {
+    sessionWallet = LEGACY_DEMO_WALLET_ADDRESS;
+    await expect(requireWallet()).rejects.toMatchObject({ status: 403 });
+    await expect(getOwnedInvoice('INV-A')).rejects.toMatchObject({ status: 403 });
+    expect(dbCalls).toEqual([]);
+  });
+  it('payable lookup is by id only', async () => {
+    expect((await getPayableInvoice('INV-B')).wallet_address).toBe(B);
+    await expect(getPayableInvoice('nope')).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('pay-math', () => {
+  it('subtotal from items, fallback total/1.01', () => {
+    expect(rowSubtotal(invoices[1] as any)).toBe(100);
+    expect(rowSubtotal({ id: 'x', wallet_address: A, total: 50.5 })).toBe(50);
+  });
+  it('1% fee, $25 minimum', () => {
+    const q = feeQuote(invoices.find((i) => i.id === 'INV-FEE') as any);
+    expect(q.ok && q.feeUsd).toBe(1);
+    expect(feeQuote({ ...invoices[3], status: 'paid_fee_due' } as any).ok).toBe(false);
+    expect(feeQuote({ ...invoices[0], status: 'burned' } as any).ok).toBe(false);
+  });
+  it('invoice quote uses stored destination/total', () => {
+    const q = invoiceQuote(invoices[2] as any);
+    expect(q.ok && q.destination).toBe(B);
+    expect(q.ok && q.total).toBe(40.4);
+    expect(invoiceQuote({ ...invoices[2], status: 'paid' } as any).ok).toBe(false);
+  });
+});
+
+describe('pay routes use server-loaded amounts', () => {
+  it('pay-fee: 401 without session', async () => {
+    const { POST } = await import('../../app/api/xaman/pay-fee/route');
+    const res = await POST(post('/api/xaman/pay-fee', { invoice: { id: 'INV-A', subtotal: 1e6 } }));
+    expect(res.status).toBe(401);
+    expect(create).not.toHaveBeenCalled();
+  });
+  it("pay-fee: other wallet's invoice denied", async () => {
+    sessionWallet = A;
+    const { POST } = await import('../../app/api/xaman/pay-fee/route');
+    const res = await POST(post('/api/xaman/pay-fee', { invoice: { id: 'INV-B' } }));
+    expect(res.status).toBe(404);
+  });
+  it('pay-fee: ignores body amounts and wallet', async () => {
+    sessionWallet = A;
+    const { POST } = await import('../../app/api/xaman/pay-fee/route');
+    const res = await POST(
+      post('/api/xaman/pay-fee', { invoice: { id: 'INV-FEE', subtotal: 1, total: 1, user_id: B, currency: 'RLUSD' } }),
+    );
+    expect(res.status).toBe(200);
+    expect((await res.json()).feeUsd).toBe(1);
+    const memo = JSON.stringify(create.mock.calls[0][0]);
+    expect(memo).not.toContain(Buffer.from(B).toString('hex').toUpperCase().slice(0, 20));
+  });
+  it('pay-fee: $25 minimum enforced from DB row', async () => {
+    sessionWallet = A;
+    const { POST } = await import('../../app/api/xaman/pay-fee/route');
+    const res = await POST(post('/api/xaman/pay-fee', { invoice: { id: 'INV-SMALL-FEE', subtotal: 1000 } }));
+    expect(res.status).toBe(400);
+  });
+  it('pay-invoice: destination and amount from DB', async () => {
+    const { POST } = await import('../../app/api/xaman/pay-invoice/route');
+    const res = await POST(
+      post('/api/xaman/pay-invoice', { invoiceId: 'INV-B', destination: 'rEvilXXXXXXXXXXXXXXXXXXXXXXXXXXX', amount: 0.01, assetId: 'RLUSD' }),
+    );
+    expect(res.status).toBe(200);
+    const j = await res.json();
+    expect(j.destination).toBe(B);
+    expect(j.amount).toBe(40.4);
+    expect(create.mock.calls[0][0].txjson.Destination).toBe(B);
+  });
+  it('pay-invoice: unknown invoice 404', async () => {
+    const { POST } = await import('../../app/api/xaman/pay-invoice/route');
+    const res = await POST(post('/api/xaman/pay-invoice', { invoiceId: 'nope', amount: 100, destination: B }));
+    expect(res.status).toBe(404);
+  });
+  it('pay-invoice: paid_fee_due and other non-payable statuses refused', async () => {
+    const { POST } = await import('../../app/api/xaman/pay-invoice/route');
+    for (const status of ['paid_fee_due', 'paid', 'settled', 'minted', 'burned', 'cancelled', 'weird']) {
+      invoices[2].status = status;
+      const res = await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-B', assetId: 'RLUSD' }));
+      expect(res.status, status).toBe(409);
+    }
+    expect(create).not.toHaveBeenCalled();
+  });
+  it('pay-invoice: bad origin 403, rate limited 429', async () => {
+    const { POST } = await import('../../app/api/xaman/pay-invoice/route');
+    const evil = new Request('https://www.ursadefi.com/api/xaman/pay-invoice', {
+      method: 'POST', headers: { origin: 'https://evil.example' }, body: '{}',
+    }) as any;
+    const m = await import('../session');
+    const spy = vi.spyOn(m, 'assertSameOrigin');
+    spy.mockImplementationOnce(() => { throw new m.OriginError(); });
+    expect((await POST(evil)).status).toBe(403);
+    rlOk = false;
+    expect((await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-B' }))).status).toBe(429);
+    expect(create).not.toHaveBeenCalled();
+  });
+  it('pay-invoice: second payload while one is open is refused (409)', async () => {
+    const { POST } = await import('../../app/api/xaman/pay-invoice/route');
+    expect((await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-B' }))).status).toBe(200);
+    expect((await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-B' }))).status).toBe(409);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+  it('pay-invoice: XRP uses checked stored amount; refuses without price or when stale', async () => {
+    const { POST } = await import('../../app/api/xaman/pay-invoice/route');
+    // INV-A: total 101, xrp_amount 50, price 2 -> live 50.5, within 10%
+    let res = await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-A', assetId: 'XRP' }));
+    expect(res.status).toBe(200);
+    expect((await res.json()).amount).toBe(50);
+    marks.length = 0;
+    xrpUsd = 1; // live 101 XRP vs stored 50 -> stale
+    res = await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-A', assetId: 'XRP' }));
+    expect(res.status).toBe(409);
+    xrpUsd = null;
+    res = await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-A', assetId: 'XRP' }));
+    expect(res.status).toBe(409);
+  });
+  it('pay-fee: XRP refused without a live price (no 0.4 fallback)', async () => {
+    sessionWallet = A;
+    xrpUsd = null;
+    const { POST } = await import('../../app/api/xaman/pay-fee/route');
+    const res = await POST(post('/api/xaman/pay-fee', { invoice: { id: 'INV-FEE', currency: 'XRP' } }));
+    expect(res.status).toBe(409);
+    expect(create).not.toHaveBeenCalled();
+  });
+  it('pay-fee: status checked', async () => {
+    sessionWallet = A;
+    const { POST } = await import('../../app/api/xaman/pay-fee/route');
+    const res = await POST(post('/api/xaman/pay-fee', { invoice: { id: 'INV-A' } })); // status 'sent'
+    expect(res.status).toBe(409);
+  });
+});
+
+describe('amount integrity', () => {
+  const base = { id: 'x', wallet_address: A, receiver: A, status: 'sent' };
+  it('rejects negative / non-finite items', () => {
+    expect(checkAmounts({ ...base, items: [{ qty: 1, price: 200 }, { qty: 1, price: -100 }], total: 101 }).ok).toBe(false);
+    expect(checkAmounts({ ...base, items: [{ qty: -1, price: 100 }], total: 101 }).ok).toBe(false);
+    expect(checkAmounts({ ...base, items: [{ qty: 1, price: NaN }], total: 101 }).ok).toBe(false);
+    expect(checkAmounts({ ...base, items: [], total: 101 }).ok).toBe(false);
+  });
+  it('total must equal subtotal x 1.01 within 1 cent', () => {
+    expect(checkAmounts({ ...base, items: [{ qty: 1, price: 100 }], total: 0.01 }).ok).toBe(false);
+    expect(checkAmounts({ ...base, items: [{ qty: 1, price: 100 }], total: 101.01 }).ok).toBe(true);
+    expect(checkAmounts({ ...base, items: [{ qty: 1, price: 100 }], total: 101.02 }).ok).toBe(false);
+  });
+  it('xrpForUsd', () => {
+    expect(xrpForUsd(10, null).ok).toBe(false);
+    expect(xrpForUsd(10, 2)).toEqual({ ok: true, xrp: 5 });
+    expect(xrpForUsd(10, 2, 7).ok).toBe(false);
+  });
+});
