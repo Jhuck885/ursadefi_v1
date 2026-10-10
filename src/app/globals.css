@@ -9,8 +9,8 @@
 
 :root {
   /* Brand */
-  --brand-primary: #0D9488;
-  --brand-primary-hover: #0F766E;
+  --brand-primary: #0F766E; /* teal-700: 5.4:1 with white text */
+  --brand-primary-hover: #115E59;
   --brand-accent: #F59E0B;
 
   /* Surfaces (X.com inspired) */
@@ -34,15 +34,15 @@
   --btn-secondary-border: #cfd9de;
   --btn-secondary-text: #0f1419;
   --btn-secondary-hover-bg: #eff3f4;
-  --btn-secondary-hover-border: #0D9488;
-  --btn-secondary-hover-text: #0D9488;
+  --btn-secondary-hover-border: #0F766E;
+  --btn-secondary-hover-text: #0F766E;
 
   --btn-share-bg: transparent;
   --btn-share-border: #cfd9de;
   --btn-share-text: #0f1419;
   --btn-share-hover-bg: #eff3f4;
-  --btn-share-hover-border: #0D9488;
-  --btn-share-hover-text: #0D9488;
+  --btn-share-hover-border: #0F766E;
+  --btn-share-hover-text: #0F766E;
 }
 
 .dark {
@@ -104,33 +104,41 @@ html, body {
   transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
-/* Primary CTAs */
+/* Buttons: one shared set. Colours come from the --btn-* tokens below. */
 .btn-primary {
-  background-color: var(--brand-primary);
-  color: white;
+  background-color: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
   border-radius: 9999px;
   font-weight: 600;
-  transition: background-color 0.2s ease;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
 }
+.btn-primary:hover:not(:disabled) { background-color: var(--btn-primary-hover); }
 
-.btn-primary:hover {
-  background-color: var(--brand-primary-hover);
-}
-
-/* Secondary / Outline buttons */
-.btn-secondary {
-  background-color: var(--btn-secondary-bg);
-  border: 1px solid var(--btn-secondary-border);
-  color: var(--btn-secondary-text);
+/* Secondary / outline: teal border and text */
+.btn-secondary,
+.btn-outline {
+  background-color: transparent;
+  border: 1px solid var(--btn-primary-bg);
+  color: var(--brand-ink);
   border-radius: 9999px;
   font-weight: 500;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
+.btn-secondary:hover:not(:disabled),
+.btn-outline:hover:not(:disabled) { background-color: var(--btn-outline-hover-bg); }
 
-.btn-secondary:hover {
-  background-color: var(--btn-secondary-hover-bg);
-  border-color: var(--btn-secondary-hover-border);
-  color: var(--btn-secondary-hover-text);
+.btn-primary:focus-visible,
+.btn-secondary:focus-visible,
+.btn-outline:focus-visible {
+  outline: 2px solid var(--btn-primary-bg);
+  outline-offset: 2px;
+}
+.btn-primary:disabled,
+.btn-secondary:disabled,
+.btn-outline:disabled,
+.btn-primary[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 /* Share to X button */
@@ -255,4 +263,129 @@ img[src*="ursa-logo"] {
 }
 .dark .brand-mark {
   background-color: #fff;
+}
+
+/* =====================================================
+   Visual system A: tokens, background, header, footer, cards, type
+   ===================================================== */
+:root {
+  --btn-primary-bg: #0F766E;
+  --btn-primary-hover: #115E59;
+  --btn-primary-text: #ffffff;
+  --btn-outline-hover-bg: rgba(15, 118, 110, 0.08);
+  --brand-ink: #0F766E;
+  --site-base: #F4F8F9;
+  --site-grid: rgba(15, 31, 58, 0.05);
+  --site-edge: rgba(13, 148, 136, 0.22);
+  --site-node: #0D9488;
+  --site-motif: rgba(15, 31, 58, 0.14);
+  --glow-teal: rgba(13, 148, 136, 0.14);
+  --glow-cyan: rgba(8, 145, 178, 0.12);
+  --glow-deep: rgba(30, 58, 138, 0.10);
+  --site-header: rgba(244, 248, 249, 0.82);
+  --site-surface: rgba(255, 255, 255, 0.86);
+  --site-border: #DCE5E8;
+}
+.dark {
+  --btn-primary-bg: #14B8A6;
+  --btn-primary-hover: #2DD4BF;
+  --btn-primary-text: #04201D; /* dark ink: 6.9:1 on #14B8A6 */
+  --btn-outline-hover-bg: rgba(20, 184, 166, 0.12);
+  --brand-ink: #2DD4BF;
+  --site-base: #060B18;
+  --site-grid: rgba(94, 234, 212, 0.055);
+  --site-edge: rgba(20, 184, 166, 0.28);
+  --site-node: #5EEAD4;
+  --site-motif: rgba(20, 184, 166, 0.3);
+  --glow-teal: rgba(20, 184, 166, 0.22);
+  --glow-cyan: rgba(34, 211, 238, 0.16);
+  --glow-deep: rgba(37, 99, 235, 0.16);
+  --site-header: rgba(6, 11, 24, 0.72);
+  --site-surface: rgba(13, 22, 40, 0.78);
+  --site-border: #1E2B40;
+}
+
+html, body { background-color: var(--site-base); }
+
+.site-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background: radial-gradient(900px 640px at var(--glow-x) var(--glow-y), var(--glow), transparent 60%), var(--site-base);
+}
+.site-bg--contained { position: absolute; }
+.site-bg--teal { --glow: var(--glow-teal); }
+.site-bg--cyan { --glow: var(--glow-cyan); }
+.site-bg--deep { --glow: var(--glow-deep); }
+.site-bg__grid {
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(0deg, var(--site-grid) 0 1px, transparent 1px var(--grid-size)),
+    repeating-linear-gradient(90deg, var(--site-grid) 0 1px, transparent 1px var(--grid-size));
+}
+.site-bg__art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.site-bg__edges { stroke: var(--site-edge); fill: none; stroke-width: 1; }
+.site-bg__motif { stroke: var(--site-motif); fill: none; stroke-width: 1.5; }
+.site-bg__nodes { fill: var(--site-node); }
+.site-bg__fade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(var(--fade-dir), var(--site-base) 0%, color-mix(in srgb, var(--site-base) 80%, transparent) 35%, transparent 70%);
+}
+/* Strengths: hero = full, page = soft wash for reading, app = calm for data */
+.site-bg--page .site-bg__art { opacity: 0.6; }
+.site-bg--page::after,
+.site-bg--app::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--site-base) 45%, transparent);
+}
+.site-bg--app .site-bg__art { opacity: 0.35; }
+.site-bg--app::after { background: color-mix(in srgb, var(--site-base) 60%, transparent); }
+.site-bg--contained::after { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .site-bg--hero .site-bg__nodes { animation: site-bg-pulse 6s ease-in-out infinite alternate; }
+}
+@keyframes site-bg-pulse { from { opacity: 0.75; } to { opacity: 1; } }
+
+/* Shell */
+.site-header {
+  background-color: var(--site-header);
+  border-bottom: 1px solid var(--site-border);
+  backdrop-filter: blur(8px);
+}
+.site-footer {
+  position: relative;
+  z-index: 1;
+  border-top: 1px solid var(--site-border);
+  background-color: var(--site-header);
+}
+.site-nav-link { color: var(--text-secondary); transition: color 0.2s ease; }
+.site-nav-link:hover, .site-nav-link[aria-current='page'] { color: var(--brand-ink); }
+
+/* Cards and type */
+.site-card {
+  background-color: var(--site-surface);
+  border: 1px solid var(--site-border);
+  border-radius: 1rem;
+  backdrop-filter: blur(3px);
+}
+.site-kicker {
+  font-family: ui-monospace, 'IBM Plex Mono', SFMono-Regular, Menlo, monospace;
+  font-size: 0.8125rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--brand-ink);
+}
+.site-h1 { font-size: clamp(2.5rem, 5vw, 3.5rem); font-weight: 700; letter-spacing: -0.035em; line-height: 1.05; }
+.site-h2 { font-size: clamp(1.75rem, 3vw, 2.25rem); font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
+.site-body { font-size: 1.0625rem; line-height: 1.65; color: var(--text-secondary); }
+
+@media print {
+  .site-bg { display: none; }
 }

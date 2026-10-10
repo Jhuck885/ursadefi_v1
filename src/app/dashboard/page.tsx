@@ -3,6 +3,7 @@
 import InvoiceFeed from '@/components/invoice/InvoiceFeed';
 import CreateInvoiceButton from '@/components/layout/CreateInvoiceButton';
 import { useWallet } from '@/context/WalletContext';
+import ProfileBanner from '@/components/dashboard/ProfileBanner';
 
 export default function DashboardPage() {
   const { wallet, isReady } = useWallet();
@@ -22,6 +23,8 @@ export default function DashboardPage() {
           Connect your Xaman wallet from the homepage for full features (demo mode still works below).
         </div>
       )}
+
+      <ProfileBanner />
 
       <div className="mb-6 flex items-center justify-between gap-4">
         <h1 className="text-3xl font-bold tracking-tighter">Activity</h1>

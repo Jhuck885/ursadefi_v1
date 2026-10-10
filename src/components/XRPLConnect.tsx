@@ -115,7 +115,7 @@ export default function XRPLConnect({ onConnect }: XRPLConnectProps = {}) {
           <button
             onClick={generateXamanQR}
             disabled={loading}
-            className="w-full py-3.5 rounded-full font-semibold text-white transition disabled:opacity-60 bg-[#0D9488] hover:bg-[#0F766E] dark:bg-[#14B8A6] dark:hover:bg-[#2DD4BF]"
+            className="w-full py-3.5 rounded-full font-semibold transition disabled:opacity-60 btn-primary"
           >
             {loading ? 'Connecting to Xaman...' : 'Connect with Xaman'}
           </button>

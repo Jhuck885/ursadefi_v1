@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import XRPLConnect from '@/components/XRPLConnect';
 import { useWallet } from '@/context/WalletContext';
-import HeroBackdrop from '@/components/layout/HeroBackdrop';
 import BrandMark from '@/components/layout/BrandMark';
 
 export default function Landing() {
@@ -20,7 +19,6 @@ export default function Landing() {
   if (!isReady || wallet?.address) {
     return (
       <div className="relative min-h-screen flex items-center justify-center text-[var(--text-secondary)]">
-        <HeroBackdrop intensity="hero" />
         <div className="relative z-10 text-sm">{wallet?.address ? 'Opening your workspace...' : 'Loading...'}</div>
       </div>
     );
@@ -28,7 +26,6 @@ export default function Landing() {
 
   return (
     <div className="relative min-h-screen flex items-center justify-center text-[var(--text-primary)]">
-      <HeroBackdrop intensity="hero" />
       <div className="relative z-10 text-center max-w-md px-4">
         <div className="flex justify-center mb-6">
           {/* Theme-aware mask: black in light mode, white in dark mode, transparent background. */}

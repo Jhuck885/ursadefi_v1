@@ -216,7 +216,7 @@ export default function ClientsPage() {
   }
 
   return (
-    <div className="flex min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)]">
+    <div className="flex min-h-screen text-[var(--text-primary)]">
       <div className="w-72 border-r border-[var(--border-color)] hidden lg:block flex-shrink-0">
         <LeftSidebar />
       </div>
@@ -234,7 +234,7 @@ export default function ClientsPage() {
 
             <button
               onClick={() => setShowAddForm(!showAddForm)}
-              className="px-5 py-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white rounded-full text-sm font-medium transition"
+              className="px-5 py-2 btn-primary rounded-full text-sm font-medium transition"
             >
               + New Client
             </button>
@@ -250,7 +250,7 @@ export default function ClientsPage() {
                 <input type="text" placeholder="Phone" value={newPhone} onChange={e => setNewPhone(e.target.value)} className="bg-[var(--bg-primary)] border border-[var(--border-color)] rounded-xl px-4 py-3 text-sm" />
               </div>
               <div className="flex gap-3 mt-5">
-                <button onClick={handleAddClient} className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 rounded-full text-sm font-medium transition">Save Client</button>
+                <button onClick={handleAddClient} className="px-6 py-2.5 btn-primary rounded-full text-sm font-medium transition">Save Client</button>
                 <button onClick={() => setShowAddForm(false)} className="px-6 py-2.5 border border-[var(--border-color)] hover:bg-[var(--bg-secondary)] rounded-full text-sm transition">Cancel</button>
               </div>
             </div>
@@ -302,7 +302,7 @@ export default function ClientsPage() {
             </div>
 
             <div className="flex gap-3 mt-8">
-              <button onClick={handleSaveEdit} className="flex-1 py-3 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] rounded-full text-sm font-semibold transition">Save Changes</button>
+              <button onClick={handleSaveEdit} className="flex-1 py-3 btn-primary rounded-full text-sm font-semibold transition">Save Changes</button>
               <button onClick={() => setEditingClient(null)} className="flex-1 py-3 border border-[var(--border-color)] hover:bg-[var(--bg-secondary)] rounded-full text-sm transition">Cancel</button>
             </div>
           </div>

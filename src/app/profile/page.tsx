@@ -188,12 +188,12 @@ export default function ProfilePage() {
 
   if (!isConnected) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--bg-primary)] text-[var(--text-primary)]">
+      <div className="min-h-screen flex items-center justify-center text-[var(--text-primary)]">
         <div className="text-center">
           <p className="text-[var(--text-secondary)] mb-4">Please connect your wallet to view your profile.</p>
           <Link
             href="/"
-            className="inline-flex items-center gap-2 px-6 py-3 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white rounded-full text-sm font-medium transition"
+            className="inline-flex items-center gap-2 px-6 py-3 btn-primary rounded-full text-sm font-medium transition"
           >
             Connect Wallet
           </Link>
@@ -203,7 +203,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="flex min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)]">
+    <div className="flex min-h-screen text-[var(--text-primary)]">
       <div className="w-72 border-r border-[var(--border-color)] hidden lg:block flex-shrink-0">
         <LeftSidebar />
       </div>
@@ -222,7 +222,7 @@ export default function ProfilePage() {
             {!isEditing ? (
               <button
                 onClick={() => setIsEditing(true)}
-                className="px-5 py-2.5 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white rounded-full text-sm font-medium transition"
+                className="px-5 py-2.5 btn-primary rounded-full text-sm font-medium transition"
               >
                 Edit Profile
               </button>
@@ -237,7 +237,7 @@ export default function ProfilePage() {
                 <button
                   onClick={handleSave}
                   disabled={saving}
-                  className="flex items-center gap-2 px-5 py-2.5 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white rounded-full text-sm font-medium transition disabled:opacity-60"
+                  className="flex items-center gap-2 px-5 py-2.5 btn-primary rounded-full text-sm font-medium transition disabled:opacity-60"
                 >
                   <Save className="w-4 h-4" />
                   {saving ? 'Saving...' : 'Save Profile'}
@@ -266,7 +266,7 @@ export default function ProfilePage() {
                   <>
                     <button
                       onClick={() => fileInputRef.current?.click()}
-                      className="absolute -bottom-2 -right-2 w-9 h-9 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white rounded-full flex items-center justify-center shadow-lg transition"
+                      className="absolute -bottom-2 -right-2 w-9 h-9 btn-primary rounded-full flex items-center justify-center shadow-lg transition"
                     >
                       <Camera className="w-4 h-4" />
                     </button>

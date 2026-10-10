@@ -462,7 +462,7 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
   };
 
   const primaryButton =
-    'w-full py-3.5 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white font-semibold rounded-full transition disabled:opacity-60';
+    'w-full py-3.5 btn-primary font-semibold rounded-full transition disabled:opacity-60';
   const secondaryButton =
     'w-full py-3 text-sm border border-[var(--border-color)] hover:bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] rounded-full transition disabled:opacity-60';
 
@@ -488,7 +488,7 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
             <button
               type="button"
               onClick={() => setShowNewClientForm(!showNewClientForm)}
-              className="px-3 py-1 text-xs font-medium rounded-full transition border border-[var(--brand-primary)] text-[var(--brand-primary)] hover:bg-[var(--brand-primary)] hover:text-white"
+              className="px-3 py-1 text-xs font-medium rounded-full transition btn-outline"
             >
               {showNewClientForm ? 'Cancel' : '+ New Client'}
             </button>
@@ -519,7 +519,7 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
                 type="button"
                 onClick={handleAddNewClient}
                 disabled={loading || !newClientName.trim()}
-                className="w-full py-2.5 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-sm font-semibold rounded-full transition disabled:opacity-50"
+                className="w-full py-2.5 btn-primary text-sm font-semibold rounded-full transition disabled:opacity-50"
               >
                 Save New Client
               </button>
