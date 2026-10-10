@@ -126,6 +126,7 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
   .invoice-title { text-align: right; }
   .invoice-title h1 {
     margin: 0;
+    color: #0D9488;
     font-size: 24px;
     font-weight: 800;
     letter-spacing: 2px;
@@ -154,7 +155,7 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
   th {
     text-align: left;
     padding: 5px 0 4px;
-    border-bottom: 1.5px solid #111;
+    border-bottom: 2px solid #0D9488;
     font-weight: 600;
     font-size: 10px;
     color: #333;
@@ -163,10 +164,14 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
   td { padding: 5px 0; border-bottom: 1px solid #ddd; vertical-align: top; }
   td.right { text-align: right; }
   .muted { color: #555; font-size: 10.5px; }
-  .total-row { border-top: 2px solid #111; font-weight: 700; }
+  .total-row { border-top: 2px solid #0D9488; font-weight: 700; }
+  .total-row strong { color: #0F766E; }
   .total-row td { padding-top: 6px; border-bottom: none; }
   .payment-line { margin-top: 10px; font-size: 11px; }
-  .exchange-box { margin-top: 8px; padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 9.5px; color: #333; page-break-inside: avoid; }
+  .exchange-box { margin-top: 8px; padding: 6px 8px; border: 1px solid #0D9488; border-left: 4px solid #0D9488; background: #F0FDFA; border-radius: 6px; font-size: 9.5px; color: #333; page-break-inside: avoid; }
+  .exchange-box > strong { color: #0F766E; }
+  .tag-value { color: #0F766E; font-weight: 700; }
+  @media print { .exchange-box, .invoice-title h1, th, .total-row { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
   .exchange-box ol { margin: 3px 0 3px 16px; padding: 0; }
   .qr-section { margin-top: 12px; text-align: center; page-break-inside: avoid; }
   .qr-section img {
@@ -286,7 +291,7 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
 <div class="payment-line">
   <strong>Pay ${esc(xrpFixed)} XRP</strong> to wallet:
   <span style="font-family:monospace; font-size:10px;">${esc(invoice.receiver || '')}</span>
-  ${tagOk ? `<br><strong>Destination tag:</strong> <span style="font-family:monospace; font-size:12px;">${esc(tag)}</span>
+  ${tagOk ? `<br><strong>Destination tag:</strong> <span class="tag-value" style="font-family:monospace; font-size:12px;">${esc(tag)}</span>
   <span class="muted"> ${esc(EXCHANGE_TAG_HINT)}</span>` : ''}
 </div>
 ${tagOk ? `<div class="exchange-box">
