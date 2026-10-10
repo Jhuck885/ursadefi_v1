@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { Invoice } from '@/types';
 import BrowserInvoicePDF from './BrowserInvoicePDF';
+import LocalOnlyBadge from './LocalOnlyBadge';
 import PayInvoiceButton from './PayInvoiceButton';
 import ExchangePayBox from '@/components/invoice/ExchangePayBox';
 import { buildPayLink } from '@/lib/pay-link';
@@ -287,7 +288,7 @@ export default function InvoiceCard({ invoice }: Props) {
   };
 
   const payLink = buildPayLink(invoice.id, invoice.pay_token);
-  const canCopyPayLink = !!payLink && ['sent', 'overdue'].includes(String(localStatus || '').toLowerCase());
+  const canCopyPayLink = !invoice.local_only && !!payLink && ['sent', 'overdue'].includes(String(localStatus || '').toLowerCase());
   const handleCopyPayLink = async () => {
     if (!payLink) return;
     try {
@@ -413,7 +414,8 @@ export default function InvoiceCard({ invoice }: Props) {
           Share to X
         </button>
       </div>
-      {invoice.destination_tag && invoice.receiver && ['draft', 'sent', 'overdue'].includes(String(localStatus || '').toLowerCase()) ? (
+      {invoice.local_only ? <LocalOnlyBadge invoice={invoice} /> : null}
+      {!invoice.local_only && invoice.destination_tag && invoice.receiver && ['draft', 'sent', 'overdue'].includes(String(localStatus || '').toLowerCase()) ? (
         <div className="mt-3">
           <ExchangePayBox
             invoiceId={invoice.id}

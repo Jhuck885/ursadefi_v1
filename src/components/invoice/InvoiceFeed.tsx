@@ -20,14 +20,14 @@ export default function InvoiceFeed() {
     }
   };
 
-  const loadFromSupabase = async (walletAddress: string): Promise<Invoice[]> => {
+  const loadFromSupabase = async (walletAddress: string): Promise<Invoice[] | null> => {
     // Demo shares one address — never pull anyone's cloud history into demo
     if (isDemoWallet(walletAddress)) return [];
 
     try {
       const { data, error } = await api.listInvoices();
 
-      if (error || !data) return [];
+      if (error || !data) return null;
 
       return data.map((row: any) => ({
         id: row.id,
@@ -45,14 +45,16 @@ export default function InvoiceFeed() {
         xrpl_tx_hash: row.xrpl_tx_hash || null,
         created_at: row.created_at,
         subtotal: row.subtotal || row.total || 0,
+        pay_token: row.pay_token ?? null,
+        destination_tag: row.destination_tag ?? null,
       }));
     } catch (err) {
       console.error('Failed to load invoices from Supabase:', err);
-      return [];
+      return null;
     }
   };
 
-  const mergeInvoices = (local: Invoice[], remote: Invoice[]): Invoice[] => {
+  const mergeInvoices = (local: Invoice[], remote: Invoice[], markLocal = false): Invoice[] => {
     const map = new Map<string, Invoice>();
 
     remote.forEach((inv) => map.set(inv.id, inv));
@@ -60,14 +62,14 @@ export default function InvoiceFeed() {
     local.forEach((inv) => {
       const existing = map.get(inv.id);
       if (!existing) {
-        map.set(inv.id, inv);
+        map.set(inv.id, markLocal ? { ...inv, local_only: true } : inv);
       } else {
         const preferLocal =
           inv.nftoken_id ||
           (inv.status === 'minted' && existing.status !== 'minted') ||
           (inv.status === 'activated' && existing.status === 'draft');
 
-        map.set(inv.id, preferLocal ? { ...existing, ...inv } : { ...inv, ...existing });
+        map.set(inv.id, { ...(preferLocal ? { ...existing, ...inv } : { ...inv, ...existing }), local_only: false });
       }
     });
 
@@ -85,7 +87,8 @@ export default function InvoiceFeed() {
 
     if (isConnected && wallet?.address && !isDemoWallet(wallet.address)) {
       const remote = await loadFromSupabase(wallet.address);
-      setInvoices(mergeInvoices(local, remote));
+      // Only mark local-only when the server list was actually read.
+      setInvoices(remote === null ? local : mergeInvoices(local, remote, true));
     } else {
       setInvoices(local);
     }

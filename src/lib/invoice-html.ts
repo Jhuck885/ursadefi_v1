@@ -1,5 +1,6 @@
 // Builds the printable invoice HTML. Pure: no DOM, no network, so it can be tested and sampled.
 import type { Invoice } from '@/types';
+import { isValidClassicAddress } from 'ripple-address-codec';
 import { PLATFORM_FEE_PERCENT_LABEL } from '@/lib/constants';
 import { EXCHANGE_TAG_LABEL, XAMAN_NO_TAG_NOTE, EXCHANGE_NO_TAG_NOTE, EXCHANGE_STEPS, EXCHANGE_STEPS_TITLE, EXCHANGE_TAG_HINT, EXCHANGE_XRP_NOTE } from '@/lib/exchange-copy';
 
@@ -39,7 +40,7 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
   const tag = Number(invoice.destination_tag);
   const tagOk = Number.isInteger(tag) && tag >= 1 && tag <= 4294967295;
   const receiver = String(invoice.receiver || '');
-  const recvOk = /^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(receiver);
+  const recvOk = isValidClassicAddress(receiver);
   const isPreview = String(invoice.id || '').startsWith('PREVIEW-');
   const companyLines = [
     companyTagline ? `<p>${esc(companyTagline)}</p>` : '',
@@ -300,21 +301,21 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
   </tfoot>
 </table>
 
-<div class="payment-line">
+${isPreview ? '' : `<div class="payment-line">
   <strong>Pay ${esc(xrpFixed)} XRP</strong> to wallet:
   <span style="font-family:monospace; font-size:10px;">${esc(invoice.receiver || '')}</span>
   ${tagOk ? `<br><strong>Destination tag:</strong> <span class="tag-value" style="font-family:monospace; font-size:12px;">${esc(tag)}</span>
   <span class="muted"> ${esc(EXCHANGE_TAG_HINT)}</span>` : ''}
-</div>
-<div class="qr-section">
+</div>`}
+${isPreview ? '' : `<div class="qr-section">
   <img src="${esc(qrDataUrl)}" alt="XRP Payment QR Code" width="120" height="120" />
   <p style="margin: 4px 0 0; font-size:9.5px; color:#555;">
     Scan with Xaman • Invoice #${esc(cleanId)} • Amount locked
   </p>
-</div>
+</div>`}
 
-${isPreview ? `<div class="preview-note">PREVIEW: not payable yet. Create the invoice to get its destination tag and payment link.</div>` : ''}
-${recvOk ? `<div class="exchange-box" data-testid="pay-procedure">
+${isPreview ? `<div class="preview-note">PREVIEW: not payable. No QR code or payment details are shown on a preview. Create the invoice to get its payment details.</div>` : ''}
+${recvOk && !isPreview ? `<div class="exchange-box" data-testid="pay-procedure">
   <div class="xaman-note">${esc(XAMAN_NO_TAG_NOTE)}</div>
   <div class="proc-label">Receiving address</div>
   <div class="proc-value mono">${esc(receiver)} <button type="button" class="copy-btn" data-copy="${esc(receiver)}">Copy</button></div>

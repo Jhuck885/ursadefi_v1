@@ -3,6 +3,7 @@ import { randomBytes, randomInt, timingSafeEqual } from 'crypto';
 import { DalError, db, requireWallet } from './core';
 import type { InvoiceRow } from './pay-math';
 import { isSafeLogo } from '../invoice-html';
+import { isValidClassicAddress } from 'xrpl';
 
 const COLS = 'id, wallet_address, items, total, xrp_amount, receiver, status, created_at';
 
@@ -226,6 +227,20 @@ async function assertNoUnpaidFee(wallet: string): Promise<void> {
   }
 }
 
+/**
+ * M2 switch (pending VERT): when true, the receiving address must be the owner's own wallet.
+ * When false, any checksum-valid classic address is accepted. Blank always means the session wallet.
+ */
+export const RECEIVER_MUST_BE_OWNER = true; // VERT 15:31 CT: pay only into the creator's own wallet
+
+/** Receiving address for a new invoice: blank -> session wallet; checksum-validated (xrpl). */
+export function resolveReceiver(input: unknown, wallet: string, mustBeOwner = RECEIVER_MUST_BE_OWNER): string {
+  const receiver = String(input ?? '').trim() || wallet;
+  if (!isValidClassicAddress(receiver)) throw new DalError(400, 'Invalid receiver address');
+  if (mustBeOwner && receiver !== wallet) throw new DalError(400, 'Receiver must be your connected wallet');
+  return receiver;
+}
+
 /** Insert a new draft owned by the session wallet. Amounts are validated server-side. */
 export async function createMyInvoice(input: Record<string, any>): Promise<{ id: string }> {
   const wallet = await requireWallet();
@@ -234,9 +249,7 @@ export async function createMyInvoice(input: Record<string, any>): Promise<{ id:
   const items = Array.isArray(input?.items)
     ? input.items.slice(0, 50).map((i: any) => ({ desc: str(i?.desc, 500) ?? '', qty: Number(i?.qty ?? 1), price: Number(i?.price) }))
     : [];
-  // Client payments go wallet to wallet: default the receiving address to the issuer's own wallet.
-  const receiver = String(input?.receiver || '').trim() || wallet;
-  if (!/^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(receiver)) throw new DalError(400, 'Invalid receiver address');
+  const receiver = resolveReceiver(input?.receiver, wallet);
   const row = {
     id,
     wallet_address: wallet,

@@ -68,7 +68,8 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
       // TODO(review 2026-10-07): the form has no payout-address input, so this env default
       // (empty when unset) is what gets saved. Default to the creator's connected wallet
       // with an editable, validated field.
-      receiver: process.env.NEXT_PUBLIC_XRPL_RECEIVER_ADDRESS || '',
+      // Client payments go to the issuer's own wallet; no platform/env default.
+      receiver: '',
       dueDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
     }
   });
@@ -197,7 +198,7 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
       feeRate: PLATFORM_FEE_RATE,
       total: due,
       xrpAmount,
-      receiver: formData.receiver || wallet.address,
+      receiver: wallet.address, // pays only into the creator's connected wallet
       dueDate: formData.dueDate,
       description: formData.description,
       status: 'draft',
@@ -617,6 +618,11 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
           )}
         </div>
 
+        <div className="text-xs">
+          <label className="block text-[var(--text-secondary)] mb-1" htmlFor="receiver-ro">Payments go to your connected wallet</label>
+          <input id="receiver-ro" readOnly value={wallet?.address || ''} className="w-full font-mono text-xs px-3 py-2 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] text-[var(--text-secondary)]" aria-readonly="true" />
+        </div>
+
         <div className="text-[10px] text-[var(--text-muted)] text-center leading-relaxed">
           Free drafts · Platform fee {PLATFORM_FEE_PERCENT_LABEL} on activate ·
           Min invoice ${MIN_INVOICE_USD} · Optional NFT on ${MIN_MINT_USD}+ invoices only
@@ -636,7 +642,7 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
             feeRate: PLATFORM_FEE_RATE,
             total: amountDue,
             xrpAmount: watch('xrpAmount') || 0,
-            receiver: watch('receiver') || wallet?.address || '',
+            receiver: wallet?.address || '',
             description: watch('description') || '',
           } as Invoice}
         />
