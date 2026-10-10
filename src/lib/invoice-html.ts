@@ -5,6 +5,9 @@ import { PLATFORM_FEE_PERCENT_LABEL } from '@/lib/constants';
 export const esc = (v: unknown) =>
   String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
+const SAFE_LOGO = /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/;
+export const isSafeLogo = (v: unknown): v is string => typeof v === 'string' && v.length < 1_000_000 && SAFE_LOGO.test(v);
+
 export interface InvoiceHtmlInput {
   invoice: Invoice;
   cleanId: string;
@@ -31,21 +34,22 @@ export interface InvoiceHtmlInput {
 
 export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
   const { invoice, cleanId, companyName, companyTagline, companyAddress, companyCity, companyCountry, companyPhone, companyEmail, companyWebsite, companyEin, companyLogoSrc, footerMarkSrc, subtotal, platformFee, total, xrpFixed, qrDataUrl, autoPrint = true } = v;
+  const logoSrc = isSafeLogo(companyLogoSrc) ? companyLogoSrc : '';
   const companyLines = [
-    companyTagline ? `<p>${companyTagline}</p>` : '',
-    companyAddress ? `<p>${companyAddress}</p>` : '',
-    companyCity ? `<p>${companyCity}</p>` : '',
-    companyCountry ? `<p>${companyCountry}</p>` : '',
-    companyPhone ? `<p>Phone: ${companyPhone}</p>` : '',
-    companyEmail ? `<p>${companyEmail}</p>` : '',
-    companyWebsite ? `<p>${companyWebsite}</p>` : '',
-    companyEin ? `<p>EIN: ${companyEin}</p>` : '',
+    companyTagline ? `<p>${esc(companyTagline)}</p>` : '',
+    companyAddress ? `<p>${esc(companyAddress)}</p>` : '',
+    companyCity ? `<p>${esc(companyCity)}</p>` : '',
+    companyCountry ? `<p>${esc(companyCountry)}</p>` : '',
+    companyPhone ? `<p>Phone: ${esc(companyPhone)}</p>` : '',
+    companyEmail ? `<p>${esc(companyEmail)}</p>` : '',
+    companyWebsite ? `<p>${esc(companyWebsite)}</p>` : '',
+    companyEin ? `<p>EIN: ${esc(companyEin)}</p>` : '',
   ]
     .filter(Boolean)
     .join('');
 
-  const logoHtml = companyLogoSrc
-    ? `<img src="${companyLogoSrc}" alt="${esc(companyName)} logo" class="company-logo" />`
+  const logoHtml = logoSrc
+    ? `<img src="${esc(logoSrc)}" alt="${esc(companyName)} logo" class="company-logo" />`
     : '';
 
   const invDate = invoice.created_at
@@ -68,7 +72,7 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
   return `<!DOCTYPE html>
 <html>
 <head>
-<title>Invoice #${cleanId}</title>
+<title>Invoice #${esc(cleanId)}</title>
 <meta charset="utf-8">
 <style>
   @page { size: letter; margin: 0.4in; }
@@ -206,8 +210,8 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
   <div class="invoice-title">
     <h1>INVOICE</h1>
     <div class="invoice-meta">
-      <div><strong>INVOICE:</strong> #${cleanId}</div>
-      <div><strong>DATE:</strong> ${invDate}</div>
+      <div><strong>INVOICE:</strong> #${esc(cleanId)}</div>
+      <div><strong>DATE:</strong> ${esc(invDate)}</div>
     </div>
   </div>
 </div>
@@ -216,16 +220,16 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
   <div class="section">
     <strong>TO:</strong>
     <div style="margin-top:2px; line-height:1.3;">
-      ${invoice.to || 'Client Name'}<br>
-      ${invoice.clientAddress || ''}<br>
-      ${invoice.clientCityState || ''}<br>
+      ${esc(invoice.to || 'Client Name')}<br>
+      ${esc(invoice.clientAddress || '')}<br>
+      ${esc(invoice.clientCityState || '')}<br>
       United States
     </div>
   </div>
   <div class="section" style="text-align:right;">
     <strong>FOR:</strong>
     <div style="margin-top:2px; line-height:1.3;">
-      ${serviceDesc}<br>
+      ${esc(serviceDesc)}<br>
       XRPL settlement via UrsaDeFi
     </div>
   </div>
@@ -242,7 +246,7 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
   </thead>
   <tbody>
     <tr>
-      <td>${serviceDesc}</td>
+      <td>${esc(serviceDesc)}</td>
       <td class="right">1</td>
       <td class="right">$${subtotal.toFixed(2)}</td>
       <td class="right">$${subtotal.toFixed(2)}</td>
@@ -274,14 +278,14 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
 </table>
 
 <div class="payment-line">
-  <strong>Pay ${xrpFixed} XRP</strong> to wallet:
-  <span style="font-family:monospace; font-size:10px;">${invoice.receiver || ''}</span>
+  <strong>Pay ${esc(xrpFixed)} XRP</strong> to wallet:
+  <span style="font-family:monospace; font-size:10px;">${esc(invoice.receiver || '')}</span>
 </div>
 
 <div class="qr-section">
-  <img src="${qrDataUrl}" alt="XRP Payment QR Code" width="120" height="120" />
+  <img src="${esc(qrDataUrl)}" alt="XRP Payment QR Code" width="120" height="120" />
   <p style="margin: 4px 0 0; font-size:9.5px; color:#555;">
-    Scan with Xaman • Invoice #${cleanId} • Amount locked
+    Scan with Xaman • Invoice #${esc(cleanId)} • Amount locked
   </p>
 </div>
 
@@ -293,7 +297,7 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
 </div>
 
 <div class="footer-brand">
-  <img src="${footerMarkSrc}" alt="UrsaDeFi" class="footer-logo" />
+  <img src="${esc(footerMarkSrc)}" alt="UrsaDeFi" class="footer-logo" />
   <div class="powered">Powered by ursadefi.com</div>
 </div>
 

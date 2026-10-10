@@ -9,8 +9,8 @@
 import { api } from '@/lib/data-client';
 import { avatarColor, avatarOrDefault } from '@/lib/avatars';
 
-const SAFE_LOGO = /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/;
-export const isSafeLogo = (v: unknown): v is string => typeof v === 'string' && v.length < 1_000_000 && SAFE_LOGO.test(v);
+import { isSafeLogo } from '@/lib/invoice-html';
+export { isSafeLogo };
 
 /** Tint the transparent bear mark to `color` and return a PNG data URL ('' on failure). */
 export async function tintMark(color: string, px = 256): Promise<string> {

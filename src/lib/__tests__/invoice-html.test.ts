@@ -36,3 +36,27 @@ describe('invoice HTML', () => {
       expect(isSafeLogo(bad)).toBe(false);
   });
 });
+
+describe('invoice HTML escaping (every field)', () => {
+  it('no raw < " \' & from any input field', () => {
+    const X = `<x"y'z&>`;
+    const h = buildInvoiceHtml({
+      ...base,
+      invoice: { id: X, to: X, clientAddress: X, clientCityState: X, receiver: X, description: X, created_at: '2026-10-10T15:00:00Z' } as any,
+      cleanId: X, companyName: X, companyTagline: X, companyAddress: X, companyCity: X, companyCountry: X,
+      companyPhone: X, companyEmail: X, companyWebsite: X, companyEin: X,
+      companyLogoSrc: X, footerMarkSrc: X, qrDataUrl: X, xrpFixed: X,
+    });
+    expect(h).not.toContain(X);
+    expect(h).not.toContain('<x');
+    expect(h).not.toContain(`"y`);
+    expect(h).not.toContain(`'z`);
+    expect(h).not.toContain('z&>');
+    expect(h).toContain('&lt;x&quot;y&#39;z&amp;&gt;');
+    expect(h).not.toContain('class="company-logo"'); // unsafe logo dropped inside buildInvoiceHtml
+  });
+  it('serviceDesc from line items is escaped too', () => {
+    const h = buildInvoiceHtml({ ...base, invoice: { ...base.invoice, items: [{ desc: '<i>d</i>', qty: 1, price: 100 }] } });
+    expect(h).not.toContain('<i>d</i>');
+  });
+});

@@ -75,6 +75,7 @@ export default function BrowserInvoicePDF({
       alert('Pop-up blocked — allow for PDF');
       return;
     }
+    win.opener = null;
 
     const profile = loadCompanyProfile();
     const { subtotal, platformFee, total } = resolveFeeBreakdown(invoice);
