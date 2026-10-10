@@ -21,6 +21,7 @@ type View = {
   total: number | null;
   xrpAmount?: number | null;
   destinationTag?: number | null;
+  issuerLogo?: string | null;
 };
 
 const usd = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? '—' : `$${n.toFixed(2)}`);
@@ -94,6 +95,14 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
 
       {view && (
         <div className="rounded-2xl border border-[var(--border-color)] p-5 space-y-4">
+          <div className="pb-1">
+            {view.issuerLogo && /^data:image\/(png|jpe?g|gif|webp);base64,/.test(view.issuerLogo) ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={view.issuerLogo} alt={`${view.payee || 'Issuer'} logo`} className="block h-auto w-auto max-h-16 max-w-[220px] object-contain" />
+            ) : (
+              <div className="text-lg font-bold">{view.payee || 'UrsaDeFi user'}</div>
+            )}
+          </div>
           <div className="flex justify-between text-sm">
             <span className="text-[var(--text-secondary)]">From</span>
             <span>{view.payee || 'UrsaDeFi user'}</span>

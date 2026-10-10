@@ -706,7 +706,9 @@ describe('public payer view /api/pay/invoice', () => {
     expect(res.headers.get('Referrer-Policy')).toBe('no-referrer');
     expect(res.headers.get('Cache-Control')).toBe('no-store');
     const { invoice } = await res.json();
-    expect(Object.keys(invoice).sort()).toEqual(['currency', 'description', 'destinationTag', 'dueDate', 'fee', 'id', 'items', 'payable', 'payee', 'receiver', 'status', 'subtotal', 'total', 'xrpAmount'].sort());
+    expect(Object.keys(invoice).sort()).toEqual(['currency', 'description', 'destinationTag', 'dueDate', 'fee', 'id', 'items', 'payable', 'payee', 'receiver', 'status', 'subtotal', 'total', 'xrpAmount', 'issuerLogo'].sort());
+    expect(invoice.issuerLogo).toBeNull();
+    expect(JSON.stringify(invoice)).not.toContain('wallet_address');
     expect(invoice).toMatchObject({ id: 'INV-B', payee: 'Bob LLC', status: 'sent', payable: true, currency: 'USD', subtotal: 40, fee: 0.4, total: 40.4 });
     expect(JSON.stringify(invoice)).not.toContain(TOK);
     expect(JSON.stringify(invoice)).not.toContain('wallet_address');
@@ -818,5 +820,17 @@ describe('0008 destination tag + manual mark as paid', () => {
     (globalThis as any).__rlBlock = true;
     expect((await POST(req('POST', '/x', { invoiceId: 'INV-B', token: TOK }))).status).toBe(429);
     (globalThis as any).__rlBlock = false;
+  });
+});
+
+describe('payer view issuer logo', () => {
+  it('safe logo passes through; unsafe becomes null', async () => {
+    const { getPayerView } = await import('../dal/invoices');
+    const row = T.invoices.find((r) => r.pay_token)!;
+    const owner = row.wallet_address;
+    T.profiles = [{ wallet_address: owner, logo_data_url: 'data:image/png;base64,AAAA' }];
+    expect((await getPayerView(row.id, row.pay_token)).issuerLogo).toBe('data:image/png;base64,AAAA');
+    T.profiles = [{ wallet_address: owner, logo_data_url: 'data:image/svg+xml;base64,AAAA' }];
+    expect((await getPayerView(row.id, row.pay_token)).issuerLogo).toBeNull();
   });
 });

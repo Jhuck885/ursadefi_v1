@@ -2,6 +2,7 @@ import 'server-only';
 import { randomBytes, randomInt, timingSafeEqual } from 'crypto';
 import { DalError, db, requireWallet } from './core';
 import type { InvoiceRow } from './pay-math';
+import { isSafeLogo } from '../invoice-html';
 
 const COLS = 'id, wallet_address, items, total, xrp_amount, receiver, status, created_at';
 
@@ -81,10 +82,12 @@ export interface PayerView {
   xrpAmount: number | null;
   /** 0008 DestinationTag for exchange payers; null if not assigned. */
   destinationTag: number | null;
+  issuerLogo: string | null;
 }
 
 export async function getPayerView(id: unknown, payToken: unknown): Promise<PayerView> {
-  const r = await loadByPayToken(id, payToken, 'id, items, total, xrp_amount, receiver, status, from_name, due_date, description');
+  const r = await loadByPayToken(id, payToken, 'id, wallet_address, items, total, xrp_amount, receiver, status, from_name, due_date, description');
+  const issuerLogo = await loadIssuerLogo(String(r.wallet_address || ''));
   const a = checkAmounts(r as InvoiceRow);
   const status = String(r.status || '').toLowerCase();
   return {
@@ -107,7 +110,21 @@ export async function getPayerView(id: unknown, payToken: unknown): Promise<Paye
     total: a.ok ? a.total : null,
     xrpAmount: Number(r.xrp_amount) > 0 ? Number(r.xrp_amount) : null,
     destinationTag: isDestinationTag(Number(r.destination_tag)) ? Number(r.destination_tag) : null,
+    issuerLogo,
   };
+}
+
+/** Issuer's uploaded logo for the pay page: only a safe image data URL, else null (never fails the view). */
+async function loadIssuerLogo(wallet: string): Promise<string | null> {
+  if (!wallet) return null;
+  try {
+    const { data, error } = await db().from('profiles').select('logo_data_url').eq('wallet_address', wallet).maybeSingle();
+    if (error) return null;
+    const v = (data as { logo_data_url?: unknown } | null)?.logo_data_url;
+    return isSafeLogo(v) ? v : null;
+  } catch {
+    return null;
+  }
 }
 
 // ---------------------------------------------------------------------------
