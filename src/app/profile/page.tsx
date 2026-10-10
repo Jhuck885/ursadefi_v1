@@ -10,6 +10,7 @@ import LeftSidebar from '@/components/layout/LeftSidebar';
 import { loadProfile } from '@/lib/supabase';
 import { api } from '@/lib/data-client';
 import { isDemoWallet } from '@/lib/demo';
+import AvatarSettings from '@/components/profile/AvatarSettings';
 import {
   Copy, Check, ExternalLink, Wallet, User, Settings, LogOut,
   Building2, Globe, Phone, MapPin, Hash, Mail, Camera, Save
@@ -439,6 +440,8 @@ export default function ProfilePage() {
               <p className="text-xl font-semibold text-[var(--brand-primary)]">{xrplNet.label}</p>
             </div>
           </div>
+
+          <AvatarSettings address={wallet?.address} demo={demo} />
 
           <div className="bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-2xl p-6">
             <h2 className="font-semibold text-lg mb-4 flex items-center gap-2">
