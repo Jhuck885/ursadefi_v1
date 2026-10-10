@@ -6,7 +6,6 @@ import { Invoice } from '@/types';
 import BrowserInvoicePDF from './BrowserInvoicePDF';
 import LocalOnlyBadge from './LocalOnlyBadge';
 import PayInvoiceButton from './PayInvoiceButton';
-import ExchangePayBox from '@/components/invoice/ExchangePayBox';
 import { buildPayLink } from '@/lib/pay-link';
 import { api } from '@/lib/data-client';
 import { useToast } from '@/components/ui/Toast';
@@ -415,18 +414,6 @@ export default function InvoiceCard({ invoice }: Props) {
         </button>
       </div>
       {invoice.local_only ? <LocalOnlyBadge invoice={invoice} /> : null}
-      {!invoice.local_only && invoice.destination_tag && invoice.receiver && ['draft', 'sent', 'overdue'].includes(String(localStatus || '').toLowerCase()) ? (
-        <div className="mt-3">
-          <ExchangePayBox
-            invoiceId={invoice.id}
-            token={canCopyPayLink ? invoice.pay_token : null}
-            receiver={invoice.receiver || ''}
-            destinationTag={invoice.destination_tag}
-            xrpAmount={Number(invoice.xrpAmount) || null}
-            onPaid={() => setLocalStatus('paid_fee_due')}
-          />
-        </div>
-      ) : null}
     </div>
   );
 }
