@@ -89,7 +89,9 @@ vi.mock('xumm-sdk', () => ({ XummSdk: class { payload = { create, get: async () 
 vi.mock('@/lib/auth-store', () => ({
   AuthStoreUnavailable: class extends Error {},
   clientIp: () => '1.2.3.4',
-  consumeAttempt: async (k: string) => ((globalThis as any).__rlKeys ??= []).push(k) && ((globalThis as any).__rlBlock ? { ok: false, retryAfterSec: 1800 } : { ok: true, retryAfterSec: 0 }),
+  PAY_VIEW_LIMIT: { max: 60, windowSec: 600, lockoutSec: 600 },
+  PAY_VIEW_PREFIX: 'payview:',
+  consumeAttempt: async (k: string, lim?: any) => ((globalThis as any).__rlKeys ??= []).push(k) && ((globalThis as any).__rlLims ??= []).push(lim) && ((globalThis as any).__rlBlock ? { ok: false, retryAfterSec: 1800 } : { ok: true, retryAfterSec: 0 }),
   hasRecentKey: async () => false,
   markKey: async () => {},
 }));
@@ -702,7 +704,8 @@ describe('public payer view /api/pay/invoice', () => {
     const r = await call({ invoiceId: 'INV-B', token: TOK });
     (globalThis as any).__rlBlock = false;
     expect(r.status).toBe(429);
-    expect((globalThis as any).__rlKeys).toEqual(['pay-view:1.2.3.4']);
+    expect((globalThis as any).__rlKeys).toEqual(['payview:1.2.3.4']);
+    expect((globalThis as any).__rlLims.at(-1)).toEqual({ max: 60, windowSec: 600, lockoutSec: 600 });
   });
   it('non-payable invoice is shown but payable=false', async () => {
     T.invoices.find((r) => r.id === 'INV-B')!.status = 'paid_fee_due';

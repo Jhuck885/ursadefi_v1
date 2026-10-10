@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { assertSameOrigin } from '@/lib/session';
 import { errorStatus } from '@/lib/dal/core';
 import { getPayerView } from '@/lib/dal/invoices';
-import { AuthStoreUnavailable, clientIp, consumeAttempt } from '@/lib/auth-store';
+import { AuthStoreUnavailable, PAY_VIEW_LIMIT, PAY_VIEW_PREFIX, clientIp, consumeAttempt } from '@/lib/auth-store';
 
 export const dynamic = 'force-dynamic';
 const headers = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow' };
@@ -23,7 +23,8 @@ export async function POST(request: Request) {
   if (!invoiceId) return NextResponse.json({ error: 'Invoice not found' }, { status: 404, headers });
   try {
     // Per IP (not per invoice) so one client can't enumerate ids/tokens.
-    const rl = await consumeAttempt(`pay-view:${clientIp(request)}`);
+    // Own looser limit (60 / 10 min, 10-min lockout) and key prefix, separate from sign-in/pay.
+    const rl = await consumeAttempt(`${PAY_VIEW_PREFIX}${clientIp(request)}`, PAY_VIEW_LIMIT);
     if (!rl.ok) {
       return NextResponse.json(
         { error: 'Too many attempts. Try again later.' },
