@@ -50,7 +50,43 @@ export interface LedgerExpect {
   usd: number;
   xrpUsd: number | null;
   memoType: 'ursadefi-invoice' | 'platform-fee';
+  /** 0008: the invoice's DestinationTag. A tx with this tag to the destination matches like the memo. */
+  destinationTag?: number | null;
+  /**
+   * Exchange (destination-tag) payments: underpayment is refused, overpayment is ACCEPTED.
+   * The funds already landed in the creator's wallet; refusing would leave the invoice unpaid while
+   * the creator holds more than is owed (any refund is between creator and client). Xaman payments
+   * keep the exact checks because we set the amount on the payload.
+   */
+  allowOverpay?: boolean;
+  /**
+   * Creation floor (ms epoch) for tag-only matches: a tx whose ledger close time is before this
+   * (or unknown) is refused, so an older payment that reused the tag can't settle a new invoice.
+   * Memo matches are unaffected.
+   */
+  notBeforeMs?: number | null;
+  /** Locked XRP amount (invoices.xrp_amount). Tag-path XRP: delivered >= this; price check only if absent. */
+  lockedXrp?: number | null;
 }
+
+/** Ledger close time in ms: close_time_iso, else `date` (Ripple epoch seconds). null if unknown. */
+export function ledgerCloseMs(r: Record<string, any> | null | undefined): number | null {
+  if (!r) return null;
+  const iso = r.close_time_iso ?? r.tx_json?.close_time_iso;
+  if (typeof iso === 'string') { const t = Date.parse(iso); if (Number.isFinite(t)) return t; }
+  const d = r.date ?? r.tx_json?.date;
+  if (typeof d === 'number' && Number.isFinite(d)) return (d + 946684800) * 1000;
+  return null;
+}
+
+/** created_at minus 5 minutes (clock-skew margin), or null if created_at is unusable. */
+export function creationFloorMs(createdAt: unknown): number | null {
+  const t = typeof createdAt === 'string' ? Date.parse(createdAt) : NaN;
+  return Number.isFinite(t) ? t - 5 * 60_000 : null;
+}
+
+/** DestinationTag range on the XRPL (UInt32), excluding 0 (0008 CHECK). */
+export const isDestinationTag = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 4294967295;
 
 /** Pure check of an XRPL `tx` result. Not validated yet / missing -> pending (no state change). */
 export function verifyLedgerTx(r: Record<string, any> | null | undefined, e: LedgerExpect): Verdict {
@@ -64,7 +100,13 @@ export function verifyLedgerTx(r: Record<string, any> | null | undefined, e: Led
   if (tx.TransactionType !== 'Payment') return { ok: false, reason: 'not a payment' };
   if (tx.Destination !== e.destination) return { ok: false, reason: 'wrong destination' };
   const memo = memoJson(tx, hex(e.memoType));
-  if (!memo || String(memo.invoiceId) !== e.invoiceId) return { ok: false, reason: 'wrong invoice' };
+  const memoMatch = !!memo && String(memo.invoiceId) === e.invoiceId;
+  const tagMatch = isDestinationTag(e.destinationTag) && tx.DestinationTag === e.destinationTag;
+  if (!memoMatch && !tagMatch) return { ok: false, reason: 'wrong invoice' };
+  if (!memoMatch && typeof e.notBeforeMs === 'number') {
+    const at = ledgerCloseMs(r);
+    if (at === null || at < e.notBeforeMs) return { ok: false, reason: 'payment predates invoice' };
+  }
 
   const d = meta.delivered_amount;
   if (d === undefined || d === null || d === 'unavailable') return { ok: false, reason: 'delivered amount unavailable' };
@@ -72,9 +114,19 @@ export function verifyLedgerTx(r: Record<string, any> | null | undefined, e: Led
     // XRP delivered_amount must be an integer drops string; "unavailable" or anything else is rejected.
     if (!/^[0-9]{1,17}$/.test(d)) return { ok: false, reason: 'delivered amount not a valid XRP amount' };
     const xrp = Number(d) / 1e6;
+    const locked = Number(e.lockedXrp);
+    if (e.allowOverpay && Number.isFinite(locked) && locked > 0) {
+      // Tag path: compare in drops against the locked amount; no live price needed.
+      return Number(d) >= Math.round(locked * 1e6)
+        ? { ok: true, txid: e.txid.toUpperCase(), asset: 'XRP' }
+        : { ok: false, reason: 'underpaid' };
+    }
     if (!e.xrpUsd || !(e.xrpUsd > 0)) return { ok: false, reason: 'no XRP price', pending: true };
     const expected = e.usd / e.xrpUsd;
-    if (!(xrp > 0) || Math.abs(xrp - expected) / expected > XRP_TOLERANCE) return { ok: false, reason: 'wrong delivered amount' };
+    if (!(xrp > 0)) return { ok: false, reason: 'wrong delivered amount' };
+    const dev = (xrp - expected) / expected;
+    // Below: price-drift tolerance only. Above: refused for Xaman payloads, accepted for exchange payers.
+    if (dev < -XRP_TOLERANCE || (!e.allowOverpay && dev > XRP_TOLERANCE)) return { ok: false, reason: dev < 0 ? 'underpaid' : 'wrong delivered amount' };
     return { ok: true, txid: e.txid.toUpperCase(), asset: 'XRP' };
   }
   if (typeof d !== 'object' || Array.isArray(d) || typeof d.value !== 'string' || typeof d.currency !== 'string' || typeof d.issuer !== 'string') {
@@ -88,9 +140,9 @@ export function verifyLedgerTx(r: Record<string, any> | null | undefined, e: Led
   // Integer cents: delivered value must be exact whole cents equal to the expected amount.
   const got = toCents(d.value);
   const want = toCents(Math.round(e.usd * 100) / 100);
-  if (got === null || want === null || got !== want) {
-    return { ok: false, reason: 'wrong delivered amount' };
-  }
+  if (got === null || want === null) return { ok: false, reason: 'wrong delivered amount' };
+  if (got < want) return { ok: false, reason: 'underpaid' };
+  if (got !== want && !e.allowOverpay) return { ok: false, reason: 'wrong delivered amount' };
   return { ok: true, txid: e.txid.toUpperCase(), asset };
 }
 

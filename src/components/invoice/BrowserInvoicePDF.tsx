@@ -52,13 +52,15 @@ function resolveFeeBreakdown(invoice: Invoice) {
 }
 
 export function buildPaymentUri(invoice: Invoice): string {
-  const frozen = (invoice as any).paymentUri as string | undefined;
-  if (frozen && frozen.startsWith('xrp:')) return frozen;
-
   const receiver = (invoice.receiver || '').trim();
   const amount = Number(invoice.xrpAmount || 0).toFixed(6);
-  const id = String(invoice.id || '').replace(/^PREVIEW-/, '');
-  return `xrp:${receiver}?amount=${amount}&dt=${encodeURIComponent(id)}`;
+  // dt is the XRPL DestinationTag (integer). Use the invoice's 0008 tag; never the invoice id.
+  const tag = Number(invoice.destination_tag);
+  const dt = Number.isInteger(tag) && tag >= 1 && tag <= 4294967295 ? `&dt=${tag}` : '';
+  const frozen = (invoice as any).paymentUri as string | undefined;
+  // Older cached URIs put the invoice id in dt; reuse a frozen URI only if its dt is the real tag.
+  if (frozen && frozen.startsWith('xrp:') && (dt ? frozen.endsWith(dt) : !/[?&]dt=/.test(frozen))) return frozen;
+  return `xrp:${receiver}?amount=${amount}${dt}`;
 }
 
 export default function BrowserInvoicePDF({

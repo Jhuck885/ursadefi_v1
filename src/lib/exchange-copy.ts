@@ -1,0 +1,20 @@
+/** Exchange-payer copy (0008), shared by the pay page, the owner card and the PDF. */
+export const EXCHANGE_TAG_LABEL = 'Destination tag';
+export const EXCHANGE_TAG_HINT = 'Paying from an exchange (e.g. Kraken)? Enter this number in the Destination Tag field.';
+export const EXCHANGE_XRP_NOTE =
+  "Most exchanges can only send XRP. Send XRP to this address with the destination tag, for at least the XRP amount shown. Less than the amount due isn't counted as paid; paying more is accepted.";
+
+/** Step-by-step for exchange payers (VERT 1:21 PM CT). */
+export const EXCHANGE_STEPS_TITLE = 'Paying from an exchange (Kraken, etc.)';
+export const EXCHANGE_STEPS = [
+  'Choose Withdraw / Send XRP, on the XRP Ledger (XRP / XRPL) network.',
+  'Paste the receiving address exactly.',
+  'Enter the Destination Tag exactly as shown.',
+  'Send at least the XRP amount shown (exchange fees come on top; the amount received must be at least that amount).',
+] as const;
+export const EXCHANGE_NO_TAG_NOTE =
+  "Without the destination tag, the payment won't be matched to this invoice automatically. The invoice owner would have to mark it as paid by hand.";
+
+/** VERT 1:22 PM: Xaman needs no tag. */
+export const XAMAN_NO_TAG_NOTE =
+  'Paying with Xaman (scan the QR code or tap Pay)? You don\'t need the tag: the app adds it automatically. The tag and these steps are only for exchanges or other wallets.';

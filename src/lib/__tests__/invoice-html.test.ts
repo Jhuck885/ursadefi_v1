@@ -60,3 +60,20 @@ describe('invoice HTML escaping (every field)', () => {
     expect(h).not.toContain('<i>d</i>');
   });
 });
+
+describe('invoice HTML: destination tag (0008)', () => {
+  it('shows the tag, exchange steps and the Xaman no-tag note when the invoice has a tag', () => {
+    const h = buildInvoiceHtml({ ...base, invoice: { ...base.invoice, destination_tag: 123456789 } });
+    expect(h).toContain('Destination tag:</strong> <span style="font-family:monospace; font-size:12px;">123456789</span>');
+    expect(h).toContain('Paying from an exchange (Kraken, etc.)');
+    expect(h).toContain('the app adds it automatically');
+    expect(h).toContain("won&#39;t be matched to this invoice automatically");
+  });
+  it('no tag block for invalid or missing tags', () => {
+    for (const t of [undefined, 0, -5, 4294967296, '<b>', 1.5]) {
+      const h = buildInvoiceHtml({ ...base, invoice: { ...base.invoice, destination_tag: t } });
+      expect(h).not.toContain('Destination tag:');
+      expect(h).not.toContain('<b>');
+    }
+  });
+});

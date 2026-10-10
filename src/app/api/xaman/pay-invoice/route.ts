@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getXumm } from '@/lib/xaman.server';
 import { getAsset, toXrplAmount, isIssued, type AssetId } from '@/lib/stablecoins';
 import { getPayableInvoice } from '@/lib/dal/invoices';
+import { isDestinationTag } from '@/lib/dal/verify-payload';
 import { invoiceQuote, xrpForUsd } from '@/lib/dal/pay-math';
 import { errorStatus } from '@/lib/dal/core';
 import { assertSameOrigin } from '@/lib/session';
@@ -79,6 +80,8 @@ export async function POST(request: NextRequest) {
         TransactionType: 'Payment',
         Account: '',
         Destination: destination,
+        // 0008: same tag exchange payers use, so either path matches the invoice.
+        ...(isDestinationTag(Number(row.destination_tag)) ? { DestinationTag: Number(row.destination_tag) } : {}),
         Amount: xrplAmount as any,
         Memos: [
           {

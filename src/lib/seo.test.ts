@@ -8,8 +8,8 @@ import sitemap from '../app/sitemap';
 import { qtyText } from './pay-link';
 
 describe('canonical copy (section 4)', () => {
-  it('14 FAQ answers, each opening with its canonical sentence', () => {
-    expect(FAQ).toHaveLength(14);
+  it('15 FAQ answers, each opening with its canonical sentence', () => {
+    expect(FAQ).toHaveLength(15);
     expect(HOW_IT_WORKS).toHaveLength(3);
     const leads = FAQ.map((f) => f.lead);
     for (const c of [C.C1, C.C2, C.C3, C.C4, C.C5, C.C6, C.C7, C.C15]) expect(leads).toContain(c);
@@ -45,7 +45,7 @@ describe('JSON-LD (schema.org)', () => {
   it('FAQPage mirrors the page copy word for word', () => {
     const f = faqJsonLd();
     expect(f['@type']).toBe('FAQPage');
-    expect(f.mainEntity).toHaveLength(14);
+    expect(f.mainEntity).toHaveLength(15);
     f.mainEntity.forEach((q: any, i: number) => {
       expect(q['@type']).toBe('Question');
       expect(q.name).toBe(FAQ[i].q);

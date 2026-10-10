@@ -1,6 +1,7 @@
 // Builds the printable invoice HTML. Pure: no DOM, no network, so it can be tested and sampled.
 import type { Invoice } from '@/types';
 import { PLATFORM_FEE_PERCENT_LABEL } from '@/lib/constants';
+import { XAMAN_NO_TAG_NOTE, EXCHANGE_NO_TAG_NOTE, EXCHANGE_STEPS, EXCHANGE_STEPS_TITLE, EXCHANGE_TAG_HINT, EXCHANGE_XRP_NOTE } from '@/lib/exchange-copy';
 
 export const esc = (v: unknown) =>
   String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -20,7 +21,7 @@ export interface InvoiceHtmlInput {
   companyEmail: string;
   companyWebsite: string;
   companyEin: string;
-  /** Issuer logo (uploaded data:image URL, or tinted bear avatar PNG data URL). '' = none. */
+  /** Issuer logo (uploaded data:image URL only). '' = none: header shows the bold business name alone. */
   companyLogoSrc: string;
   /** UrsaDeFi footer mark: transparent PNG, black bear lines. */
   footerMarkSrc: string;
@@ -35,6 +36,8 @@ export interface InvoiceHtmlInput {
 export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
   const { invoice, cleanId, companyName, companyTagline, companyAddress, companyCity, companyCountry, companyPhone, companyEmail, companyWebsite, companyEin, companyLogoSrc, footerMarkSrc, subtotal, platformFee, total, xrpFixed, qrDataUrl, autoPrint = true } = v;
   const logoSrc = isSafeLogo(companyLogoSrc) ? companyLogoSrc : '';
+  const tag = Number(invoice.destination_tag);
+  const tagOk = Number.isInteger(tag) && tag >= 1 && tag <= 4294967295;
   const companyLines = [
     companyTagline ? `<p>${esc(companyTagline)}</p>` : '',
     companyAddress ? `<p>${esc(companyAddress)}</p>` : '',
@@ -89,10 +92,10 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
   img { max-width: 100%; height: auto; }
   .company-logo {
     display: block;
-    height: 32px !important;
+    height: auto !important;
     width: auto !important;
-    max-height: 32px !important;
-    max-width: 110px !important;
+    max-height: 64px !important;
+    max-width: 200px !important;
     object-fit: contain;
     margin: 0 0 6px 0;
   }
@@ -163,6 +166,8 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
   .total-row { border-top: 2px solid #111; font-weight: 700; }
   .total-row td { padding-top: 6px; border-bottom: none; }
   .payment-line { margin-top: 10px; font-size: 11px; }
+  .exchange-box { margin-top: 8px; padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 9.5px; color: #333; page-break-inside: avoid; }
+  .exchange-box ol { margin: 3px 0 3px 16px; padding: 0; }
   .qr-section { margin-top: 12px; text-align: center; page-break-inside: avoid; }
   .qr-section img {
     width: 120px !important;
@@ -180,6 +185,7 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
   }
   .footer-brand {
     text-align: center;
+    display: flex; flex-direction: column; align-items: center;
     margin-top: 12px;
     font-size: 10px;
     page-break-inside: avoid;
@@ -188,9 +194,9 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
   @media print {
     body { padding: 0.25in 0.35in; }
     .company-logo {
-      height: 28px !important;
-      max-height: 28px !important;
-      max-width: 100px !important;
+      height: auto !important;
+      max-height: 64px !important;
+      max-width: 200px !important;
     }
     .footer-logo {
       height: 20px !important;
@@ -280,7 +286,15 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
 <div class="payment-line">
   <strong>Pay ${esc(xrpFixed)} XRP</strong> to wallet:
   <span style="font-family:monospace; font-size:10px;">${esc(invoice.receiver || '')}</span>
+  ${tagOk ? `<br><strong>Destination tag:</strong> <span style="font-family:monospace; font-size:12px;">${esc(tag)}</span>
+  <span class="muted"> ${esc(EXCHANGE_TAG_HINT)}</span>` : ''}
 </div>
+${tagOk ? `<div class="exchange-box">
+  <div><em>${esc(XAMAN_NO_TAG_NOTE)}</em></div>
+  <strong>${esc(EXCHANGE_STEPS_TITLE)}</strong>
+  <ol>${EXCHANGE_STEPS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
+  <div>${esc(EXCHANGE_NO_TAG_NOTE)} ${esc(EXCHANGE_XRP_NOTE)}</div>
+</div>` : ''}
 
 <div class="qr-section">
   <img src="${esc(qrDataUrl)}" alt="XRP Payment QR Code" width="120" height="120" />

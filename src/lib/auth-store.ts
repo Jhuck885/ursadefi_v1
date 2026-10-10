@@ -148,6 +148,9 @@ export type RateLimit = { max: number; windowSec: number; lockoutSec: number };
 /** Public payer view (/api/pay/invoice): looser, own key prefix ('payview:'). */
 export const PAY_VIEW_LIMIT: RateLimit = { max: 60, windowSec: 10 * 60, lockoutSec: 10 * 60 };
 export const PAY_VIEW_PREFIX = 'payview:';
+/** Exchange-payment check (/api/pay/check): 20 per 10 min per IP+invoice, 10-min lockout. */
+export const PAY_CHECK_LIMIT: RateLimit = { max: 20, windowSec: 10 * 60, lockoutSec: 10 * 60 };
+export const PAY_CHECK_PREFIX = 'paycheck:';
 
 export async function consumeAttempt(key: string, limit: RateLimit = RATE_LIMIT): Promise<{ ok: boolean; retryAfterSec: number }> {
   if ((await countSince(`lock:${key}`, limit.lockoutSec)) > 0) {

@@ -120,8 +120,12 @@ export default function ProfilePage() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 2 * 1024 * 1024) {
-      alert('Logo must be under 2MB');
+    if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type)) {
+      alert('Logo must be a PNG, JPEG, WebP or GIF image');
+      return;
+    }
+    if (file.size > 300 * 1024) {
+      alert('Logo must be 300KB or smaller');
       return;
     }
 
@@ -269,7 +273,7 @@ export default function ProfilePage() {
                     <input
                       ref={fileInputRef}
                       type="file"
-                      accept="image/png,image/jpeg,image/webp"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
                       onChange={handleLogoUpload}
                       className="hidden"
                     />

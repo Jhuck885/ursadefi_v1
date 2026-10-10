@@ -1,9 +1,10 @@
 import 'server-only';
-import { randomBytes, timingSafeEqual } from 'crypto';
+import { randomBytes, randomInt, timingSafeEqual } from 'crypto';
 import { DalError, db, requireWallet } from './core';
 import type { InvoiceRow } from './pay-math';
+import { isSafeLogo } from '../invoice-html';
 
-const COLS = 'id, wallet_address, items, total, xrp_amount, receiver, status';
+const COLS = 'id, wallet_address, items, total, xrp_amount, receiver, status, created_at';
 
 function dbFail(_error: unknown): never {
   throw new DalError(503, 'Invoice lookup failed');
@@ -31,6 +32,8 @@ export async function getOwnedInvoice(id: unknown): Promise<{ wallet: string; ro
 
 /** New pay token: 256 random bits as 64 hex chars (same shape as the 0005 backfill). */
 export const newPayToken = () => randomBytes(32).toString('hex');
+/** 0008: random XRPL DestinationTag in 1..4294967295 (UInt32, no 0). Unique index catches collisions. */
+export const newDestinationTag = () => randomInt(1, 4294967296);
 const PAY_TOKEN_RX = /^[A-Za-z0-9_-]{32,128}$/;
 
 function tokenEquals(a: string, b: string): boolean {
@@ -47,7 +50,9 @@ function tokenEquals(a: string, b: string): boolean {
 async function loadByPayToken(id: unknown, payToken: unknown, cols: string): Promise<Record<string, any>> {
   const token = String(payToken ?? '');
   if (!PAY_TOKEN_RX.test(token)) throw new DalError(404, 'Invoice not found');
-  const { data, error } = await db().from('invoices').select(`${cols}, pay_token`).eq('id', cleanId(id)).maybeSingle();
+  const q = (c: string) => db().from('invoices').select(`${c}, pay_token`).eq('id', cleanId(id)).maybeSingle();
+  let { data, error } = await q(`${cols}, destination_tag`);
+  if (error && MISSING_COL.has((error as { code?: string }).code ?? '')) ({ data, error } = await q(cols)); // 0008 not applied yet
   if (error) dbFail(error); // incl. 0005 not applied: fail closed (503)
   const stored = (data as { pay_token?: string | null } | null)?.pay_token;
   if (!data || !stored || !tokenEquals(stored, token)) throw new DalError(404, 'Invoice not found');
@@ -73,10 +78,16 @@ export interface PayerView {
   subtotal: number | null;
   fee: number | null;
   total: number | null;
+  /** XRP amount locked on the invoice (for exchange payers, who usually can only send XRP). */
+  xrpAmount: number | null;
+  /** 0008 DestinationTag for exchange payers; null if not assigned. */
+  destinationTag: number | null;
+  issuerLogo: string | null;
 }
 
 export async function getPayerView(id: unknown, payToken: unknown): Promise<PayerView> {
-  const r = await loadByPayToken(id, payToken, 'id, items, total, receiver, status, from_name, due_date, description');
+  const r = await loadByPayToken(id, payToken, 'id, wallet_address, items, total, xrp_amount, receiver, status, from_name, due_date, description');
+  const issuerLogo = await loadIssuerLogo(String(r.wallet_address || ''));
   const a = checkAmounts(r as InvoiceRow);
   const status = String(r.status || '').toLowerCase();
   return {
@@ -97,7 +108,23 @@ export async function getPayerView(id: unknown, payToken: unknown): Promise<Paye
     subtotal: a.ok ? a.subtotal : null,
     fee: a.ok ? a.feeCents / 100 : null,
     total: a.ok ? a.total : null,
+    xrpAmount: Number(r.xrp_amount) > 0 ? Number(r.xrp_amount) : null,
+    destinationTag: isDestinationTag(Number(r.destination_tag)) ? Number(r.destination_tag) : null,
+    issuerLogo,
   };
+}
+
+/** Issuer's uploaded logo for the pay page: only a safe image data URL, else null (never fails the view). */
+async function loadIssuerLogo(wallet: string): Promise<string | null> {
+  if (!wallet) return null;
+  try {
+    const { data, error } = await db().from('profiles').select('logo_data_url').eq('wallet_address', wallet).maybeSingle();
+    if (error) return null;
+    const v = (data as { logo_data_url?: unknown } | null)?.logo_data_url;
+    return isSafeLogo(v) ? v : null;
+  } catch {
+    return null;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -107,7 +134,7 @@ import { checkAmounts, isPayableStatus } from './pay-math';
 import { canOwnerTransition } from './transitions';
 import { fetchLedgerTx } from '../xrpl-tx';
 import { getXumm } from '../xaman.server';
-import { txidFromPayload, verifyNftTx } from './verify-payload';
+import { isDestinationTag, txidFromPayload, verifyNftTx } from './verify-payload';
 
 export const TX_PENDING_CODE = 'TX_PENDING';
 function coded(status: 409 | 422, msg: string, code: string): DalError {
@@ -225,10 +252,14 @@ export async function createMyInvoice(input: Record<string, any>): Promise<{ id:
   const a = checkAmounts({ ...row, status: 'draft' });
   if (!a.ok) throw new DalError(400, a.error);
   await assertNoUnpaidFee(wallet);
-  let { error } = await db().from('invoices').insert([{ ...row, pay_token: newPayToken() }]);
-  if (error && MISSING_COL.has((error as { code?: string }).code ?? '')) {
-    ({ error } = await db().from('invoices').insert([row])); // 0005 not applied yet
-  }
+  const ins = (extra: Record<string, unknown>) => db().from('invoices').insert([{ ...row, ...extra }]);
+  const missing = (e: unknown) => MISSING_COL.has((e as { code?: string } | null)?.code ?? '');
+  const tagClash = (e: unknown) => isUnique(e) && /destination_tag/i.test(JSON.stringify(e));
+  const token = newPayToken();
+  let { error } = await ins({ pay_token: token, destination_tag: newDestinationTag() });
+  for (let i = 0; i < 3 && error && tagClash(error); i++) ({ error } = await ins({ pay_token: token, destination_tag: newDestinationTag() }));
+  if (error && missing(error)) ({ error } = await ins({ pay_token: token })); // 0008 not applied yet
+  if (error && missing(error)) ({ error } = await ins({})); // 0005 not applied yet
   if (error) {
     if ((error as { code?: string }).code === '23505') throw new DalError(400, 'Invoice id already exists');
     dbFail(error);
@@ -243,6 +274,7 @@ async function updateOwned(wallet: string, id: string, core: Record<string, unkn
   let { data, error } = await run({ ...core, ...optional });
   if (error && (error as { code?: string }).code === '23505') throw new DalError(409, 'This ledger transaction is already recorded on another invoice');
   if (error && MISSING_COL.has((error as { code?: string }).code ?? '') && Object.keys(optional).length) {
+    console.warn('[invoices] optional column missing, saved without:', Object.keys(optional).join(','));
     ({ data, error } = await run(core));
   }
   if (error) dbFail(error);
@@ -299,7 +331,14 @@ export async function setMyInvoiceStatus(id: unknown, input: Record<string, any>
     await verifyNftChange(wallet, row, 'burn', input);
     core.nftoken_id = null;
   }
-  await updateOwned(wallet, row.id, core);
+  const optional: Record<string, unknown> = {};
+  if (to === 'paid_fee_due') {
+    // Owner-asserted payment (e.g. an exchange payment sent without the destination tag).
+    // Lands in paid_fee_due, so the 1% fee is still owed and the unpaid-fee block applies.
+    // 0008 records it as manual (paid_manually_at); if 0008 isn't applied it's saved without it, with a warning.
+    optional.paid_manually_at = new Date().toISOString();
+  }
+  await updateOwned(wallet, row.id, core, optional);
   return { status: to };
 }
 
@@ -334,6 +373,14 @@ export async function markInvoicePaidVerified(id: string, txid: string): Promise
 }
 
 /** Fee already paid? settled status, or fee_paid_at set (column from 0003; missing -> status only). */
+/** Current payment_tx_hash for an invoice (null if unset/unreadable). Used to confirm who won a race. */
+export async function getPaymentTxHash(id: string): Promise<string | null> {
+  const { data, error } = await db().from('invoices').select('payment_tx_hash').eq('id', id).maybeSingle();
+  if (error) return null;
+  const h = (data as { payment_tx_hash?: string | null } | null)?.payment_tx_hash;
+  return h ? String(h).toUpperCase() : null;
+}
+
 export async function isFeePaid(id: string, status?: string | null): Promise<boolean> {
   const s = String(status || '').toLowerCase();
   if (s === 'settled') return true;

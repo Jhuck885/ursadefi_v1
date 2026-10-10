@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import PayInvoiceButton from '@/components/invoice/PayInvoiceButton';
+import ExchangePayBox from '@/components/invoice/ExchangePayBox';
 import type { Invoice } from '@/types';
 import { readAndStripPayToken, qtyText } from '@/lib/pay-link';
 
@@ -18,10 +19,16 @@ type View = {
   subtotal: number | null;
   fee: number | null;
   total: number | null;
+  xrpAmount?: number | null;
+  destinationTag?: number | null;
+  issuerLogo?: string | null;
 };
 
 const usd = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? '—' : `$${n.toFixed(2)}`);
 
+
+// In-memory only (never storage): survives a remount/effect re-run after the fragment was stripped.
+const tokenCache = new Map<string, string>();
 
 export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
   const [token, setToken] = useState<string | null>(null);
@@ -32,7 +39,9 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
   useEffect(() => {
     // Read #t=<token> once, then remove the fragment from the address bar so it can't leak via
     // copy/paste, history sync, analytics or share buttons. Kept only in memory.
-    const t = readAndStripPayToken(window);
+    // Keep the token across effect re-runs (React strict mode): the fragment is already stripped then.
+    const t = readAndStripPayToken(window) ?? tokenCache.get(invoiceId) ?? null;
+    if (t) tokenCache.set(invoiceId, t);
     setToken(t);
     if (!t) {
       setErr('This payment link is incomplete. Ask the sender for the full link.');
@@ -86,6 +95,14 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
 
       {view && (
         <div className="rounded-2xl border border-[var(--border-color)] p-5 space-y-4">
+          <div className="pb-1">
+            {view.issuerLogo && /^data:image\/(png|jpe?g|gif|webp);base64,/.test(view.issuerLogo) ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={view.issuerLogo} alt={`${view.payee || 'Issuer'} logo`} className="block h-auto w-auto max-h-16 max-w-[220px] object-contain" />
+            ) : (
+              <div className="text-lg font-bold">{view.payee || 'UrsaDeFi user'}</div>
+            )}
+          </div>
           <div className="flex justify-between text-sm">
             <span className="text-[var(--text-secondary)]">From</span>
             <span>{view.payee || 'UrsaDeFi user'}</span>
@@ -117,6 +134,16 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
             <PayInvoiceButton invoice={invoiceForButton} onPaid={() => setPaid(true)} />
           ) : (
             !paid && <p className="text-sm text-[var(--text-muted)]">This invoice is not open for payment.</p>
+          )}
+          {view.payable && !paid && (
+            <ExchangePayBox
+              invoiceId={view.id}
+              token={token}
+              receiver={view.receiver}
+              destinationTag={view.destinationTag}
+              xrpAmount={view.xrpAmount}
+              onPaid={() => setPaid(true)}
+            />
           )}
           {paid && <p className="text-sm text-green-500">Payment verified on the XRP Ledger. Thank you!</p>}
         </div>

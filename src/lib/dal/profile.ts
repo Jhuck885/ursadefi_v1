@@ -3,7 +3,18 @@ import { DalError, db, requireWallet } from './core';
 import { isAvatarId } from '@/lib/avatars';
 
 const FIELDS = ['public_key', 'username', 'company_name', 'website', 'phone', 'email', 'address', 'city_state_zip', 'country', 'ein', 'tagline', 'logo_data_url'] as const;
-const MAX: Record<string, number> = { logo_data_url: 700_000 };
+const MAX: Record<string, number> = { logo_data_url: 500_000 };
+export const LOGO_MAX_BYTES = 300 * 1024;
+const LOGO_RE = /^data:image\/(png|jpeg|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/;
+/** Uploaded logo: png/jpeg/webp/gif data URL, decoded size <= 300KB. Rejects (never truncates). */
+export function validateLogoDataUrl(v: unknown): string {
+  const m = typeof v === 'string' ? LOGO_RE.exec(v) : null;
+  if (!m) throw new DalError(422, 'Logo must be a PNG, JPEG, WebP or GIF image');
+  const b64 = m[2];
+  const bytes = Math.floor((b64.length * 3) / 4) - (b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0);
+  if (bytes > LOGO_MAX_BYTES) throw new DalError(422, 'Logo must be 300KB or smaller');
+  return v as string;
+}
 
 export async function getMyProfile() {
   const wallet = await requireWallet();
@@ -19,6 +30,7 @@ export async function upsertMyProfile(input: Record<string, unknown>) {
   for (const f of FIELDS) {
     if (input && f in input) {
       const v = input[f];
+      if (f === 'logo_data_url' && !(v === null || v === undefined || v === '')) { row[f] = validateLogoDataUrl(v); continue; }
       row[f] = v === null || v === undefined || v === '' ? null : String(v).slice(0, MAX[f] ?? 500);
     }
   }

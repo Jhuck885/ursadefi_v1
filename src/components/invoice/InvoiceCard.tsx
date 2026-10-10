@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Invoice } from '@/types';
 import BrowserInvoicePDF from './BrowserInvoicePDF';
 import PayInvoiceButton from './PayInvoiceButton';
+import ExchangePayBox from '@/components/invoice/ExchangePayBox';
 import { buildPayLink } from '@/lib/pay-link';
 import { api } from '@/lib/data-client';
 import { useToast } from '@/components/ui/Toast';
@@ -412,6 +413,18 @@ export default function InvoiceCard({ invoice }: Props) {
           Share to X
         </button>
       </div>
+      {canCopyPayLink && invoice.destination_tag ? (
+        <div className="mt-3">
+          <ExchangePayBox
+            invoiceId={invoice.id}
+            token={invoice.pay_token}
+            receiver={invoice.receiver || ''}
+            destinationTag={invoice.destination_tag}
+            xrpAmount={Number(invoice.xrpAmount) || null}
+            onPaid={() => setLocalStatus('paid_fee_due')}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }
