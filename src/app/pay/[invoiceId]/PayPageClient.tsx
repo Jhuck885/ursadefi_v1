@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import PayInvoiceButton from '@/components/invoice/PayInvoiceButton';
 import type { Invoice } from '@/types';
-import { readAndStripPayToken } from '@/lib/pay-link';
+import { readAndStripPayToken, qtyText } from '@/lib/pay-link';
 
 type View = {
   id: string;
@@ -20,7 +20,8 @@ type View = {
   total: number | null;
 };
 
-const usd = (n: number | null | undefined) => (n == null ? '—' : `$${n.toFixed(2)}`);
+const usd = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? '—' : `$${n.toFixed(2)}`);
+
 
 export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
   const [token, setToken] = useState<string | null>(null);
@@ -75,7 +76,10 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
   return (
     <main className="max-w-xl mx-auto px-4 py-10">
       <h1 className="text-2xl font-semibold mb-1">Pay invoice</h1>
-      <p className="text-xs text-[var(--text-muted)] mb-6 break-all">{invoiceId}</p>
+      <p className="text-xs text-[var(--text-muted)] mb-2 break-all">{invoiceId}</p>
+      <p className="text-xs text-[var(--text-muted)] mb-6">
+        This link is private. Don&apos;t share or post it: anyone with it can view and pay this invoice.
+      </p>
 
       {err && <div className="rounded-xl border border-red-900/50 p-4 text-sm text-red-400">{err}</div>}
       {!err && !view && <div className="text-sm text-[var(--text-muted)]">Loading…</div>}
@@ -98,7 +102,7 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
               {view.items.map((i, k) => (
                 <tr key={k} className="border-t border-[var(--border-color)]">
                   <td className="py-2">{i.desc || 'Item'}</td>
-                  <td className="py-2 text-right">{i.qty} × {usd(i.price)}</td>
+                  <td className="py-2 text-right">{qtyText(i.qty)} × {usd(i.price)}</td>
                 </tr>
               ))}
               <tr className="border-t border-[var(--border-color)]"><td className="py-2">Subtotal</td><td className="py-2 text-right">{usd(view.subtotal)}</td></tr>

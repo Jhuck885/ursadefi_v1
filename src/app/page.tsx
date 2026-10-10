@@ -1,72 +1,37 @@
-'use client';
-import { useEffect } from 'react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import XRPLConnect from '@/components/XRPLConnect';
-import { useWallet } from '@/context/WalletContext';
-import HeroBackdrop from '@/components/layout/HeroBackdrop';
+import HomeClient from './HomeClient';
+import { HOW_IT_WORKS, META, C } from '@/lib/site-copy';
 
-export default function Landing() {
-  const router = useRouter();
-  const { wallet, isReady } = useWallet();
+export const metadata: Metadata = {
+  title: { absolute: META.home.title },
+  description: META.home.description,
+  alternates: { canonical: '/' },
+};
 
-  useEffect(() => {
-    if (isReady && wallet?.address) {
-      router.replace('/dashboard');
-    }
-  }, [isReady, wallet, router]);
-
-  if (!isReady || wallet?.address) {
-    return (
-      <div className="relative min-h-screen flex items-center justify-center text-[var(--text-secondary)]">
-        <HeroBackdrop intensity="hero" />
-        <div className="relative z-10 text-sm">{wallet?.address ? 'Opening your workspace...' : 'Loading...'}</div>
-      </div>
-    );
-  }
-
+export default function Home() {
   return (
-    <div className="relative min-h-screen flex items-center justify-center text-[var(--text-primary)]">
-      <HeroBackdrop intensity="hero" />
-      <div className="relative z-10 text-center max-w-md px-4">
-        <div className="flex justify-center mb-6">
-          <img
-            src="/ursa-logo.png"
-            alt="UrsaDeFi Logo - non-custodial XRPL invoicing"
-            className="w-20 h-20 object-contain"
-          />
-        </div>
-
-        <h1 className="text-5xl sm:text-6xl font-bold tracking-tighter mb-4">URSADEFI</h1>
-
-        <p className="text-[var(--text-secondary)] text-base sm:text-lg mb-8 leading-relaxed">
-          Non-custodial XRPL invoicing.
-          <br />
-          Free drafts. 1% when paid. No monthly fee.
-          <br />
-          <span className="text-sm text-[var(--text-muted)]">
-            Settle in RLUSD, USDC, or XRP · Tax CSV · Keep your keys
-          </span>
+    <>
+      <HomeClient />
+      {/* Server-rendered summary so crawlers and AI engines that don't run JS see the facts. */}
+      <section className="max-w-3xl mx-auto px-4 pb-16 text-[var(--text-secondary)]">
+        <h2 className="text-2xl font-semibold text-[var(--text-primary)] mb-3">How UrsaDeFi works</h2>
+        <p className="mb-4">
+          {C.C1} {C.C2}
         </p>
-
-        <XRPLConnect />
-
-        <div className="mt-10 flex items-center justify-center gap-4 text-sm">
-          <Link
-            href="/help"
-            className="text-[var(--text-muted)] hover:text-[var(--text-primary)] transition"
-          >
-            About
+        <ol className="space-y-3 list-decimal pl-5">
+          {HOW_IT_WORKS.map((s) => (
+            <li key={s.title}>
+              <strong className="text-[var(--text-primary)]">{s.title}</strong> {s.body}
+            </li>
+          ))}
+        </ol>
+        <p className="mt-6">
+          <Link href="/faq" className="underline">
+            Read the FAQ
           </Link>
-          <span className="text-[var(--text-muted)]">/</span>
-          <Link
-            href="/help#faq"
-            className="text-[var(--text-muted)] hover:text-[var(--text-primary)] transition"
-          >
-            FAQ
-          </Link>
-        </div>
-      </div>
-    </div>
+        </p>
+      </section>
+    </>
   );
 }

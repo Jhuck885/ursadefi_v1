@@ -21,3 +21,6 @@ export function readAndStripPayToken(w: { location: { hash: string; pathname: st
   if (w.location.hash) w.history.replaceState(null, '', w.location.pathname + w.location.search);
   return t;
 }
+
+/** #18 nit: never render NaN/null for a bad stored quantity. */
+export const qtyText = (q: unknown) => (typeof q === 'number' && Number.isFinite(q) && q >= 0 ? String(q) : '—');

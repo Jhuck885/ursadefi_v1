@@ -575,7 +575,7 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
             </div>
             <div className="flex justify-between text-[var(--text-secondary)]">
               <span>
-                Platform fee ({PLATFORM_FEE_PERCENT_LABEL}) — paid by you on activate
+                Platform fee ({PLATFORM_FEE_PERCENT_LABEL}) — included in the client total; you send it to UrsaDeFi after your client pays
               </span>
               <span className="text-[var(--text-primary)] font-medium">${platformFee.toFixed(2)}</span>
             </div>
