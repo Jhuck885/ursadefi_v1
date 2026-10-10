@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { RLUSD_CURRENCY_HEX, RLUSD_ISSUER } from '../stablecoins';
 vi.mock('server-only', () => ({}));
 const TOK = 'a'.repeat(64);
 process.env.XUMM_API_KEY = 'test-key';
@@ -151,6 +152,33 @@ describe('pay routes use server-loaded amounts', () => {
     const memo = JSON.stringify(create.mock.calls[0][0]);
     expect(memo).not.toContain(Buffer.from(B).toString('hex').toUpperCase().slice(0, 20));
   });
+  it('pay-fee: USDC, junk or missing feeAsset means RLUSD for the DB-quoted fee', async () => {
+    sessionWallet = A;
+    const { POST } = await import('../../app/api/xaman/pay-fee/route');
+    for (const extra of [{ feeAsset: 'USDC' }, { feeAsset: 'DOGE' }, { feeAsset: 42 }, {}, { invoice: { id: 'INV-FEE', currency: 'XRP', settlementAsset: 'USDC' } }]) {
+      create.mockClear();
+      const res = await POST(post('/api/xaman/pay-fee', { invoice: { id: 'INV-FEE', currency: 'USDC' }, ...extra }));
+      expect(res.status).toBe(200);
+      const call = create.mock.calls[0][0];
+      expect(call.txjson.Amount).toMatchObject({ currency: RLUSD_CURRENCY_HEX, issuer: RLUSD_ISSUER });
+      expect(Number(call.txjson.Amount.value)).toBe(1);
+      expect(call.custom_meta.blob).toMatchObject({ kind: 'platform-fee', invoiceId: 'INV-FEE', asset: 'RLUSD', feeCents: 100 });
+    }
+  });
+  it('pay-fee: XRP is priced on the server from the stored fee; body amounts ignored', async () => {
+    sessionWallet = A;
+    xrpUsd = 0.5;
+    const { POST } = await import('../../app/api/xaman/pay-fee/route');
+    const res = await POST(post('/api/xaman/pay-fee', { feeAsset: 'xrp', amount: '1', drops: 1, invoice: { id: 'INV-FEE', subtotal: 1e6, feeUsd: 0.01 } }));
+    expect(res.status).toBe(200);
+    const call = create.mock.calls[0][0];
+    expect(call.txjson.Amount).toBe('2000000'); // $1.00 fee / $0.50 = 2 XRP
+    expect(call.txjson.Destination).not.toBe(A);
+    expect(call.custom_meta.blob).toMatchObject({ asset: 'XRP', drops: 2_000_000, feeCents: 100 });
+    expect(Math.abs(call.custom_meta.blob.quotedAt - Date.now())).toBeLessThan(5000);
+    expect(call.options.expire).toBe(10);
+    expect((await res.json()).feeXrp).toBe(2);
+  });
   it('pay-fee: $25 minimum enforced from DB row', async () => {
     sessionWallet = A;
     const { POST } = await import('../../app/api/xaman/pay-fee/route');
@@ -215,12 +243,13 @@ describe('pay routes use server-loaded amounts', () => {
     res = await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-A', payToken: TOK, assetId: 'XRP' }));
     expect(res.status).toBe(409);
   });
-  it('pay-fee: XRP refused without a live price (no 0.4 fallback)', async () => {
+  it('pay-fee: XRP with no fresh price is refused with a clear error', async () => {
     sessionWallet = A;
     xrpUsd = null;
     const { POST } = await import('../../app/api/xaman/pay-fee/route');
-    const res = await POST(post('/api/xaman/pay-fee', { invoice: { id: 'INV-FEE', currency: 'XRP' } }));
+    const res = await POST(post('/api/xaman/pay-fee', { feeAsset: 'XRP', invoice: { id: 'INV-FEE' } }));
     expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(/XRP price is unavailable/);
     expect(create).not.toHaveBeenCalled();
   });
   it('pay-fee: status checked', async () => {

@@ -105,7 +105,7 @@ const FEE_RX = 'rFeeReceiverXXXXXXXXXXXXXXXXXXXX';
 vi.mock('@/lib/constants', async () => ({ ...(await import('../constants')), PLATFORM_FEE_RECEIVER: 'rFeeReceiverXXXXXXXXXXXXXXXXXXXX' }));
 
 import { LEGACY_DEMO_WALLET_ADDRESS } from '../demo';
-import { RLUSD_CURRENCY_HEX, RLUSD_ISSUER } from '../stablecoins';
+import { RLUSD_CURRENCY_HEX, RLUSD_ISSUER, USDC_CURRENCY_HEX, USDC_ISSUER } from '../stablecoins';
 import { canOwnerTransition } from '../dal/transitions';
 import { invoiceQuote } from '../dal/pay-math';
 import { verifyLedgerTx, txidFromPayload } from '../dal/verify-payload';
@@ -416,8 +416,11 @@ describe('server-verified payment (verify-payment)', () => {
 
 describe('platform fee cannot be charged twice', () => {
   const U = '11111111-2222-3333-4444-555555555555';
-  const feePayload = (over: any = {}) =>
-    payload({ dest: FEE_RX, value: '1', memoType: 'platform-fee', memo: 'INV-AFEE', ...over });
+  const quote = (over: any = {}) => ({ kind: 'platform-fee', invoiceId: over.memo ?? 'INV-AFEE', asset: 'RLUSD', feeCents: 100, quotedAt: Date.now(), ...(over.quote ?? {}) });
+  const feePayload = (over: any = {}) => ({
+    ...payload({ dest: FEE_RX, value: '1', memoType: 'platform-fee', memo: 'INV-AFEE', ...over }),
+    custom_meta: { blob: quote(over) },
+  });
   it('resolve-fee verifies server-side, settles, then pay-fee refuses', async () => {
     sessionWallet = A;
     const rf = await import('../../app/api/xaman/resolve-fee/route');
@@ -468,6 +471,96 @@ describe('platform fee cannot be charged twice', () => {
     xamanPayload = feePayload();
     expect((await rf.POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-AFEE', payToken: TOK }) as any)).status).toBe(200);
     expect(T.invoices.find((r) => r.id === 'INV-AFEE')).toMatchObject({ status: 'settled', fee_tx_hash: TXID });
+  });
+});
+
+describe('resolve-fee checks the quoted fee asset', () => {
+  const U = '11111111-2222-3333-4444-555555555555';
+  const blob = (q: any = {}) => ({ kind: 'platform-fee', invoiceId: 'INV-AFEE', asset: 'RLUSD', feeCents: 100, quotedAt: Date.now(), ...q });
+  const run = async (ledgerOver: any, q: any = {}) => {
+    sessionWallet = A;
+    const x: any = payload({ dest: FEE_RX, value: '1', memoType: 'platform-fee', memo: 'INV-AFEE', ...ledgerOver });
+    x.response.resolved_at = new Date().toISOString(); // signed just now
+    xamanPayload = { ...x, custom_meta: { blob: blob(q) } };
+    const rf = await import('../../app/api/xaman/resolve-fee/route');
+    const res = await rf.POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-AFEE', payToken: TOK }) as any);
+    return { status: res.status, body: await res.json(), row: T.invoices.find((r) => r.id === 'INV-AFEE')! };
+  };
+  it('exact mainnet RLUSD passes and records the asset', async () => {
+    missingFeeCol = false;
+    const r = await run({});
+    expect(r.status).toBe(200);
+    expect(r.body.asset).toBe('RLUSD');
+    expect(r.row).toMatchObject({ status: 'settled', fee_asset: 'RLUSD' });
+  });
+  it('USDC is refused even for the right value', async () => {
+    const r = await run({ delivered: { currency: USDC_CURRENCY_HEX, issuer: USDC_ISSUER, value: '1' } });
+    expect(r.status).toBe(422);
+    expect(r.body.reason).toBe('wrong currency or issuer');
+    expect(r.row.status).toBe('paid_fee_due');
+  });
+  it('RLUSD code from the wrong issuer is refused', async () => {
+    const r = await run({ delivered: { currency: RLUSD_CURRENCY_HEX, issuer: 'rEvilIssuerXXXXXXXXXXXXXXXXXXXXXXX', value: '1' } });
+    expect(r.body.reason).toBe('wrong currency or issuer');
+  });
+  it('RLUSD one cent short is underpaid', async () => {
+    const r = await run({ delivered: { currency: RLUSD_CURRENCY_HEX, issuer: RLUSD_ISSUER, value: '0.99' } });
+    expect(r.body.reason).toBe('underpaid');
+  });
+  it('XRP at or above the quoted drops passes; below is underpaid; no loose tolerance', async () => {
+    expect((await run({ delivered: '2000000' }, { asset: 'XRP', drops: 2_000_000 })).body.asset).toBe('XRP');
+  });
+  it('XRP one drop below the quote is underpaid', async () => {
+    const r = await run({ delivered: '1999999' }, { asset: 'XRP', drops: 2_000_000 });
+    expect(r.body.reason).toBe('underpaid');
+    expect(r.row.status).toBe('paid_fee_due');
+  });
+  // XRP quote age is measured at signing. Quote made 60 min ago, checked now.
+  const xrpAt = async (signedMinAfterQuote: number | null, where: 'xaman' | 'iso' | 'ripple') => {
+    const quotedAt = Date.now() - 60 * 60_000;
+    const signedAt = signedMinAfterQuote === null ? null : quotedAt + signedMinAfterQuote * 60_000;
+    sessionWallet = A;
+    const l: any = ledger({ dest: FEE_RX, value: '1', memoType: 'platform-fee', memo: 'INV-AFEE', delivered: '2000000' });
+    if (signedAt !== null && where === 'iso') l.close_time_iso = new Date(signedAt).toISOString();
+    if (signedAt !== null && where === 'ripple') l.close_time = Math.floor(signedAt / 1000) - 946684800;
+    ledgerTx = l;
+    const x: any = xaman(true);
+    if (signedAt !== null && where === 'xaman') x.response.resolved_at = new Date(signedAt).toISOString();
+    xamanPayload = { ...x, custom_meta: { blob: blob({ asset: 'XRP', drops: 2_000_000, quotedAt }) } };
+    const rf = await import('../../app/api/xaman/resolve-fee/route');
+    const res = await rf.POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-AFEE', payToken: TOK }) as any);
+    return { status: res.status, body: await res.json(), row: T.invoices.find((r) => r.id === 'INV-AFEE')! };
+  };
+  it('XRP signed 9 min after the quote and checked 60 min later passes (Xaman resolved_at)', async () => {
+    expect((await xrpAt(9, 'xaman')).status).toBe(200);
+  });
+  it('XRP signing time can come from ledger close_time_iso or Ripple-epoch close_time', async () => {
+    expect((await xrpAt(9, 'iso')).status).toBe(200);
+  });
+  it('XRP signed at 9 min via Ripple-epoch close_time passes', async () => {
+    expect((await xrpAt(9, 'ripple')).status).toBe(200);
+  });
+  it('XRP signed 16 min after the quote is refused as stale', async () => {
+    const r = await xrpAt(16, 'xaman');
+    expect(r.status).toBe(409);
+    expect(r.body.error).toMatch(/fresh quote/);
+    expect(r.row.status).toBe('paid_fee_due');
+  });
+  it('XRP with no signing time available fails closed', async () => {
+    const r = await xrpAt(null, 'xaman');
+    expect(r.status).toBe(409);
+    expect(r.row.status).toBe('paid_fee_due');
+  });
+  it('an old RLUSD quote still settles (no price involved)', async () => {
+    expect((await run({}, { quotedAt: Date.now() - 60 * 60_000 })).status).toBe(200);
+  });
+  it('XRP sent against an RLUSD quote is refused', async () => {
+    expect((await run({ delivered: '99000000' })).body.reason).toBe('wrong currency or issuer');
+  });
+  it('a payload without a matching server quote is refused', async () => {
+    expect((await run({}, { invoiceId: 'INV-OTHER' })).status).toBe(422);
+    expect((await run({}, { asset: 'USDC' })).status).toBe(422);
+    expect((await run({}, { feeCents: 1 })).status).toBe(422);
   });
 });
 

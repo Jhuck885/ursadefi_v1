@@ -410,13 +410,15 @@ export async function isFeePaid(id: string, status?: string | null): Promise<boo
  * Server-verified fee payment for the session owner: status -> settled (minted stays minted),
  * fee_paid_at + fee_tx_hash (UNIQUE) set. Optional columns are skipped if 0003 isn't applied yet.
  */
-export async function markFeePaidVerified(wallet: string, row: InvoiceRow, txid: string): Promise<void> {
+export async function markFeePaidVerified(wallet: string, row: InvoiceRow, txid: string, feeAsset?: 'RLUSD' | 'XRP'): Promise<void> {
   const s = String(row.status || '').toLowerCase();
   const core: Record<string, unknown> = s === 'minted' ? {} : { status: 'settled' };
   const optional = { fee_paid_at: new Date().toISOString(), fee_tx_hash: txid };
   const run = (patch: Record<string, unknown>) =>
     db().from('invoices').update(patch).eq('id', row.id).eq('wallet_address', wallet).select('id');
-  let { data, error } = await run({ ...core, ...optional });
+  // fee_asset (0009, optional): record which asset paid. Without the column, fall back to the old patch.
+  let { data, error } = await run(feeAsset ? { ...core, ...optional, fee_asset: feeAsset } : { ...core, ...optional });
+  if (feeAsset && error && isMissingCol(error)) ({ data, error } = await run({ ...core, ...optional }));
   if (error && isMissingCol(error)) {
     if (Object.keys(core).length === 0) return; // minted, columns missing: nothing to record until 0003
     ({ data, error } = await run(core));

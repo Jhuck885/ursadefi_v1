@@ -36,7 +36,7 @@ export interface PlatformFeeMemoData {
   wallet: string;
   /** Fee amount exactly as sent on ledger, decimal string, in fee_currency units */
   fee_amount: string;
-  /** Currency the fee Payment actually settles in: RLUSD | USDC | XRP */
+  /** Currency the fee Payment actually settles in: RLUSD | XRP */
   fee_currency: string;
   /** ISO 8601 UTC time the fee payload was built (not ledger close time) */
   timestamp: string;
@@ -74,7 +74,7 @@ export function fromMemoHex(hex: string): string {
 /**
  * Decimal string of an XRPL Payment Amount, in the asset's own units.
  * - XRP: Amount is a drops string → exact decimal XRP (no float math).
- * - Issued (RLUSD/USDC): Amount.value is already the decimal string.
+ * - Issued (RLUSD): Amount.value is already the decimal string.
  */
 export function xrplAmountToDecimal(
   amount: string | { value: string }
@@ -94,7 +94,7 @@ export interface BuildFeeMemoInput {
   wallet: string;
   /** The exact Amount placed in the fee Payment txjson */
   amount: string | { value: string };
-  /** Settlement asset symbol of that Payment (RLUSD | USDC | XRP) */
+  /** Settlement asset symbol of that Payment (RLUSD | XRP) */
   currency: string;
   /** Defaults to now */
   at?: Date;

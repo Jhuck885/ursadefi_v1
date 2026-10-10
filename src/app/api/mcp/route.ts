@@ -51,6 +51,8 @@ export async function POST(request: NextRequest) {
           platform_fee_min_usd: null,
           min_invoice_usd: MIN_INVOICE_AMOUNT_USD,
           fee_when: 'client_paid',
+          fee_assets: ['RLUSD', 'XRP'],
+          default_fee_asset: 'RLUSD',
           unlock_on_settled: ['tax_csv', 'mint_nft'],
           tax_regions: ['US', 'Europe', 'Japan'],
           default_settlement_asset: DEFAULT_ASSET,

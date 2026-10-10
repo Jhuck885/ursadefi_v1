@@ -15,7 +15,7 @@ export const C = {
   C5: 'The platform fee is 1% of the service amount, rounded to the cent, with no minimum fee.',
   C6: 'Invoices start at $25 of service amount.',
   C7: 'Your client pays the invoice total, which is the service amount plus the 1% fee.',
-  C8: 'After your client pays, you send the 1% fee to UrsaDeFi as a separate XRPL payment, signed in Xaman.',
+  C8: 'After your client pays, you send the 1% fee to UrsaDeFi as a separate XRPL payment, signed in Xaman, in RLUSD (default) or XRP.',
   C9: "Client payments go wallet to wallet on the XRP Ledger. You sign in Xaman. UrsaDeFi doesn't receive your keys.",
   C12: 'If your client pays in XRP, the XRP amount is based on a live XRP/USD price.',
   C13: 'To receive RLUSD or USDC, your wallet needs a trust line for that token.',
@@ -47,7 +47,7 @@ export const HOW_IT_WORKS: { title: string; body: string }[] = [
   },
   {
     title: 'Settle the 1% fee.',
-    body: 'After your client pays, you send the 1% fee to UrsaDeFi as a separate XRPL payment, signed in Xaman. The platform fee is 1% of the service amount, rounded to the cent, with no minimum fee.',
+    body: 'After your client pays, you send the 1% fee to UrsaDeFi as a separate XRPL payment, signed in Xaman, in RLUSD (default) or XRP. The platform fee is 1% of the service amount, rounded to the cent, with no minimum fee.',
   },
 ];
 
@@ -81,7 +81,7 @@ export const FAQ: { q: string; lead: string; rest: string }[] = [
   {
     q: 'Who pays the 1% fee?',
     lead: 'Your client pays the invoice total, which is the service amount plus the 1% fee.',
-    rest: 'After your client pays, you send the 1% fee to UrsaDeFi as a separate XRPL payment, signed in Xaman. For example, on a $100 service amount your client pays $101.00, and you then send the $1.00 fee. The fee is paid in RLUSD by default.',
+    rest: 'After your client pays, you send the 1% fee to UrsaDeFi as a separate XRPL payment, signed in Xaman, in RLUSD (default) or XRP. For example, on a $100 service amount your client pays $101.00, and you then send the $1.00 fee. You pay the fee in RLUSD (the default) or in XRP at the live price; USDC is not accepted for the fee.',
   },
   {
     q: 'Is there a minimum invoice amount?',

@@ -3,16 +3,20 @@ import { getXumm } from '@/lib/xaman.server';
 import { PLATFORM_FEE_RECEIVER } from '@/lib/constants';
 import { assertSameOrigin } from '@/lib/session';
 import { getOwnedInvoice, isFeePaid } from '@/lib/dal/invoices';
-import { feeQuote, xrpForUsd } from '@/lib/dal/pay-math';
-import { getXrpUsd } from '@/lib/xrp-price';
+import { feeQuote } from '@/lib/dal/pay-math';
 import { errorStatus } from '@/lib/dal/core';
-import { getAsset, toXrplAmount, type AssetId } from '@/lib/stablecoins';
+import { getAsset, toXrplAmount } from '@/lib/stablecoins';
 import { buildFeeMemo } from '@/lib/fee-memo';
+import { getXrpUsd } from '@/lib/xrp-price';
+import { encodeFeeQuote, feeAssetFrom, feeDrops, FEE_PAYLOAD_EXPIRE_MIN } from '@/lib/fee-quote';
 
 
 /**
- * Platform fee is collected in the same unit the invoice settled in.
- * Default: RLUSD (1:1 with invoice USD). XRP only if the invoice currency is XRP.
+ * Platform fee: paid in RLUSD (default, 1:1 with the stored USD fee) or XRP (at the server's
+ * live price). The request may only pick the asset from that whitelist via `feeAsset`;
+ * anything else means RLUSD. Amount, destination and memo come only from the server: the
+ * stored invoice owned by the session wallet, the live price and server constants.
+ * The quote is stored in the Xaman payload's custom_meta so resolve-fee can verify against it.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -53,23 +57,28 @@ export async function POST(request: NextRequest) {
     }
     const feeUsd = quote.feeUsd;
 
-    const assetId = String(invoice.currency || invoice.settlementAsset || 'RLUSD').toUpperCase() as AssetId;
-    const asset = getAsset(assetId === 'XRP' ? 'XRP' : assetId === 'USDC' ? 'USDC' : 'RLUSD');
+    const feeCents = Math.round(feeUsd * 100);
+
+    // Only the asset choice comes from the request, and only from {RLUSD, XRP}.
+    const feeAsset = feeAssetFrom(body?.feeAsset);
+    const asset = getAsset(feeAsset);
 
     let xrplAmount: string | { currency: string; issuer: string; value: string };
     let feeDisplay: string;
-
-    if (asset.id === 'XRP') {
-      // Live price only; no fixed fallback. Refuse when no trustworthy rate is available.
-      const x = xrpForUsd(feeUsd, await getXrpUsd());
-      if (!x.ok) {
-        return NextResponse.json({ error: x.error }, { status: 409 });
+    let drops: number | undefined;
+    if (feeAsset === 'XRP') {
+      const d = feeDrops(feeCents, await getXrpUsd());
+      if (d === null) {
+        return NextResponse.json(
+          { error: 'XRP price is unavailable right now. Pay the fee in RLUSD, or try XRP again in a minute.' },
+          { status: 409 }
+        );
       }
-      const feeXrp = x.xrp;
-      xrplAmount = toXrplAmount('XRP', feeXrp) as string;
-      feeDisplay = `${feeXrp} XRP`;
+      drops = d;
+      xrplAmount = String(d);
+      feeDisplay = `${(d / 1e6).toFixed(6)} XRP`;
     } else {
-      xrplAmount = toXrplAmount(asset.id, feeUsd) as any;
+      xrplAmount = toXrplAmount('RLUSD', feeUsd) as { currency: string; issuer: string; value: string };
       feeDisplay = `${feeUsd.toFixed(2)} ${asset.symbol}`;
     }
 
@@ -110,7 +119,10 @@ export async function POST(request: NextRequest) {
             feeMemo,
           ],
         },
-        options: { submit: true },
+        options: { submit: true, expire: FEE_PAYLOAD_EXPIRE_MIN },
+        custom_meta: {
+          blob: encodeFeeQuote({ kind: 'platform-fee', invoiceId: String(owned.row.id), asset: feeAsset, feeCents, quotedAt: Date.now(), ...(drops ? { drops } : {}) }),
+        },
       });
     } catch (xummErr: any) {
       console.error('Xumm payload.create failed:', xummErr);
@@ -133,7 +145,7 @@ export async function POST(request: NextRequest) {
     if (!payload?.uuid) {
       return NextResponse.json(
         {
-          error: 'Xaman returned empty payload. Fee destination may need an RLUSD/USDC trustline.',
+          error: 'Xaman returned empty payload. Fee destination may need an RLUSD trustline.',
           destination: PLATFORM_FEE_RECEIVER,
           feeUsd,
           asset: asset.symbol,
@@ -148,6 +160,7 @@ export async function POST(request: NextRequest) {
       qr: payload.refs?.qr_png,
       feeUsd,
       asset: asset.symbol,
+      ...(drops ? { feeXrp: drops / 1e6 } : {}),
       destination: PLATFORM_FEE_RECEIVER,
       message: `Pay platform fee of ${feeDisplay}`,
     });

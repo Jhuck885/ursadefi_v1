@@ -249,7 +249,7 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
       const res = await fetch('/api/xaman/pay-fee', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ invoice }),
+        body: JSON.stringify({ invoice: { id: invoice.id }, feeAsset: 'RLUSD' }),
       });
 
       const data = await res.json();

@@ -67,6 +67,14 @@ export interface LedgerExpect {
   notBeforeMs?: number | null;
   /** Locked XRP amount (invoices.xrp_amount). Tag-path XRP: delivered >= this; price check only if absent. */
   lockedXrp?: number | null;
+  /**
+   * Platform fee: the one asset the server quoted for this payload. When set, any other asset
+   * (including USDC) is refused. RLUSD must be the mainnet RLUSD issuer and currency code;
+   * XRP must be native drops >= minDrops (the server's quote), with no price tolerance.
+   */
+  asset?: 'RLUSD' | 'XRP';
+  /** Server-quoted XRP drops for asset XRP. */
+  minDrops?: number;
 }
 
 /** Ledger close time in ms: close_time_iso, else `date` (Ripple epoch seconds). null if unknown. */
@@ -110,6 +118,7 @@ export function verifyLedgerTx(r: Record<string, any> | null | undefined, e: Led
 
   const d = meta.delivered_amount;
   if (d === undefined || d === null || d === 'unavailable') return { ok: false, reason: 'delivered amount unavailable' };
+  if (e.asset) return verifyQuotedAsset(d, e);
   if (typeof d === 'string') {
     // XRP delivered_amount must be an integer drops string; "unavailable" or anything else is rejected.
     if (!/^[0-9]{1,17}$/.test(d)) return { ok: false, reason: 'delivered amount not a valid XRP amount' };
@@ -144,6 +153,30 @@ export function verifyLedgerTx(r: Record<string, any> | null | undefined, e: Led
   if (got < want) return { ok: false, reason: 'underpaid' };
   if (got !== want && !e.allowOverpay) return { ok: false, reason: 'wrong delivered amount' };
   return { ok: true, txid: e.txid.toUpperCase(), asset };
+}
+
+/** Platform-fee check against the server's quote for one asset. */
+function verifyQuotedAsset(d: unknown, e: LedgerExpect): Verdict {
+  const txid = e.txid.toUpperCase();
+  if (e.asset === 'XRP') {
+    if (typeof d !== 'string') return { ok: false, reason: 'wrong currency or issuer' };
+    if (!/^[0-9]{1,17}$/.test(d)) return { ok: false, reason: 'delivered amount not a valid XRP amount' };
+    const min = Number(e.minDrops);
+    if (!Number.isInteger(min) || min <= 0) return { ok: false, reason: 'no XRP quote' };
+    return Number(d) >= min ? { ok: true, txid, asset: 'XRP' } : { ok: false, reason: 'underpaid' };
+  }
+  if (e.asset !== 'RLUSD') return { ok: false, reason: 'wrong currency or issuer' };
+  const o = d as Record<string, unknown>;
+  if (!o || typeof o !== 'object' || Array.isArray(o) || typeof o.value !== 'string' || typeof o.currency !== 'string' || typeof o.issuer !== 'string') {
+    return { ok: false, reason: 'wrong currency or issuer' };
+  }
+  if (String(o.currency).toUpperCase() !== RLUSD_CURRENCY_HEX || o.issuer !== RLUSD_ISSUER) return { ok: false, reason: 'wrong currency or issuer' };
+  const got = toCents(o.value);
+  const want = toCents(Math.round(e.usd * 100) / 100);
+  if (got === null || want === null) return { ok: false, reason: 'wrong delivered amount' };
+  if (got < want) return { ok: false, reason: 'underpaid' };
+  if (got !== want) return { ok: false, reason: 'wrong delivered amount' };
+  return { ok: true, txid, asset: 'RLUSD' };
 }
 
 /** Does this verdict need a live XRP price? (delivered in drops) */
