@@ -89,7 +89,7 @@ vi.mock('xumm-sdk', () => ({ XummSdk: class { payload = { create, get: async () 
 vi.mock('@/lib/auth-store', () => ({
   AuthStoreUnavailable: class extends Error {},
   clientIp: () => '1.2.3.4',
-  consumeAttempt: async () => ({ ok: true, retryAfterSec: 0 }),
+  consumeAttempt: async (k: string) => ((globalThis as any).__rlKeys ??= []).push(k) && ((globalThis as any).__rlBlock ? { ok: false, retryAfterSec: 1800 } : { ok: true, retryAfterSec: 0 }),
   hasRecentKey: async () => false,
   markKey: async () => {},
 }));
@@ -658,5 +658,55 @@ describe('settled -> minted only when fee_paid_at is set', () => {
       ledgerTx = mintTx({ memo: U2 });
       expect((await patch({ status: 'minted', xrpl_tx_hash: TXID })).status).toBe(400);
     }
+  });
+});
+
+describe('public payer view /api/pay/invoice', () => {
+  const call = async (body: Record<string, any>) => {
+    const { POST } = await import('../../app/api/pay/invoice/route');
+    return POST(req('POST', '/x', body) as any);
+  };
+  it('id + token -> payer-safe fields only', async () => {
+    T.invoices.find((r) => r.id === 'INV-B')!.from_name = 'Bob LLC';
+    const res = await call({ invoiceId: 'INV-B', token: TOK });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Referrer-Policy')).toBe('no-referrer');
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    const { invoice } = await res.json();
+    expect(Object.keys(invoice).sort()).toEqual(['currency', 'description', 'dueDate', 'fee', 'id', 'items', 'payable', 'payee', 'receiver', 'status', 'subtotal', 'total']);
+    expect(invoice).toMatchObject({ id: 'INV-B', payee: 'Bob LLC', status: 'sent', payable: true, currency: 'USD', subtotal: 40, fee: 0.4, total: 40.4 });
+    expect(JSON.stringify(invoice)).not.toContain(TOK);
+    expect(JSON.stringify(invoice)).not.toContain('wallet_address');
+  });
+  it('wrong / missing / short token or unknown id -> 404 (same response)', async () => {
+    const bodies = [{ invoiceId: 'INV-B', token: 'b'.repeat(64) }, { invoiceId: 'INV-B' }, { invoiceId: 'INV-B', token: TOK.slice(2) }, { invoiceId: 'INV-NOPE', token: TOK }, { token: TOK }];
+    const texts = new Set<string>();
+    for (const b of bodies) {
+      const r = await call(b);
+      expect(r.status).toBe(404);
+      texts.add(await r.text());
+    }
+    expect(texts.size).toBe(1);
+  });
+  it('token in the query string is ignored (body only)', async () => {
+    const { POST } = await import('../../app/api/pay/invoice/route');
+    const r = await POST(req('POST', `/x?t=${TOK}`, { invoiceId: 'INV-B' }) as any);
+    expect(r.status).toBe(404);
+  });
+  it('cross-site -> 403; rate limited per IP -> 429', async () => {
+    originOk = false;
+    expect((await call({ invoiceId: 'INV-B', token: TOK })).status).toBe(403);
+    originOk = true;
+    (globalThis as any).__rlKeys = [];
+    (globalThis as any).__rlBlock = true;
+    const r = await call({ invoiceId: 'INV-B', token: TOK });
+    (globalThis as any).__rlBlock = false;
+    expect(r.status).toBe(429);
+    expect((globalThis as any).__rlKeys).toEqual(['pay-view:1.2.3.4']);
+  });
+  it('non-payable invoice is shown but payable=false', async () => {
+    T.invoices.find((r) => r.id === 'INV-B')!.status = 'paid_fee_due';
+    const { invoice } = await (await call({ invoiceId: 'INV-B', token: TOK })).json();
+    expect(invoice.payable).toBe(false);
   });
 });

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Invoice } from '@/types';
 import BrowserInvoicePDF from './BrowserInvoicePDF';
 import PayInvoiceButton from './PayInvoiceButton';
+import { buildPayLink } from '@/lib/pay-link';
 import { api } from '@/lib/data-client';
 import { useToast } from '@/components/ui/Toast';
 import { useWallet } from '@/context/WalletContext';
@@ -284,6 +285,18 @@ export default function InvoiceCard({ invoice }: Props) {
     }
   };
 
+  const payLink = buildPayLink(invoice.id, invoice.pay_token);
+  const canCopyPayLink = !!payLink && ['sent', 'overdue'].includes(String(localStatus || '').toLowerCase());
+  const handleCopyPayLink = async () => {
+    if (!payLink) return;
+    try {
+      await navigator.clipboard.writeText(payLink);
+      success('Pay link copied. Send it only to your client: it lets them pay this invoice.');
+    } catch {
+      error('Could not copy the pay link');
+    }
+  };
+
   const handleShareToX = () => {
     const amount = invoice.total;
     const client = invoice.to || (invoice as any).clientName || 'client';
@@ -389,6 +402,11 @@ export default function InvoiceCard({ invoice }: Props) {
             {isBurning ? 'Burning...' : localNftId ? 'Burn NFT' : 'Minted'}
           </button>
         ) : null}
+        {canCopyPayLink && (
+          <button onClick={handleCopyPayLink} className="btn-secondary text-xs px-3.5 py-1.5" title="Copy the private payment link for your client">
+            Copy pay link
+          </button>
+        )}
         <button onClick={handleShareToX} className="btn-share-x text-xs px-3.5 py-1.5">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" className="shrink-0"><path d="M18.244 2.25l-7.451 8.502L4.5 2.25H1.5l7.5 8.5L1.5 21.75h3l6.75-7.5 6.75 7.5h3l-7.5-8.5 7.5-8.5z" /></svg>
           Share to X

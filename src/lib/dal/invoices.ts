@@ -44,21 +44,65 @@ function tokenEquals(a: string, b: string): boolean {
  * Requires the invoice id AND its unguessable pay_token (0005). A wrong, missing or unset
  * token is reported as 404, same as an unknown id. Returns only the fields needed to pay.
  */
-export async function getPayableInvoice(id: unknown, payToken: unknown): Promise<InvoiceRow> {
+async function loadByPayToken(id: unknown, payToken: unknown, cols: string): Promise<Record<string, any>> {
   const token = String(payToken ?? '');
   if (!PAY_TOKEN_RX.test(token)) throw new DalError(404, 'Invoice not found');
-  const { data, error } = await db().from('invoices').select(`${COLS}, pay_token`).eq('id', cleanId(id)).maybeSingle();
+  const { data, error } = await db().from('invoices').select(`${cols}, pay_token`).eq('id', cleanId(id)).maybeSingle();
   if (error) dbFail(error); // incl. 0005 not applied: fail closed (503)
   const stored = (data as { pay_token?: string | null } | null)?.pay_token;
   if (!data || !stored || !tokenEquals(stored, token)) throw new DalError(404, 'Invoice not found');
-  const { pay_token: _omit, ...row } = data as InvoiceRow & { pay_token?: string };
-  return row as InvoiceRow;
+  const { pay_token: _omit, ...row } = data as Record<string, any>;
+  return row;
+}
+
+export async function getPayableInvoice(id: unknown, payToken: unknown): Promise<InvoiceRow> {
+  return (await loadByPayToken(id, payToken, COLS)) as InvoiceRow;
+}
+
+/** Payer-safe view of an invoice for the public /pay page. Allow-listed fields only. */
+export interface PayerView {
+  id: string;
+  status: string;
+  payable: boolean;
+  currency: 'USD';
+  payee: string;
+  receiver: string;
+  dueDate: string | null;
+  description: string | null;
+  items: { desc: string; qty: number; price: number }[];
+  subtotal: number | null;
+  fee: number | null;
+  total: number | null;
+}
+
+export async function getPayerView(id: unknown, payToken: unknown): Promise<PayerView> {
+  const r = await loadByPayToken(id, payToken, 'id, items, total, receiver, status, from_name, due_date, description');
+  const a = checkAmounts(r as InvoiceRow);
+  const status = String(r.status || '').toLowerCase();
+  return {
+    id: String(r.id),
+    status,
+    payable: isPayableStatus(status) && a.ok,
+    currency: 'USD',
+    payee: String(r.from_name || '').slice(0, 200),
+    receiver: String(r.receiver || ''),
+    dueDate: r.due_date ? String(r.due_date).slice(0, 40) : null,
+    description: r.description ? String(r.description).slice(0, 2000) : null,
+    items: (Array.isArray(r.items) ? r.items : []).slice(0, 50).map((i: any) => ({
+      desc: String(i?.desc ?? '').slice(0, 500),
+      qty: Number(i?.qty ?? 1),
+      price: Number(i?.price),
+    })),
+    subtotal: a.ok ? a.subtotal : null,
+    fee: a.ok ? a.feeCents / 100 : null,
+    total: a.ok ? a.total : null,
+  };
 }
 
 // ---------------------------------------------------------------------------
 // Owner-scoped invoice CRUD (PR B). Every query filters on the session wallet.
 // ---------------------------------------------------------------------------
-import { checkAmounts } from './pay-math';
+import { checkAmounts, isPayableStatus } from './pay-math';
 import { canOwnerTransition } from './transitions';
 import { fetchLedgerTx } from '../xrpl-tx';
 import { getXumm } from '../xaman.server';
