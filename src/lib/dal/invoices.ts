@@ -1,4 +1,5 @@
 import 'server-only';
+import { randomBytes, timingSafeEqual } from 'crypto';
 import { DalError, db, requireWallet } from './core';
 import type { InvoiceRow } from './pay-math';
 
@@ -28,15 +29,30 @@ export async function getOwnedInvoice(id: unknown): Promise<{ wallet: string; ro
   return { wallet, row: data as InvoiceRow };
 }
 
+/** New pay token: 256 random bits as 64 hex chars (same shape as the 0005 backfill). */
+export const newPayToken = () => randomBytes(32).toString('hex');
+const PAY_TOKEN_RX = /^[A-Za-z0-9_-]{32,128}$/;
+
+function tokenEquals(a: string, b: string): boolean {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
 /**
  * Invoice as seen by a payer (the client paying it, usually not signed in).
- * Read by id only; returns just the fields needed to build the payment.
+ * Requires the invoice id AND its unguessable pay_token (0005). A wrong, missing or unset
+ * token is reported as 404, same as an unknown id. Returns only the fields needed to pay.
  */
-export async function getPayableInvoice(id: unknown): Promise<InvoiceRow> {
-  const { data, error } = await db().from('invoices').select(COLS).eq('id', cleanId(id)).maybeSingle();
-  if (error) dbFail(error);
-  if (!data) throw new DalError(404, 'Invoice not found');
-  return data as InvoiceRow;
+export async function getPayableInvoice(id: unknown, payToken: unknown): Promise<InvoiceRow> {
+  const token = String(payToken ?? '');
+  if (!PAY_TOKEN_RX.test(token)) throw new DalError(404, 'Invoice not found');
+  const { data, error } = await db().from('invoices').select(`${COLS}, pay_token`).eq('id', cleanId(id)).maybeSingle();
+  if (error) dbFail(error); // incl. 0005 not applied: fail closed (503)
+  const stored = (data as { pay_token?: string | null } | null)?.pay_token;
+  if (!data || !stored || !tokenEquals(stored, token)) throw new DalError(404, 'Invoice not found');
+  const { pay_token: _omit, ...row } = data as InvoiceRow & { pay_token?: string };
+  return row as InvoiceRow;
 }
 
 // ---------------------------------------------------------------------------
@@ -44,6 +60,54 @@ export async function getPayableInvoice(id: unknown): Promise<InvoiceRow> {
 // ---------------------------------------------------------------------------
 import { checkAmounts } from './pay-math';
 import { canOwnerTransition } from './transitions';
+import { fetchLedgerTx } from '../xrpl-tx';
+import { getXumm } from '../xaman.server';
+import { txidFromPayload, verifyNftTx } from './verify-payload';
+
+export const TX_PENDING_CODE = 'TX_PENDING';
+function coded(status: 409 | 422, msg: string, code: string): DalError {
+  const e = new DalError(status, msg);
+  (e as DalError & { code?: string }).code = code;
+  return e;
+}
+
+/** txid from an explicit hash, or from a signed Xaman payload uuid (server reads Xaman). */
+async function resolveTxid(input: Record<string, any>, hashKey: string): Promise<string> {
+  const h = String(input?.[hashKey] || '').trim();
+  if (h) {
+    if (!/^[A-F0-9]{64}$/i.test(h)) throw new DalError(400, 'Invalid transaction hash');
+    return h.toUpperCase();
+  }
+  const uuid = String(input?.payload_uuid || '');
+  if (!/^[0-9a-f-]{36}$/i.test(uuid)) throw new DalError(400, 'Missing transaction hash');
+  const x = txidFromPayload((await getXumm().payload.get(uuid)) as any);
+  if (!x.ok) throw x.pending ? coded(409, 'Waiting for the Xaman signature', TX_PENDING_CODE) : new DalError(422, `Xaman: ${x.reason}`);
+  return x.txid;
+}
+
+/**
+ * minted / burned only after the NFT tx is on a validated ledger with tesSUCCESS, sent by the
+ * session wallet, for this invoice (mint memo) / this invoice's NFT (burn). Returns the NFTokenID.
+ */
+async function verifyNftChange(wallet: string, row: InvoiceRow, kind: 'mint' | 'burn', input: Record<string, any>): Promise<{ txid: string; nftokenId: string }> {
+  const txid = await resolveTxid(input, kind === 'mint' ? 'xrpl_tx_hash' : 'burn_tx_hash');
+  let stored: string | null = null;
+  if (kind === 'burn') {
+    const { data, error } = await db().from('invoices').select('nftoken_id').eq('id', row.id).eq('wallet_address', wallet).maybeSingle();
+    if (error) dbFail(error);
+    stored = (data as { nftoken_id?: string | null } | null)?.nftoken_id ?? null;
+    if (!stored) throw new DalError(409, 'No NFT on record for this invoice');
+  }
+  const v = verifyNftTx(await fetchLedgerTx(txid), {
+    txid,
+    kind,
+    wallet,
+    invoiceId: String(row.id),
+    nftokenId: kind === 'burn' ? stored : str(input?.nftoken_id, 128),
+  });
+  if (!v.ok) throw v.pending ? coded(409, `Ledger: ${v.reason}`, TX_PENDING_CODE) : new DalError(422, `Ledger check failed: ${v.reason}`);
+  return { txid: v.txid, nftokenId: v.nftokenId };
+}
 
 const MISSING_COL = new Set(['42703', 'PGRST204']);
 
@@ -116,7 +180,10 @@ export async function createMyInvoice(input: Record<string, any>): Promise<{ id:
   const a = checkAmounts({ ...row, status: 'draft' });
   if (!a.ok) throw new DalError(400, a.error);
   await assertNoUnpaidFee(wallet);
-  const { error } = await db().from('invoices').insert([row]);
+  let { error } = await db().from('invoices').insert([{ ...row, pay_token: newPayToken() }]);
+  if (error && MISSING_COL.has((error as { code?: string }).code ?? '')) {
+    ({ error } = await db().from('invoices').insert([row])); // 0005 not applied yet
+  }
   if (error) {
     if ((error as { code?: string }).code === '23505') throw new DalError(400, 'Invoice id already exists');
     dbFail(error);
@@ -164,9 +231,11 @@ export async function setMyInvoiceStatus(id: unknown, input: Record<string, any>
   }
   const optional: Record<string, unknown> = {};
   if (to === 'minted') {
-    optional.nftoken_id = str(input?.nftoken_id, 128);
-    optional.xrpl_tx_hash = str(input?.xrpl_tx_hash, 128);
+    const v = await verifyNftChange(wallet, row, 'mint', input);
+    optional.nftoken_id = v.nftokenId; // from the ledger, not the client
+    optional.xrpl_tx_hash = v.txid;
   }
+  if (to === 'burned') await verifyNftChange(wallet, row, 'burn', input);
   const core: Record<string, unknown> = { status: to };
   if (to === 'burned') core.nftoken_id = null;
   await updateOwned(wallet, row.id, core, optional);

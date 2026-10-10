@@ -51,7 +51,7 @@ export default function PayInvoiceButton({ invoice, onPaid }: Props) {
         const res = await fetch('/api/xaman/verify-payment', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ uuid, invoiceId: invoice.id }),
+          body: JSON.stringify({ uuid, invoiceId: invoice.id, payToken: invoice.pay_token }),
         });
         const d = await res.json().catch(() => ({}));
         if (d.paid) {
@@ -80,6 +80,11 @@ export default function PayInvoiceButton({ invoice, onPaid }: Props) {
       return;
     }
 
+    if (!invoice.pay_token) {
+      warning('This invoice has no payment link token yet. Refresh the invoice list and try again.');
+      return;
+    }
+
     setBusy(true);
     try {
       const check = await fetch(
@@ -101,6 +106,7 @@ export default function PayInvoiceButton({ invoice, onPaid }: Props) {
         body: JSON.stringify({
           // Server loads amount and destination from the stored invoice.
           invoiceId: invoice.id,
+          payToken: invoice.pay_token, // required: unguessable per-invoice token (0005)
           assetId,
         }),
       });

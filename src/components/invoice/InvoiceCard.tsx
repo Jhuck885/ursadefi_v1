@@ -88,8 +88,17 @@ export default function InvoiceCard({ invoice }: Props) {
     }
 
     if (!demo) {
-      const { error } = await api.setInvoiceStatus(invoice.id, 'minted', { nftoken_id: nftokenId, xrpl_tx_hash: txHash });
-      if (error) console.warn('Cloud NFT update failed', error);
+      // Server verifies the mint tx on a validated ledger; retry while it is still pending.
+      for (let i = 0; i < 10; i++) {
+        const { error, code } = await api.setInvoiceStatus(invoice.id, 'minted', { nftoken_id: nftokenId, xrpl_tx_hash: txHash });
+        if (!error) break;
+        if (code !== 'TX_PENDING') {
+          console.warn('Cloud NFT update failed', error);
+          warning(error);
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 3000));
+      }
     }
 
     window.dispatchEvent(new Event('invoices-updated'));
@@ -236,7 +245,22 @@ export default function InvoiceCard({ invoice }: Props) {
       setStatusMsg('Open Xaman and approve the burn...');
       info('Open Xaman and approve the burn');
       window.open(data.next, '_blank');
-      setTimeout(async () => {
+      // Server marks it burned only after the NFTokenBurn is validated on the ledger.
+      const uuid = String(data.uuid || '');
+      let verified = demo;
+      for (let i = 0; !demo && i < 60; i++) {
+        await new Promise((r) => setTimeout(r, 3000));
+        const { error: err, code } = await api.setInvoiceStatus(invoice.id, 'burned', { payload_uuid: uuid });
+        if (!err) {
+          verified = true;
+          break;
+        }
+        if (code !== 'TX_PENDING') {
+          warning(err);
+          break;
+        }
+      }
+      if (verified) {
         setLocalNftId(null);
         setLocalStatus('burned');
         setMintSigned(false);
@@ -247,15 +271,11 @@ export default function InvoiceCard({ invoice }: Props) {
           );
           localStorage.setItem('invoices', JSON.stringify(next));
         } catch {}
-        if (!demo) {
-          const { error } = await api.setInvoiceStatus(invoice.id, 'burned');
-          if (error) console.warn('Cloud burn update failed', error);
-        }
         window.dispatchEvent(new Event('invoices-updated'));
         success('Invoice NFT burned');
-        setStatusMsg(null);
-        setIsBurning(false);
-      }, 10000);
+      }
+      setStatusMsg(null);
+      setIsBurning(false);
     } catch (e: any) {
       console.error(e);
       setStatusMsg(null);

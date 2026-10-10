@@ -1,4 +1,5 @@
 /** Platform business rules — single source of truth */
+import { feeCents, toCents } from './money';
 
 /** Minimum invoice amount (USD), checked against the service SUBTOTAL (before platform fee) */
 export const MIN_INVOICE_AMOUNT_USD = 25;
@@ -28,9 +29,9 @@ export const PLATFORM_FEE_RECEIVER =
  */
 export function calcPlatformFee(subtotalUsd: number): number {
   const raw = Number(subtotalUsd) || 0;
-  if (raw <= 0) return 0;
-  const pct = raw * PLATFORM_FEE_RATE;
-  return parseFloat(pct.toFixed(2));
+  if (!(raw > 0)) return 0;
+  // Integer cents (round the subtotal to the cent first), then 1% half-up.
+  return feeCents(Math.round(raw * 100)) / 100;
 }
 
 /** Fee rate displayed as percent string for invoices */
@@ -43,6 +44,8 @@ export const PLATFORM_FEE_PERCENT_LABEL = '1%';
 export function validateInvoiceAmount(subtotalUsd: unknown): string | null {
   const n = typeof subtotalUsd === 'number' ? subtotalUsd : Number(subtotalUsd);
   if (!Number.isFinite(n) || n <= 0) return 'Invoice amount must be a positive number';
-  if (n < MIN_INVOICE_AMOUNT_USD) return `Minimum invoice amount is $${MIN_INVOICE_AMOUNT_USD} (service subtotal)`;
+  const c = toCents(n);
+  if (c === null) return 'Amounts must be in whole cents';
+  if (c < MIN_INVOICE_AMOUNT_USD * 100) return `Minimum invoice amount is $${MIN_INVOICE_AMOUNT_USD} (service subtotal)`;
   return null;
 }

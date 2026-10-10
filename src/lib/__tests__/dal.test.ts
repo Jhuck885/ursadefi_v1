@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('server-only', () => ({}));
+const TOK = 'a'.repeat(64);
 process.env.XUMM_API_KEY = 'test-key';
 process.env.XUMM_API_SECRET = 'test-secret';
 
@@ -67,11 +68,11 @@ beforeEach(() => {
   rlOk = true;
   xrpUsd = 2;
   invoices = [
-    { id: 'INV-FEE', wallet_address: A, items: [{ qty: 1, price: 100 }], total: 101, receiver: A, status: 'paid_fee_due' },
-    { id: 'INV-A', wallet_address: A, items: [{ qty: 1, price: 100 }], total: 101, xrp_amount: 50, receiver: A, status: 'sent' },
-    { id: 'INV-B', wallet_address: B, items: [{ qty: 1, price: 40 }], total: 40.4, receiver: B, status: 'sent' },
-    { id: 'INV-SMALL-FEE', wallet_address: A, items: [{ qty: 1, price: 10 }], total: 10.1, receiver: A, status: 'paid_fee_due' },
-    { id: 'INV-SMALL', wallet_address: A, items: [{ qty: 1, price: 10 }], total: 10.1, receiver: A, status: 'sent' },
+    { id: 'INV-FEE', wallet_address: A, pay_token: TOK, items: [{ qty: 1, price: 100 }], total: 101, receiver: A, status: 'paid_fee_due' },
+    { id: 'INV-A', wallet_address: A, pay_token: TOK, items: [{ qty: 1, price: 100 }], total: 101, xrp_amount: 50, receiver: A, status: 'sent' },
+    { id: 'INV-B', wallet_address: B, pay_token: TOK, items: [{ qty: 1, price: 40 }], total: 40.4, receiver: B, status: 'sent' },
+    { id: 'INV-SMALL-FEE', wallet_address: A, pay_token: TOK, items: [{ qty: 1, price: 10 }], total: 10.1, receiver: A, status: 'paid_fee_due' },
+    { id: 'INV-SMALL', wallet_address: A, pay_token: TOK, items: [{ qty: 1, price: 10 }], total: 10.1, receiver: A, status: 'sent' },
   ];
 });
 
@@ -96,9 +97,14 @@ describe('DAL ownership scoping', () => {
     await expect(getOwnedInvoice('INV-A')).rejects.toMatchObject({ status: 403 });
     expect(dbCalls).toEqual([]);
   });
-  it('payable lookup is by id only', async () => {
-    expect((await getPayableInvoice('INV-B')).wallet_address).toBe(B);
-    await expect(getPayableInvoice('nope')).rejects.toMatchObject({ status: 404 });
+  it('payable lookup needs id AND the pay token', async () => {
+    const r = await getPayableInvoice('INV-B', TOK);
+    expect(r.wallet_address).toBe(B);
+    expect((r as any).pay_token).toBeUndefined(); // never returned to the payer path
+    await expect(getPayableInvoice('nope', TOK)).rejects.toMatchObject({ status: 404 });
+    await expect(getPayableInvoice('INV-B', undefined)).rejects.toMatchObject({ status: 404 });
+    await expect(getPayableInvoice('INV-B', 'b'.repeat(64))).rejects.toMatchObject({ status: 404 });
+    await expect(getPayableInvoice('INV-B', 'a'.repeat(63))).rejects.toMatchObject({ status: 404 });
   });
 });
 
@@ -154,7 +160,7 @@ describe('pay routes use server-loaded amounts', () => {
   it('pay-invoice: destination and amount from DB', async () => {
     const { POST } = await import('../../app/api/xaman/pay-invoice/route');
     const res = await POST(
-      post('/api/xaman/pay-invoice', { invoiceId: 'INV-B', destination: 'rEvilXXXXXXXXXXXXXXXXXXXXXXXXXXX', amount: 0.01, assetId: 'RLUSD' }),
+      post('/api/xaman/pay-invoice', { invoiceId: 'INV-B', payToken: TOK, destination: 'rEvilXXXXXXXXXXXXXXXXXXXXXXXXXXX', amount: 0.01, assetId: 'RLUSD' }),
     );
     expect(res.status).toBe(200);
     const j = await res.json();
@@ -164,14 +170,14 @@ describe('pay routes use server-loaded amounts', () => {
   });
   it('pay-invoice: unknown invoice 404', async () => {
     const { POST } = await import('../../app/api/xaman/pay-invoice/route');
-    const res = await POST(post('/api/xaman/pay-invoice', { invoiceId: 'nope', amount: 100, destination: B }));
+    const res = await POST(post('/api/xaman/pay-invoice', { invoiceId: 'nope', payToken: TOK, amount: 100, destination: B }));
     expect(res.status).toBe(404);
   });
   it('pay-invoice: paid_fee_due and other non-payable statuses refused', async () => {
     const { POST } = await import('../../app/api/xaman/pay-invoice/route');
     for (const status of ['paid_fee_due', 'paid', 'settled', 'minted', 'burned', 'cancelled', 'weird']) {
       invoices[2].status = status;
-      const res = await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-B', assetId: 'RLUSD' }));
+      const res = await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-B', payToken: TOK, assetId: 'RLUSD' }));
       expect(res.status, status).toBe(409);
     }
     expect(create).not.toHaveBeenCalled();
@@ -186,27 +192,27 @@ describe('pay routes use server-loaded amounts', () => {
     spy.mockImplementationOnce(() => { throw new m.OriginError(); });
     expect((await POST(evil)).status).toBe(403);
     rlOk = false;
-    expect((await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-B' }))).status).toBe(429);
+    expect((await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-B', payToken: TOK }))).status).toBe(429);
     expect(create).not.toHaveBeenCalled();
   });
   it('pay-invoice: second payload while one is open is refused (409)', async () => {
     const { POST } = await import('../../app/api/xaman/pay-invoice/route');
-    expect((await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-B' }))).status).toBe(200);
-    expect((await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-B' }))).status).toBe(409);
+    expect((await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-B', payToken: TOK }))).status).toBe(200);
+    expect((await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-B', payToken: TOK }))).status).toBe(409);
     expect(create).toHaveBeenCalledTimes(1);
   });
   it('pay-invoice: XRP uses checked stored amount; refuses without price or when stale', async () => {
     const { POST } = await import('../../app/api/xaman/pay-invoice/route');
     // INV-A: total 101, xrp_amount 50, price 2 -> live 50.5, within 10%
-    let res = await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-A', assetId: 'XRP' }));
+    let res = await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-A', payToken: TOK, assetId: 'XRP' }));
     expect(res.status).toBe(200);
     expect((await res.json()).amount).toBe(50);
     marks.length = 0;
     xrpUsd = 1; // live 101 XRP vs stored 50 -> stale
-    res = await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-A', assetId: 'XRP' }));
+    res = await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-A', payToken: TOK, assetId: 'XRP' }));
     expect(res.status).toBe(409);
     xrpUsd = null;
-    res = await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-A', assetId: 'XRP' }));
+    res = await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-A', payToken: TOK, assetId: 'XRP' }));
     expect(res.status).toBe(409);
   });
   it('pay-fee: XRP refused without a live price (no 0.4 fallback)', async () => {
@@ -233,10 +239,19 @@ describe('amount integrity', () => {
     expect(checkAmounts({ ...base, items: [{ qty: 1, price: NaN }], total: 101 }).ok).toBe(false);
     expect(checkAmounts({ ...base, items: [], total: 101 }).ok).toBe(false);
   });
-  it('total must equal subtotal x 1.01 within 1 cent', () => {
+  it('total must equal subtotal + 1% fee exactly, in integer cents', () => {
     expect(checkAmounts({ ...base, items: [{ qty: 1, price: 100 }], total: 0.01 }).ok).toBe(false);
-    expect(checkAmounts({ ...base, items: [{ qty: 1, price: 100 }], total: 101.01 }).ok).toBe(true);
-    expect(checkAmounts({ ...base, items: [{ qty: 1, price: 100 }], total: 101.02 }).ok).toBe(false);
+    expect(checkAmounts({ ...base, items: [{ qty: 1, price: 100 }], total: 101 })).toMatchObject({ ok: true, subtotalCents: 10000, feeCents: 100, totalCents: 10100 });
+    expect(checkAmounts({ ...base, items: [{ qty: 1, price: 100 }], total: 101.01 }).ok).toBe(false);
+    expect(checkAmounts({ ...base, items: [{ qty: 1, price: 100 }], total: '101.00' }).ok).toBe(true);
+    // float traps: 0.1 + 0.2 style sums are exact in cents
+    expect(checkAmounts({ ...base, items: [{ qty: 3, price: 10.1 }, { qty: 1, price: 0.2 }], total: 30.81 }).ok).toBe(true); // 3 x 10.10 + 0.20 = 30.50, fee 0.31
+  });
+  it('sub-cent prices and non-finite values are refused', () => {
+    expect(checkAmounts({ ...base, items: [{ qty: 1, price: 100.005 }], total: 101.01 }).ok).toBe(false);
+    expect(checkAmounts({ ...base, items: [{ qty: 1, price: Infinity }], total: 101 }).ok).toBe(false);
+    expect(checkAmounts({ ...base, items: [{ qty: -1, price: 100 }], total: 101 }).ok).toBe(false);
+    expect(checkAmounts({ ...base, items: [{ qty: 1, price: 100 }], total: 'abc' }).ok).toBe(false);
   });
   it('xrpForUsd', () => {
     expect(xrpForUsd(10, null).ok).toBe(false);

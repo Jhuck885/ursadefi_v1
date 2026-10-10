@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
     // Destination and amount come from the stored invoice, never the request body.
     let row;
     try {
-      row = await getPayableInvoice(invoiceIdIn);
+      row = await getPayableInvoice(invoiceIdIn, body.payToken);
     } catch (e: any) {
       return NextResponse.json({ error: e?.message || 'Invoice not found' }, { status: errorStatus(e) });
     }

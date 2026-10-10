@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
 
     let row;
     try {
-      row = await getPayableInvoice(invoiceId);
+      row = await getPayableInvoice(invoiceId, body?.payToken);
     } catch (e: any) {
       return NextResponse.json({ error: e?.message || 'Invoice not found' }, { status: errorStatus(e) });
     }
