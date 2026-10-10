@@ -29,7 +29,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)]">
+    <div className="flex min-h-screen text-[var(--text-primary)]">
       <div className="w-72 border-r border-[var(--border-color)] hidden lg:block flex-shrink-0">
         <LeftSidebar />
       </div>
@@ -54,7 +54,7 @@ export default function SettingsPage() {
             <div className="flex flex-col sm:flex-row gap-3">
               <Link
                 href="/"
-                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white rounded-full text-sm font-medium transition"
+                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 btn-primary rounded-full text-sm font-medium transition"
               >
                 <Wallet className="w-4 h-4" />
                 {isConnected ? 'Switch Wallet' : 'Connect Wallet'}

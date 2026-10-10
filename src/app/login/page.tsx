@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { useWallet } from '@/context/WalletContext';
 import XRPLConnect from '@/components/XRPLConnect';
 import Image from 'next/image';
-import HeroBackdrop from '@/components/layout/HeroBackdrop';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,7 +21,6 @@ export default function LoginPage() {
   if (!isReady) {
     return (
       <div className="relative min-h-screen flex items-center justify-center text-[var(--text-primary)]">
-        <HeroBackdrop intensity="hero" />
         <div className="relative z-10 text-center">
           <div className="text-2xl font-bold mb-4">Loading...</div>
         </div>
@@ -40,7 +38,6 @@ export default function LoginPage() {
 
   return (
     <div className="relative min-h-screen flex items-center justify-center px-4 text-[var(--text-primary)]">
-      <HeroBackdrop intensity="hero" />
       <div className="relative z-10 max-w-md w-full">
         <div className="flex justify-center mb-10">
           <div className="flex items-center gap-3">

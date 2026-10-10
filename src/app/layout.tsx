@@ -42,7 +42,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(siteJsonLd()) }} />
       </head>
-      <body className="min-h-screen transition-colors duration-200 bg-[var(--bg-primary)] text-[var(--text-primary)] font-sans">
+      <body className="min-h-screen transition-colors duration-200 text-[var(--text-primary)] font-sans">
         <ClientShell>{children}</ClientShell>
         <VercelInsights />
       </body>

@@ -392,10 +392,10 @@ export default function InvoicesPage() {
 
   if (!isConnected) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--bg-primary)] text-[var(--text-primary)]">
+      <div className="min-h-screen flex items-center justify-center text-[var(--text-primary)]">
         <div className="text-center">
           <p className="text-[var(--text-secondary)] mb-4">Please connect your wallet to view invoices.</p>
-          <Link href="/" className="inline-flex items-center gap-2 px-6 py-3 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white rounded-full text-sm font-medium transition">
+          <Link href="/" className="inline-flex items-center gap-2 px-6 py-3 btn-primary rounded-full text-sm font-medium transition">
             Connect Wallet
           </Link>
         </div>
@@ -404,7 +404,7 @@ export default function InvoicesPage() {
   }
 
   return (
-    <div className="flex min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)]">
+    <div className="flex min-h-screen text-[var(--text-primary)]">
       <div className="w-64 border-r border-[var(--border-color)] hidden md:block flex-shrink-0">
         <LeftSidebar />
       </div>
@@ -424,7 +424,7 @@ export default function InvoicesPage() {
 
             <Link
               href="/dashboard"
-              className="flex items-center gap-2 px-5 py-2.5 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white rounded-full text-sm font-medium transition"
+              className="flex items-center gap-2 px-5 py-2.5 btn-primary rounded-full text-sm font-medium transition"
             >
               <Plus className="w-4 h-4" />
               New Invoice
@@ -518,7 +518,7 @@ export default function InvoicesPage() {
                             {['sent', 'overdue'].includes(String(inv.status || '').toLowerCase()) && <button
                               onClick={() => setConfirmPaid(inv)}
                               disabled={isUpdating}
-                              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white rounded-full transition disabled:opacity-50"
+                              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium btn-primary rounded-full transition disabled:opacity-50"
                             >
                               <CheckCircle2 className="w-3.5 h-3.5" />
                               Mark as paid
@@ -613,7 +613,7 @@ export default function InvoicesPage() {
             </p>
             <div className="flex gap-3">
               <button onClick={() => setConfirmPaid(null)} className="flex-1 py-2.5 rounded-full border border-[var(--border-color)] text-sm">Cancel</button>
-              <button onClick={() => handleMarkPaid(confirmPaid)} className="flex-1 py-2.5 rounded-full bg-emerald-600 text-white text-sm font-medium">Yes, client paid</button>
+              <button onClick={() => handleMarkPaid(confirmPaid)} className="flex-1 py-2.5 rounded-full btn-primary text-sm font-medium">Yes, client paid</button>
             </div>
           </div>
         </div>
@@ -632,7 +632,7 @@ export default function InvoicesPage() {
             </p>
             {feeMsg && <p className="text-xs text-[var(--brand-primary)] mb-4 animate-pulse">{feeMsg}</p>}
             <div className="flex flex-col gap-2">
-              <button onClick={() => handlePayPlatformFee(feeFor)} disabled={feeBusy} className="w-full py-2.5 rounded-full bg-[var(--brand-primary)] text-white text-sm font-medium disabled:opacity-50">
+              <button onClick={() => handlePayPlatformFee(feeFor)} disabled={feeBusy} className="w-full py-2.5 rounded-full btn-primary text-sm font-medium disabled:opacity-50">
                 {feeBusy ? 'Working…' : 'Pay fee in Xaman'}
               </button>
               <button onClick={() => handleCheckFeeStatus(feeFor)} disabled={feeBusy} className="w-full py-2.5 rounded-full border border-emerald-600/50 text-emerald-500 text-sm disabled:opacity-50">
@@ -653,7 +653,7 @@ export default function InvoicesPage() {
             </div>
             <input type="date" value={remindDate} onChange={(e) => setRemindDate(e.target.value)} className="w-full bg-[var(--bg-primary)] border border-[var(--border-color)] rounded-xl px-4 py-2.5 text-sm mb-4" />
             <input type="text" value={remindNote} onChange={(e) => setRemindNote(e.target.value)} placeholder="Note" className="w-full bg-[var(--bg-primary)] border border-[var(--border-color)] rounded-xl px-4 py-2.5 text-sm mb-4" />
-            <button onClick={saveReminder} disabled={!remindDate} className="w-full py-2.5 bg-[var(--brand-primary)] text-white rounded-full text-sm disabled:opacity-50">Save</button>
+            <button onClick={saveReminder} disabled={!remindDate} className="w-full py-2.5 btn-primary rounded-full text-sm disabled:opacity-50">Save</button>
             <a href={remindDate ? googleCalendarUrl(reminderFor, remindDate, remindNote) : '#'} target="_blank" rel="noopener noreferrer" className="w-full mt-2 py-2.5 border border-[var(--border-color)] rounded-full text-sm flex items-center justify-center gap-2">
               <CalendarPlus className="w-4 h-4" /> Google Calendar
             </a>

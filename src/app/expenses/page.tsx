@@ -172,7 +172,7 @@ export default function ExpensesPage() {
 
   if (!isConnected) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--bg-primary)] text-[var(--text-primary)]">
+      <div className="min-h-screen flex items-center justify-center text-[var(--text-primary)]">
         <div className="text-center">
           <p className="text-[var(--text-secondary)] mb-4">Connect your wallet to track expenses.</p>
           <Link href="/" className="text-[var(--brand-primary)] hover:underline">
@@ -184,7 +184,7 @@ export default function ExpensesPage() {
   }
 
   return (
-    <div className="flex min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)]">
+    <div className="flex min-h-screen text-[var(--text-primary)]">
       <div className="w-72 border-r border-[var(--border-color)] hidden lg:block flex-shrink-0">
         <LeftSidebar />
       </div>
@@ -201,7 +201,7 @@ export default function ExpensesPage() {
             </div>
             <button
               onClick={() => setShowForm(!showForm)}
-              className="flex items-center gap-2 px-5 py-2.5 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white rounded-full text-sm font-medium transition"
+              className="flex items-center gap-2 px-5 py-2.5 btn-primary rounded-full text-sm font-medium transition"
             >
               <Plus className="w-4 h-4" />
               Add expense
@@ -365,7 +365,7 @@ export default function ExpensesPage() {
               <div className="flex gap-3 mt-5">
                 <button
                   onClick={handleAdd}
-                  className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 rounded-full text-sm font-medium transition"
+                  className="px-6 py-2.5 btn-primary rounded-full text-sm font-medium transition"
                 >
                   Save expense
                 </button>

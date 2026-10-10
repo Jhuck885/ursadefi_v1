@@ -70,7 +70,7 @@ export default function LeftSidebar() {
             </div>
             <Link
               href="/"
-              className="flex w-full items-center justify-center gap-2 px-4 py-3 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-sm font-medium transition"
+              className="flex w-full items-center justify-center gap-2 px-4 py-3 rounded-full btn-primary text-sm font-medium transition"
             >
               Connect Wallet
             </Link>

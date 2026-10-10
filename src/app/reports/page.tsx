@@ -513,10 +513,10 @@ export default function ReportsPage() {
 
   if (!isConnected) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--bg-primary)] text-[var(--text-primary)]">
+      <div className="min-h-screen flex items-center justify-center text-[var(--text-primary)]">
         <div className="text-center">
           <p className="text-[var(--text-secondary)] mb-4">Please connect your wallet to view reports.</p>
-          <Link href="/" className="inline-flex items-center gap-2 px-6 py-3 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white rounded-full text-sm font-medium transition">
+          <Link href="/" className="inline-flex items-center gap-2 px-6 py-3 btn-primary rounded-full text-sm font-medium transition">
             Connect Wallet
           </Link>
         </div>
@@ -525,7 +525,7 @@ export default function ReportsPage() {
   }
 
   return (
-    <div className="flex min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)]">
+    <div className="flex min-h-screen text-[var(--text-primary)]">
       <div className="w-72 border-r border-[var(--border-color)] hidden lg:block flex-shrink-0">
         <LeftSidebar />
       </div>
@@ -572,7 +572,7 @@ export default function ReportsPage() {
 
               <button
                 onClick={handleExportCSV}
-                className="flex items-center gap-2 px-5 py-2.5 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white rounded-full text-sm font-medium transition"
+                className="flex items-center gap-2 px-5 py-2.5 btn-primary rounded-full text-sm font-medium transition"
               >
                 <Download className="w-4 h-4" />
                 Invoice CSV
@@ -588,7 +588,7 @@ export default function ReportsPage() {
 
               <button
                 onClick={handleExportCombined}
-                className="flex items-center gap-2 px-4 py-2.5 border border-emerald-600/40 text-emerald-500 hover:bg-emerald-950/20 rounded-full text-sm transition"
+                className="flex items-center gap-2 px-4 py-2.5 btn-outline rounded-full text-sm transition"
               >
                 <Download className="w-4 h-4" />
                 Income + Expenses

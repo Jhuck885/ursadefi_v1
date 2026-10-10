@@ -23,7 +23,7 @@ export default function CreateInvoiceButton({ variant = 'full', className = '' }
       {variant === 'fab' ? (
         <button
           onClick={() => setOpen(true)}
-          className={`fixed bottom-20 right-4 z-40 w-14 h-14 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white shadow-lg shadow-black/40 flex items-center justify-center transition active:scale-95 md:hidden ${className}`}
+          className={`fixed bottom-20 right-4 z-40 w-14 h-14 rounded-full btn-primary shadow-lg shadow-black/40 flex items-center justify-center transition active:scale-95 md:hidden ${className}`}
           aria-label="Create new invoice"
         >
           <Plus className="w-7 h-7" strokeWidth={2.5} />
@@ -31,7 +31,7 @@ export default function CreateInvoiceButton({ variant = 'full', className = '' }
       ) : variant === 'inline' ? (
         <button
           onClick={() => setOpen(true)}
-          className={`inline-flex items-center gap-2 px-5 py-2.5 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white rounded-full text-sm font-semibold transition ${className}`}
+          className={`inline-flex items-center gap-2 px-5 py-2.5 btn-primary rounded-full text-sm font-semibold transition ${className}`}
         >
           <Plus className="w-4 h-4" />
           New Invoice
@@ -39,7 +39,7 @@ export default function CreateInvoiceButton({ variant = 'full', className = '' }
       ) : (
         <button
           onClick={() => setOpen(true)}
-          className={`w-full py-4 bg-[var(--brand-primary)] rounded-full font-bold hover:bg-[var(--brand-primary-hover)] text-white transition ${className}`}
+          className={`w-full py-4 btn-primary rounded-full font-bold transition ${className}`}
         >
           Create New Invoice
         </button>

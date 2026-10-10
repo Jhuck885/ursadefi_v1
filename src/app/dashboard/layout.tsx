@@ -22,19 +22,19 @@ export default function DashboardLayout({
     <div className="flex min-h-screen flex-col">
       <div className="flex flex-1">
         {/* Left Sidebar — desktop only */}
-        <aside className="w-64 bg-[var(--bg-primary)] border-r border-[var(--border-color)] overflow-y-auto hidden md:block flex-shrink-0">
+        <aside className="w-64 bg-[var(--site-header)] border-r border-[var(--border-color)] overflow-y-auto hidden md:block flex-shrink-0">
           <LeftSidebar />
         </aside>
 
         {/* Center Feed */}
-        <main className="flex-1 overflow-y-auto bg-[var(--bg-primary)]">
+        <main className="flex-1 overflow-y-auto">
           <div className="max-w-2xl mx-auto p-4 pt-8 pb-24 md:pb-0">
             {children}
           </div>
         </main>
 
         {/* Right Sidebar — large screens only */}
-        <aside className="w-80 bg-[var(--bg-primary)] border-l border-[var(--border-color)] overflow-y-auto hidden lg:block flex-shrink-0">
+        <aside className="w-80 bg-[var(--site-header)] border-l border-[var(--border-color)] overflow-y-auto hidden lg:block flex-shrink-0">
           <RightSidebar />
         </aside>
       </div>

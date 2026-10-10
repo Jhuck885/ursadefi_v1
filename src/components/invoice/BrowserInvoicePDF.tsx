@@ -193,7 +193,7 @@ export default function BrowserInvoicePDF({
   return (
     <button
       onClick={openPDF}
-      className="w-full py-3.5 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white font-semibold rounded-full transition"
+      className="w-full py-3.5 btn-primary font-semibold rounded-full transition"
     >
       Save & Send Invoice
     </button>
