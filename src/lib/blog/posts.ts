@@ -77,7 +77,7 @@ export function articleJsonLd(slug: string) {
 }
 
 
-/** 1200x630 share card per post (public/blog/og/<slug>.png), absolute for X and Open Graph. */
+/** Temporary 1200x630 share card (final art to be swapped in at the same path) per post (public/blog/og/<slug>.png), absolute for X and Open Graph. */
 export const ogImage = (slug: string) => {
   const post = getPost(slug)!;
   return {
@@ -89,8 +89,8 @@ export const ogImage = (slug: string) => {
 };
 
 export const BLOG_OG_IMAGE = {
-  url: `${SITE_URL}/blog/assets/ursadefi-logo-lockup.png`,
-  width: 978,
-  height: 946,
-  alt: 'UrsaDeFi logo: white bear constellation mark with the UrsaDeFi wordmark on black',
+  url: `${SITE_URL}/blog/og/blog.png`,
+  width: 1200,
+  height: 630,
+  alt: 'UrsaDeFi Blog card with the UrsaDeFi logo',
 };

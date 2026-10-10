@@ -111,9 +111,13 @@ describe('blog', () => {
     expect(png.readUInt32BE(20)).toBe(630);
   });
 
-  it('/blog sets og:image to the absolute logo lockup with alt', () => {
+  it('/blog sets absolute og:image and twitter:image with alt', () => {
     const og = (indexMeta.openGraph as { images: { url: string; alt: string }[] }).images[0];
-    expect(og.url).toBe('https://www.ursadefi.com/blog/assets/ursadefi-logo-lockup.png');
+    expect(og.url).toBe('https://www.ursadefi.com/blog/og/blog.png');
     expect(og.alt).toBeTruthy();
+    const tw = indexMeta.twitter as { card: string; images: { url: string }[] };
+    expect(tw.card).toBe('summary_large_image');
+    expect(tw.images[0].url).toBe(og.url);
+    expect(fs.existsSync(path.join(process.cwd(), 'public', 'blog', 'og', 'blog.png'))).toBe(true);
   });
 });
