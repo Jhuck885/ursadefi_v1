@@ -34,6 +34,8 @@ export interface Invoice {
   pay_token?: string | null;
   /** 0008: XRPL DestinationTag for exchange payers */
   destination_tag?: number | null;
+  /** Client-only: exists in this browser but not on the server (cloud save failed). */
+  local_only?: boolean;
   nft_uri?: string | null;
   xrpl_tx_hash?: string | null;
   /** Client payment tx (if detected) */

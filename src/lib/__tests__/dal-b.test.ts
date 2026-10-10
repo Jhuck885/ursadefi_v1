@@ -110,8 +110,8 @@ import { canOwnerTransition } from '../dal/transitions';
 import { invoiceQuote } from '../dal/pay-math';
 import { verifyLedgerTx, txidFromPayload } from '../dal/verify-payload';
 
-const A = 'rAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
-const B = 'rBobBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
+const A = 'rHUh9qqwb6NG3vC8WYjbxi8N3koehqhoG9';
+const B = 'rhmfXAwnqjQ68kx1tDmPtEHrn76nmqWpLy';
 const H = 'https://www.ursadefi.com';
 const req = (method: string, path: string, body?: unknown) =>
   new Request(H + path, {
@@ -128,7 +128,7 @@ const mintTx = (o: Record<string, any> = {}) => ({
   hash: TXID,
   validated: o.validated ?? true,
   TransactionType: o.type ?? 'NFTokenMint',
-  Account: o.account ?? 'rAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+  Account: o.account ?? 'rHUh9qqwb6NG3vC8WYjbxi8N3koehqhoG9',
   Memos: [{ Memo: { MemoType: hexs('ursa-invoice'), MemoData: hexs(JSON.stringify({ id: o.memo ?? 'INV-MT' })) } }],
   meta: { TransactionResult: o.result ?? 'tesSUCCESS', ...(o.noMetaId ? {} : { nftoken_id: o.nft ?? NFT }), ...(o.meta || {}) },
 });
@@ -136,7 +136,7 @@ const burnTx = (o: Record<string, any> = {}) => ({
   hash: TXID,
   validated: o.validated ?? true,
   TransactionType: o.type ?? 'NFTokenBurn',
-  Account: o.account ?? 'rAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+  Account: o.account ?? 'rHUh9qqwb6NG3vC8WYjbxi8N3koehqhoG9',
   ...(o.owner ? { Owner: o.owner } : {}),
   NFTokenID: o.nft ?? NFT,
   meta: { TransactionResult: o.result ?? 'tesSUCCESS' },
@@ -472,7 +472,7 @@ describe('platform fee cannot be charged twice', () => {
 });
 
 describe('unpaid-fee block', () => {
-  const body = { id: 'INV-999999-abc', items: [{ desc: 'x', qty: 1, price: 50 }], total: 50.5, receiver: 'rAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' };
+  const body = { id: 'INV-999999-abc', items: [{ desc: 'x', qty: 1, price: 50 }], total: 50.5, receiver: 'rHUh9qqwb6NG3vC8WYjbxi8N3koehqhoG9' };
   it('create is refused (409 FEE_DUE) while an invoice owes its fee', async () => {
     const { POST } = await import('../../app/api/data/invoices/route');
     sessionWallet = A; // owns INV-AFEE (paid_fee_due, fee_paid_at null)
@@ -501,7 +501,7 @@ describe('unpaid-fee block', () => {
   it("another wallet's unpaid fee does not block", async () => {
     const { POST } = await import('../../app/api/data/invoices/route');
     sessionWallet = B; // INV-AFEE belongs to A
-    expect((await POST(req('POST', '/x', { ...body, id: 'INV-999999-abd', receiver: 'rBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB' }))).status).toBe(200);
+    expect((await POST(req('POST', '/x', { ...body, id: 'INV-999999-abd', receiver: 'rhmfXAwnqjQ68kx1tDmPtEHrn76nmqWpLy' }))).status).toBe(200);
   });
   it('a minted invoice with unpaid fee also blocks', async () => {
     const { POST } = await import('../../app/api/data/invoices/route');
@@ -556,7 +556,7 @@ describe('server-side ledger verification for mint and burn', () => {
   };
 
   it('mint: validated tesSUCCESS NFTokenMint from the session wallet with this invoice memo -> minted, NFT id from ledger', async () => {
-    expect(A).toBe('rAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA');
+    expect(A).toBe('rHUh9qqwb6NG3vC8WYjbxi8N3koehqhoG9');
     setup('paid_fee_due');
     ledgerTx = mintTx();
     const res = await patch({ status: 'minted', xrpl_tx_hash: TXID, nftoken_id: 'F'.repeat(64) });
@@ -578,7 +578,7 @@ describe('server-side ledger verification for mint and burn', () => {
   });
   it.each([
     ['failed result', { result: 'tecNO_PERMISSION' }],
-    ['other account', { account: 'rBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB' }],
+    ['other account', { account: 'rhmfXAwnqjQ68kx1tDmPtEHrn76nmqWpLy' }],
     ['wrong tx type', { type: 'Payment' }],
     ['other invoice memo', { memo: 'INV-OTHER' }],
   ])('mint refused (422): %s', async (_n, o) => {
@@ -596,7 +596,7 @@ describe('server-side ledger verification for mint and burn', () => {
   });
   it('burn: must be a validated NFTokenBurn of THIS invoice NFT by the session wallet', async () => {
     setup('minted', { nftoken_id: NFT });
-    for (const o of [{ nft: 'E'.repeat(64) }, { account: 'rBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB' }, { owner: 'rBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB' }, { result: 'tecNO_ENTRY' }, { type: 'NFTokenMint' }]) {
+    for (const o of [{ nft: 'E'.repeat(64) }, { account: 'rhmfXAwnqjQ68kx1tDmPtEHrn76nmqWpLy' }, { owner: 'rhmfXAwnqjQ68kx1tDmPtEHrn76nmqWpLy' }, { result: 'tecNO_ENTRY' }, { type: 'NFTokenMint' }]) {
       ledgerTx = burnTx(o);
       expect((await patch({ status: 'burned', burn_tx_hash: TXID })).status).toBe(422);
       expect(row().status).toBe('minted');
@@ -758,6 +758,28 @@ describe('0008 destination tag + manual mark as paid', () => {
     expect((await POST(req('POST', '/api/data/invoices', body))).status).toBe(200);
     const t = T.invoices.find((r) => r.id === 'INV-TAG-000001')!.destination_tag;
     expect(Number.isInteger(t) && t >= 1 && t <= 4294967295).toBe(true);
+  });
+  it('blank receiver (form never sets one) defaults to the session wallet; invalid one still 400', async () => {
+    const { POST } = await import('../../app/api/data/invoices/route');
+    T.invoices = T.invoices.filter((r) => r.id !== 'INV-AFEE');
+    sessionWallet = A;
+    const body = { id: 'INV-1791663701365-0123456789ab', items: [{ desc: 'x', qty: 1, price: 50 }], total: 50.5, receiver: '' };
+    expect((await POST(req('POST', '/api/data/invoices', body))).status).toBe(200);
+    const row = T.invoices.find((r) => r.id === body.id)!;
+    expect(row.receiver).toBe(A);
+    expect(Number.isInteger(row.destination_tag)).toBe(true);
+    expect((await POST(req('POST', '/api/data/invoices', { ...body, id: 'INV-1791663701366-0123456789ab', receiver: 'nope' }))).status).toBe(400);
+  });
+  it('M2: receiver must be the session wallet (another valid address -> 400); checksum typo -> 400', async () => {
+    const { POST } = await import('../../app/api/data/invoices/route');
+    T.invoices = T.invoices.filter((r) => r.id !== 'INV-AFEE');
+    sessionWallet = A;
+    const body = { id: 'INV-1791663701367-0123456789ab', items: [{ desc: 'x', qty: 1, price: 50 }], total: 50.5, receiver: B };
+    expect((await POST(req('POST', '/api/data/invoices', body))).status).toBe(400);
+    expect(T.invoices.find((r) => r.id === body.id)).toBeUndefined();
+    const typo = A.slice(0, -1) + (A.endsWith('9') ? '8' : '9');
+    expect((await POST(req('POST', '/api/data/invoices', { ...body, receiver: typo }))).status).toBe(400);
+    expect((await POST(req('POST', '/api/data/invoices', { ...body, receiver: A }))).status).toBe(200);
   });
   it('Xaman pay-invoice payload carries the DestinationTag', async () => {
     T.invoices.find((r) => r.id === 'INV-B')!.destination_tag = 424242;

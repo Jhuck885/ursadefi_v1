@@ -16,7 +16,7 @@ describe('invoice HTML', () => {
     expect(h.indexOf('class="company-logo"')).toBeLessThan(h.indexOf('<h1>Ursa Consulting</h1>'));
     expect(h).toContain('<img src="data:image/png;base64,BBBB" alt="UrsaDeFi" class="footer-logo" />');
     expect(h).not.toContain('ursa-logo.png');
-    expect(h).not.toContain('<script>');
+    expect(h).not.toContain('window.print');
   });
   it('C9 footer wording, no custody claims', () => {
     const h = buildInvoiceHtml(base);
@@ -63,7 +63,7 @@ describe('invoice HTML escaping (every field)', () => {
 
 describe('invoice HTML: destination tag (0008)', () => {
   it('shows the tag, exchange steps and the Xaman no-tag note when the invoice has a tag', () => {
-    const h = buildInvoiceHtml({ ...base, invoice: { ...base.invoice, destination_tag: 123456789 } });
+    const h = buildInvoiceHtml({ ...base, invoice: { ...base.invoice, receiver: 'rUM1DNfQdRbNHR7oS5tm7VTpgt5vLc8oJW', destination_tag: 123456789 } });
     expect(h).toContain('Destination tag:</strong> <span class="tag-value" style="font-family:monospace; font-size:12px;">123456789</span>');
     expect(h).toContain('Paying from an exchange (Kraken, etc.)');
     expect(h).toContain('the app adds it automatically');
@@ -86,5 +86,24 @@ describe('invoice print brand accents', () => {
     expect(html).toContain('print-color-adjust: exact');
     expect(html).toContain('class="tag-value"');
     expect(html).toContain('rABC');
+  });
+});
+
+describe('print procedure block (live-data shapes, 10/10)', () => {
+  const W = 'rUM1DNfQdRbNHR7oS5tm7VTpgt5vLc8oJW';
+  const mk = (invoice: any) => buildInvoiceHtml({ ...base, invoice, cleanId: String(invoice.id).replace(/^PREVIEW-/, ''), xrpFixed: '10.306122' });
+  it('form preview (PREVIEW-<ms>): no QR, no address/procedure box, only the PREVIEW note', () => {
+    const h = mk({ id: 'PREVIEW-1791663701365', receiver: W, items: [] });
+    expect(h).not.toContain('data-testid="pay-procedure"');
+    expect(h).not.toContain('class="qr-section"');
+    expect(h).not.toContain(W);
+    expect(h).toContain('PREVIEW: not payable');
+  });
+  it('saved invoice (INV-<ms>-<hex>, server tag): tag + copy, procedure below the QR, copy hidden in print', () => {
+    const h = mk({ id: 'INV-1791663701365-0123456789ab', receiver: W, destination_tag: 3141592653, items: [] });
+    expect(h).toContain('data-copy="3141592653"');
+    expect(h.indexOf('class="qr-section"')).toBeLessThan(h.indexOf('data-testid="pay-procedure"'));
+    expect(h).toMatch(/@media print \{ \.copy-btn \{ display: none !important; \} \}/);
+    expect(h).not.toContain('PREVIEW: not payable');
   });
 });
