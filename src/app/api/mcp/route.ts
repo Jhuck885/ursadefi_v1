@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { calcPlatformFee, PLATFORM_FEE_PERCENT_LABEL, MIN_INVOICE_AMOUNT_USD, validateInvoiceAmount } from '@/lib/constants';
 import { C } from '@/lib/site-copy';
+import { DEFAULT_ASSET, SETTLEMENT_ASSETS } from '@/lib/stablecoins';
 import { canUsePlatformFeatures, isSettled, isPaidFeeDue, statusLabel } from '@/lib/invoice-status';
 
 /**
@@ -52,7 +53,9 @@ export async function POST(request: NextRequest) {
           fee_when: 'client_paid',
           unlock_on_settled: ['tax_csv', 'mint_nft'],
           tax_regions: ['US', 'Europe', 'Japan'],
-          settlement_rails: ['xrpl_xrp', 'xrpl_usdc', 'x_money', 'external'],
+          default_settlement_asset: DEFAULT_ASSET,
+          settlement_assets: SETTLEMENT_ASSETS,
+          settlement_rails: ['xrpl_rlusd', 'xrpl_usdc', 'xrpl_xrp', 'external'],
         });
 
       case 'quote_platform_fee': {
@@ -82,30 +85,15 @@ export async function POST(request: NextRequest) {
       }
 
       case 'list_settlement_rails':
+        // C4: RLUSD is the default settlement asset, and USDC and XRP are also supported.
         return NextResponse.json({
+          default: 'xrpl_rlusd',
+          summary: C.C4,
           rails: [
-            {
-              id: 'xrpl_xrp',
-              label: 'XRP on XRPL',
-              primary: true,
-            },
-            {
-              id: 'xrpl_usdc',
-              label: 'USDC on XRPL',
-              primary: false,
-              note: 'Requires trust line to issuer',
-            },
-            {
-              id: 'x_money',
-              label: 'X Money',
-              primary: false,
-              note: 'Optional off-XRPL rail; user records settlement',
-            },
-            {
-              id: 'external',
-              label: 'External / bank / other',
-              primary: false,
-            },
+            { id: 'xrpl_rlusd', asset: 'RLUSD', label: 'RLUSD on XRPL', default: true, note: C.C13 },
+            { id: 'xrpl_usdc', asset: 'USDC', label: 'USDC on XRPL', default: false, note: C.C13 },
+            { id: 'xrpl_xrp', asset: 'XRP', label: 'XRP on XRPL', default: false, note: C.C12 },
+            { id: 'external', label: 'External / bank / other', default: false },
           ],
         });
 

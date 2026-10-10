@@ -16,6 +16,8 @@ export const C = {
   C7: 'Your client pays the invoice total, which is the service amount plus the 1% fee.',
   C8: 'After your client pays, you send the 1% fee to UrsaDeFi as a separate XRPL payment, signed in Xaman.',
   C9: "Client payments go wallet to wallet on the XRP Ledger. You sign in Xaman. UrsaDeFi doesn't receive your keys.",
+  C12: 'If your client pays in XRP, the XRP amount is based on a live XRP/USD price.',
+  C13: 'To receive RLUSD or USDC, your wallet needs a trust line for that token.',
   C15: "UrsaDeFi doesn't give tax or legal advice.",
 } as const;
 
