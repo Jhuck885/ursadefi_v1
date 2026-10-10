@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import BrandMark from '@/components/layout/BrandMark';
 import { Moon, Sun } from 'lucide-react';
 import { WalletProvider, useWallet } from '@/context/WalletContext';
 import { ToastProvider } from '@/components/ui/Toast';
@@ -12,19 +13,7 @@ function BrandLink() {
 
   return (
     <Link href={href} className="flex items-center gap-3">
-      <img
-        src="/ursa-logo.png"
-        alt="UrsaDeFi logo"
-        className="h-8 w-auto object-contain logo-clean"
-        style={{
-          filter: 'none',
-          WebkitFilter: 'none',
-          boxShadow: 'none',
-          outline: 'none',
-          border: 'none',
-          background: 'transparent',
-        }}
-      />
+      <BrandMark className="h-8 w-8" />
       <div className="text-xs text-[var(--text-secondary)] hidden sm:block">
         Invoicing on the XRP Ledger
       </div>
