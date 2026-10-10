@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { XummSdk } from 'xumm-sdk';
-import { validateInvoiceAmount } from '@/lib/constants';
+import { getPayableInvoice } from '@/lib/dal/invoices';
+import { invoiceQuote } from '@/lib/dal/pay-math';
+import { errorStatus } from '@/lib/dal/core';
 import { getAsset, toXrplAmount, isIssued, type AssetId } from '@/lib/stablecoins';
 
 const xumm = new XummSdk(
@@ -10,29 +12,32 @@ const xumm = new XummSdk(
 
 /**
  * Create a Xaman Payment payload for XRP or an issued stablecoin.
- * Body: { invoiceId, destination, amount, assetId }
+ * Body: { invoiceId, assetId }. Amount and destination are loaded from the DB.
  */
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const destination = String(body.destination || body.receiver || '').trim();
+    const body = await request.json().catch(() => ({}));
     const assetId = String(body.assetId || 'RLUSD').toUpperCase() as AssetId;
-    const amount = Number(body.amount ?? body.total ?? 0);
-    const invoiceId = String(body.invoiceId || body.id || '');
+    const invoiceIdIn = body.invoiceId || body.id;
+    if (!invoiceIdIn) {
+      return NextResponse.json({ error: 'Missing invoice id' }, { status: 400 });
+    }
 
-    if (!destination.startsWith('r')) {
-      return NextResponse.json({ error: 'Invalid destination address' }, { status: 400 });
+    // Destination and amount come from the stored invoice, never the request body.
+    let row;
+    try {
+      row = await getPayableInvoice(invoiceIdIn);
+    } catch (e: any) {
+      return NextResponse.json({ error: e?.message || 'Invoice not found' }, { status: errorStatus(e) });
     }
-    if (!Number.isFinite(amount) || amount <= 0) {
-      return NextResponse.json({ error: 'Invalid amount' }, { status: 400 });
+    const quote = invoiceQuote(row);
+    if (!quote.ok) {
+      return NextResponse.json({ error: quote.error }, { status: 400 });
     }
-    // Minimum invoice is checked on the service subtotal (before platform fee).
-    // Falls back to the payment amount when an older client doesn't send subtotal.
-    const subtotalUsd = Number(body.subtotal ?? amount);
-    const amountError = validateInvoiceAmount(subtotalUsd);
-    if (amountError) {
-      return NextResponse.json({ error: amountError }, { status: 400 });
-    }
+    const destination = quote.destination;
+    // XRP uses the stored xrp_amount (as the UI did); stablecoins use the stored USD total.
+    const amount = assetId === 'XRP' && Number(row.xrp_amount) > 0 ? Number(row.xrp_amount) : quote.total;
+    const invoiceId = String(row.id);
 
     const asset = getAsset(assetId);
     const xrplAmount = toXrplAmount(asset.id, amount);
