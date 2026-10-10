@@ -9,7 +9,7 @@ const LOGO_RE = /^data:image\/(png|jpeg|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$
 /** Uploaded logo: png/jpeg/webp/gif data URL, decoded size <= 300KB. Rejects (never truncates). */
 export function validateLogoDataUrl(v: unknown): string {
   const m = typeof v === 'string' ? LOGO_RE.exec(v) : null;
-  if (!m) throw new DalError(400, 'Logo must be a PNG, JPEG, WebP or GIF image');
+  if (!m) throw new DalError(422, 'Logo must be a PNG, JPEG, WebP or GIF image');
   const b64 = m[2];
   const bytes = Math.floor((b64.length * 3) / 4) - (b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0);
   if (bytes > LOGO_MAX_BYTES) throw new DalError(422, 'Logo must be 300KB or smaller');

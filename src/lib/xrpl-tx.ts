@@ -33,6 +33,7 @@ export async function fetchTaggedPayments(
   account: string,
   destinationTag: number,
   limit = 200,
+  notBeforeMs: number | null = null,
   fetchImpl: typeof fetch = fetch,
 ): Promise<Record<string, any>[] | null> {
   if (!/^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(account)) return null;
@@ -53,7 +54,12 @@ export async function fetchTaggedPayments(
     if (!Array.isArray(txs)) return null;
     return txs
       .filter((t) => t?.validated === true && t?.tx?.TransactionType === 'Payment' && t.tx.Destination === account && t.tx.DestinationTag === destinationTag)
-      .map((t) => ({ ...t.tx, hash: t.tx.hash, meta: t.meta, validated: true }));
+      .map((t) => ({ ...t.tx, hash: t.tx.hash, meta: t.meta, validated: true, close_time_iso: t.close_time_iso ?? t.tx.close_time_iso }))
+      .filter((t) => {
+        if (notBeforeMs === null) return true;
+        const at = typeof t.close_time_iso === 'string' ? Date.parse(t.close_time_iso) : typeof t.date === 'number' ? (t.date + 946684800) * 1000 : NaN;
+        return Number.isFinite(at) && at >= notBeforeMs; // unknown time: dropped (fail closed)
+      });
   } catch {
     return null;
   }

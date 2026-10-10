@@ -3,7 +3,7 @@ import { randomBytes, randomInt, timingSafeEqual } from 'crypto';
 import { DalError, db, requireWallet } from './core';
 import type { InvoiceRow } from './pay-math';
 
-const COLS = 'id, wallet_address, items, total, xrp_amount, receiver, status';
+const COLS = 'id, wallet_address, items, total, xrp_amount, receiver, status, created_at';
 
 function dbFail(_error: unknown): never {
   throw new DalError(503, 'Invoice lookup failed');
@@ -356,6 +356,14 @@ export async function markInvoicePaidVerified(id: string, txid: string): Promise
 }
 
 /** Fee already paid? settled status, or fee_paid_at set (column from 0003; missing -> status only). */
+/** Current payment_tx_hash for an invoice (null if unset/unreadable). Used to confirm who won a race. */
+export async function getPaymentTxHash(id: string): Promise<string | null> {
+  const { data, error } = await db().from('invoices').select('payment_tx_hash').eq('id', id).maybeSingle();
+  if (error) return null;
+  const h = (data as { payment_tx_hash?: string | null } | null)?.payment_tx_hash;
+  return h ? String(h).toUpperCase() : null;
+}
+
 export async function isFeePaid(id: string, status?: string | null): Promise<boolean> {
   const s = String(status || '').toLowerCase();
   if (s === 'settled') return true;

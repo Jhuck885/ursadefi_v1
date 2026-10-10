@@ -769,6 +769,8 @@ describe('0008 destination tag + manual mark as paid', () => {
     const { POST } = await import('../../app/api/xaman/verify-payment/route');
     xamanPayload = payload({ memo: 'INV-OTHER' });
     ledgerTx.DestinationTag = 424242;
+    T.invoices.find((r) => r.id === 'INV-B')!.created_at = new Date(Date.now() - 3600_000).toISOString();
+    ledgerTx.close_time_iso = new Date().toISOString();
     const res = await POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-B', payToken: TOK }) as any);
     expect(res.status).toBe(200);
     expect(T.invoices.find((r) => r.id === 'INV-B')!.status).toBe('paid_fee_due');

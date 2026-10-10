@@ -10,7 +10,7 @@ export const EXCHANGE_STEPS = [
   'Choose Withdraw / Send XRP, on the XRP Ledger (XRP / XRPL) network.',
   'Paste the receiving address exactly.',
   'Enter the Destination Tag exactly as shown.',
-  'Send the exact XRP amount shown (exchange fees come on top; the amount received must not be less).',
+  'Send at least the XRP amount shown (exchange fees come on top; the amount received must be at least that amount).',
 ] as const;
 export const EXCHANGE_NO_TAG_NOTE =
   "Without the destination tag, the payment won't be matched to this invoice automatically. The invoice owner would have to mark it as paid by hand.";

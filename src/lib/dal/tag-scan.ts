@@ -1,7 +1,7 @@
 import 'server-only';
-import { getPayableInvoice, markInvoicePaidVerified } from './invoices';
+import { getPayableInvoice, getPaymentTxHash, markInvoicePaidVerified } from './invoices';
 import { invoiceQuote } from './pay-math';
-import { deliveredIsXrp, isDestinationTag, verifyLedgerTx } from './verify-payload';
+import { creationFloorMs, deliveredIsXrp, isDestinationTag, verifyLedgerTx } from './verify-payload';
 import { fetchTaggedPayments } from '../xrpl-tx';
 import { getXrpUsd } from '../xrp-price';
 import { DalError } from './core';
@@ -17,13 +17,17 @@ export type TagScanResult =
  * overpayment accepted and underpayment refused. The first passing tx marks the invoice paid
  * (payment_tx_hash is UNIQUE, so one tx can't pay two invoices).
  */
-export async function scanForTaggedPayment(invoiceId: unknown, payToken: unknown, deps = { fetchTaggedPayments, getXrpUsd }): Promise<TagScanResult> {
+export async function scanForTaggedPayment(invoiceId: unknown, payToken: unknown, deps = { fetchTaggedPayments, getXrpUsd, getPaymentTxHash }): Promise<TagScanResult> {
   const row = await getPayableInvoice(invoiceId, payToken);
   const tag = Number(row.destination_tag);
   if (!isDestinationTag(tag)) throw new DalError(409, 'This invoice has no destination tag');
   const quote = invoiceQuote(row);
   if (!quote.ok) throw new DalError(409, quote.error);
-  const txs = await deps.fetchTaggedPayments(quote.destination, tag);
+  const floor = creationFloorMs((row as { created_at?: unknown }).created_at);
+  if (floor === null) throw new DalError(409, 'Invoice creation time unavailable');
+  const lockedXrp = Number(row.xrp_amount);
+  const hasLocked = Number.isFinite(lockedXrp) && lockedXrp > 0;
+  const txs = await deps.fetchTaggedPayments(quote.destination, tag, 200, floor);
   if (txs === null) throw new DalError(503, 'Ledger unavailable, try again shortly');
   let last = 'no payment with this destination tag yet';
   for (const t of txs) {
@@ -32,7 +36,9 @@ export async function scanForTaggedPayment(invoiceId: unknown, payToken: unknown
       invoiceId: String(row.id),
       destination: quote.destination,
       usd: quote.total,
-      xrpUsd: deliveredIsXrp(t) ? await deps.getXrpUsd() : null,
+      xrpUsd: deliveredIsXrp(t) && !hasLocked ? await deps.getXrpUsd() : null,
+      lockedXrp: hasLocked ? lockedXrp : null,
+      notBeforeMs: floor,
       memoType: 'ursadefi-invoice',
       destinationTag: tag,
       allowOverpay: true,
@@ -44,6 +50,9 @@ export async function scanForTaggedPayment(invoiceId: unknown, payToken: unknown
         if (e instanceof DalError && e.status === 409) { last = 'transaction already used for another invoice'; continue; }
         throw e;
       }
+      // Only report paid if this tx is the one recorded (another path may have closed it first).
+      const recorded = await deps.getPaymentTxHash(String(row.id));
+      if (recorded !== v.txid.toUpperCase()) return { paid: false, reason: 'invoice no longer open', candidates: txs.length };
       return { paid: true, txid: v.txid, asset: v.asset };
     }
     last = v.reason;
