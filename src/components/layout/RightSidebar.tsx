@@ -8,36 +8,38 @@ import CreateInvoiceButton from '@/components/layout/CreateInvoiceButton';
 import { useWallet } from '@/context/WalletContext';
 import { isDemoWallet } from '@/lib/demo';
 
-const PriceCard = ({ coinId, label }: { coinId: string; label: string }) => {
-  const [price, setPrice] = useState<number | null>(null);
-  const [change, setChange] = useState<number | null>(null);
+type Quote = { usd: number; change24h: number | null; eur: number | null; jpy: number | null } | null;
+type Quotes = { xrp: Quote; btc: Quote } | null;
+
+/** One shared poll of our own /api/quotes/crypto (server-side CoinGecko, cached) for all cards. */
+let shared: { at: number; p: Promise<Quotes> } | null = null;
+function loadQuotes(): Promise<Quotes> {
+  if (shared && Date.now() - shared.at < 30_000) return shared.p;
+  const p = fetch('/api/quotes/crypto')
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
+  shared = { at: Date.now(), p };
+  return p;
+}
+
+function useQuotes() {
+  const [q, setQ] = useState<Quotes>(null);
   const [loading, setLoading] = useState(true);
-
   useEffect(() => {
-    const fetchPrice = async () => {
-      try {
-        const res = await fetch(
-          `https://api.coingecko.com/api/v3/simple/price?ids=${coinId}&vs_currencies=usd&include_24hr_change=true`
-        );
-        if (res.ok) {
-          const data = await res.json();
-          const coin = data[coinId];
-          setPrice(coin.usd);
-          setChange(coin.usd_24h_change);
-        }
-      } catch (err) {
-        console.error(`${label} price fetch failed`, err);
-        setPrice(null);
-        setChange(null);
-      } finally {
-        setLoading(false);
-      }
-    };
+    let live = true;
+    const run = () => loadQuotes().then((v) => { if (live) { if (v) setQ(v); setLoading(false); } });
+    run();
+    const id = setInterval(run, 60000);
+    return () => { live = false; clearInterval(id); };
+  }, []);
+  return { q, loading };
+}
 
-    fetchPrice();
-    const interval = setInterval(fetchPrice, 60000);
-    return () => clearInterval(interval);
-  }, [coinId, label]);
+const PriceCard = ({ coin, label }: { coin: 'xrp' | 'btc'; label: string }) => {
+  const { q, loading } = useQuotes();
+  const price = q?.[coin]?.usd ?? null;
+  const change = q?.[coin]?.change24h ?? null;
+  const coinId = coin === 'btc' ? 'bitcoin' : 'ripple';
 
   if (loading) {
     return (
@@ -56,7 +58,7 @@ const PriceCard = ({ coinId, label }: { coinId: string; label: string }) => {
     <div className="mb-4 p-4 bg-[var(--bg-secondary)] rounded-xl border border-[var(--border-color)]">
       <div className="text-sm text-[var(--text-secondary)] mb-1">{label} Price (Live)</div>
       <div className="text-2xl font-bold text-[var(--text-primary)]">
-        ${price?.toFixed(coinId === 'bitcoin' ? 0 : 4) || '—.--'}
+        {price != null ? `$${price.toFixed(coinId === 'bitcoin' ? 0 : 4)}` : '$—.--'}
         {change !== null && (
           <span className={`ml-2 text-lg ${color}`}>
             {arrow} {Math.abs(change).toFixed(2)}%
@@ -129,8 +131,8 @@ const MSTRPriceCard = () => {
   );
 };
 
-const XRPPriceCard = () => <PriceCard coinId="ripple" label="XRP Price" />;
-const BTCPriceCard = () => <PriceCard coinId="bitcoin" label="BTC Price" />;
+const XRPPriceCard = () => <PriceCard coin="xrp" label="XRP" />;
+const BTCPriceCard = () => <PriceCard coin="btc" label="BTC" />;
 
 type Region = 'us' | 'europe' | 'japan';
 
@@ -138,35 +140,13 @@ type Region = 'us' | 'europe' | 'japan';
 const ConvertCard = () => {
   const [usd, setUsd] = useState('100');
   const [region, setRegion] = useState<Region>('us');
-  const [xrpUsd, setXrpUsd] = useState<number | null>(null);
-  const [btcUsd, setBtcUsd] = useState<number | null>(null);
-  const [eurUsd, setEurUsd] = useState<number | null>(null);
-  const [jpyUsd, setJpyUsd] = useState<number | null>(null);
 
-  useEffect(() => {
-    const load = async () => {
-      try {
-        const res = await fetch(
-          'https://api.coingecko.com/api/v3/simple/price?ids=ripple,bitcoin,tether&vs_currencies=usd,eur,jpy'
-        );
-        if (!res.ok) return;
-        const data = await res.json();
-        setXrpUsd(data.ripple?.usd ?? null);
-        setBtcUsd(data.bitcoin?.usd ?? null);
-        if (data.ripple?.usd && data.ripple?.eur) {
-          setEurUsd(data.ripple.usd / data.ripple.eur);
-        }
-        if (data.ripple?.usd && data.ripple?.jpy) {
-          setJpyUsd(data.ripple.usd / data.ripple.jpy);
-        }
-      } catch (e) {
-        console.warn('Convert rates failed', e);
-      }
-    };
-    load();
-    const id = setInterval(load, 60000);
-    return () => clearInterval(id);
-  }, []);
+  const { q } = useQuotes();
+  const xrpUsd = q?.xrp?.usd ?? null;
+  const btcUsd = q?.btc?.usd ?? null;
+  // USD per EUR / per JPY, derived from the XRP cross rates.
+  const eurUsd = q?.xrp?.usd && q?.xrp?.eur ? q.xrp.usd / q.xrp.eur : null;
+  const jpyUsd = q?.xrp?.usd && q?.xrp?.jpy ? q.xrp.usd / q.xrp.jpy : null;
 
   const amount = parseFloat(usd) || 0;
   const xrpOut = xrpUsd && xrpUsd > 0 ? amount / xrpUsd : null;
