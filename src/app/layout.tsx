@@ -1,6 +1,7 @@
 import './globals.css';
 import type { Metadata } from 'next';
 import { Poppins } from 'next/font/google';
+import VercelInsights from '@/components/analytics/VercelInsights';
 import ClientShell from '@/components/layout/ClientShell';
 import { META, SITE_URL, siteJsonLd, ldJson } from '@/lib/site-copy';
 
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="min-h-screen transition-colors duration-200 bg-[var(--bg-primary)] text-[var(--text-primary)] font-sans">
         <ClientShell>{children}</ClientShell>
+        <VercelInsights />
       </body>
     </html>
   );
