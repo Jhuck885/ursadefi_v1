@@ -8,7 +8,7 @@ import {
   createSession,
   destroySession,
 } from '@/lib/session';
-import { AuthStoreUnavailable, insertSession, revokeSession } from '@/lib/auth-store';
+import { AuthStoreUnavailable, claimSigninUuid, insertSession, revokeSession } from '@/lib/auth-store';
 import { getXumm, checkSignInPayload } from '@/lib/xaman.server';
 
 export const dynamic = 'force-dynamic';
@@ -16,10 +16,11 @@ export const dynamic = 'force-dynamic';
 const noStore = { 'Cache-Control': 'no-store' };
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function GET(request: Request) {
+export async function POST(request: Request) {
   try {
     assertSameOrigin(request);
-    const uuid = new URL(request.url).searchParams.get('uuid') ?? '';
+    const body = await request.json().catch(() => null);
+    const uuid = typeof body?.uuid === 'string' ? body.uuid : '';
     const nonce = await readNonceCookie();
     if (!UUID_RE.test(uuid) || !nonce || nonce.uuid !== uuid) {
       return NextResponse.json({ error: 'Sign-in request does not match this browser' }, { status: 400, headers: noStore });
@@ -31,6 +32,12 @@ export async function GET(request: Request) {
     if (result.state === 'expired' || result.state === 'rejected') {
       await clearNonceCookie();
       return NextResponse.json({ status: result.state }, { status: result.state === 'expired' ? 410 : 401, headers: noStore });
+    }
+
+    // Single-use: a payload uuid can mint at most one session (replay guard, R1).
+    if (!(await claimSigninUuid(uuid))) {
+      await clearNonceCookie();
+      return NextResponse.json({ status: 'rejected' }, { status: 401, headers: noStore });
     }
 
     // Success: rotate. Revoke any previous session, mint a fresh sid, persist it, clear nonce.

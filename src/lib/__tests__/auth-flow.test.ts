@@ -15,11 +15,11 @@ vi.mock('next/headers', () => ({
 
 // ---- fake Supabase (auth_sessions / auth_attempts) ----
 type Row = Record<string, any>;
-const tables: Record<string, Row[]> = { auth_sessions: [], auth_attempts: [] };
+const tables: Record<string, Row[]> = { auth_sessions: [], auth_attempts: [], used_signin_uuids: [] };
 let dbDown = false;
 function query(table: string) {
   const filters: ((r: Row) => boolean)[] = [];
-  let op: 'select' | 'insert' | 'update' = 'select';
+  let op: 'select' | 'insert' | 'update' | 'upsert' = 'select';
   let payload: Row = {};
   let countHead = false;
   const err = () => ({ data: null, count: null, error: { code: '42P01', message: 'relation does not exist' } });
@@ -30,6 +30,11 @@ function query(table: string) {
       tables[table].push({ id: tables[table].length + 1, created_at: new Date().toISOString(), ...payload });
       return { data: null, error: null };
     }
+    if (op === 'upsert') {
+      if (tables[table].some((r) => r.uuid === payload.uuid)) return { data: [], error: null };
+      tables[table].push({ ...payload });
+      return { data: [{ uuid: payload.uuid }], error: null };
+    }
     if (op === 'update') {
       rows.forEach((r) => Object.assign(r, payload));
       return { data: null, error: null };
@@ -37,8 +42,9 @@ function query(table: string) {
     return countHead ? { data: null, count: rows.length, error: null } : { data: rows, error: null };
   };
   const b: any = {
-    select: (_c: string, o?: { head?: boolean }) => ((countHead = !!o?.head), b),
+    select: (_c: string, o?: { head?: boolean }) => ((countHead = countHead || !!o?.head), b),
     insert: (p: Row) => ((op = 'insert'), (payload = p), b),
+    upsert: (p: Row) => ((op = 'upsert'), (payload = p), b),
     update: (p: Row) => ((op = 'update'), (payload = p), b),
     eq: (k: string, v: any) => (filters.push((r) => r[k] === v), b),
     is: (k: string, v: any) => (filters.push((r) => (r[k] ?? null) === v), b),
@@ -65,7 +71,14 @@ const WALLET = 'rs6nu5gcDn6HYLzd6HCFNLp6UjXDyYYTQi';
 const UUID = '11111111-2222-3333-4444-555555555555';
 
 function req(path: string, method = 'GET', headers: Record<string, string> = { origin: ORIGIN }) {
-  return new Request(`${ORIGIN}${path}`, { method, headers: { 'x-forwarded-for': '203.0.113.9', ...headers } });
+  return new Request(`${ORIGIN}${path}`, { method, headers: { 'x-vercel-forwarded-for': '203.0.113.9', ...headers } });
+}
+function statusReq(uuid: string, extra: Record<string, unknown> = {}, headers: Record<string, string> = { origin: ORIGIN }) {
+  return new Request(`${ORIGIN}/api/auth/xaman/status`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify({ uuid, ...extra }),
+  });
 }
 function signedPayload(over: any = {}) {
   return {
@@ -89,6 +102,7 @@ beforeEach(async () => {
   cookieJar.clear();
   tables.auth_sessions = [];
   tables.auth_attempts = [];
+  tables.used_signin_uuids = [];
   dbDown = false;
   xaman.create.mockReset().mockResolvedValue({ uuid: UUID, refs: { qr_png: 'https://x/qr.png' }, next: { always: 'https://xumm.app/sign/' + UUID } });
   xaman.get.mockReset();
@@ -101,7 +115,7 @@ beforeEach(async () => {
 async function signIn() {
   expect((await start.POST(req('/api/auth/xaman/start', 'POST'))).status).toBe(200);
   xaman.get.mockResolvedValue(signedPayload());
-  return status.GET(req(`/api/auth/xaman/status?uuid=${UUID}`));
+  return status.POST(statusReq(UUID));
 }
 
 describe('xaman start', () => {
@@ -124,7 +138,7 @@ describe('xaman start', () => {
     tables.auth_attempts = tables.auth_attempts.filter((a) => a.key.startsWith('lock:'));
     expect((await start.POST(req('/api/auth/xaman/start', 'POST'))).status).toBe(429);
     // other IPs unaffected
-    expect((await start.POST(req('/api/auth/xaman/start', 'POST', { origin: ORIGIN, 'x-forwarded-for': '198.51.100.1' }))).status).toBe(200);
+    expect((await start.POST(req('/api/auth/xaman/start', 'POST', { origin: ORIGIN, 'x-vercel-forwarded-for': '198.51.100.1' }))).status).toBe(200);
   });
   it('fails closed with 503 when auth tables are missing', async () => {
     dbDown = true;
@@ -135,33 +149,33 @@ describe('xaman start', () => {
 
 describe('xaman status', () => {
   it('rejects without nonce cookie', async () => {
-    expect((await status.GET(req(`/api/auth/xaman/status?uuid=${UUID}`))).status).toBe(400);
+    expect((await status.POST(statusReq(UUID))).status).toBe(400);
     expect(xaman.get).not.toHaveBeenCalled();
   });
   it('rejects a uuid that does not match the nonce', async () => {
     await start.POST(req('/api/auth/xaman/start', 'POST'));
     const other = '99999999-2222-3333-4444-555555555555';
-    expect((await status.GET(req(`/api/auth/xaman/status?uuid=${other}`))).status).toBe(400);
+    expect((await status.POST(statusReq(other))).status).toBe(400);
     expect(xaman.get).not.toHaveBeenCalled();
   });
   it('rejects a forged nonce cookie', async () => {
     await start.POST(req('/api/auth/xaman/start', 'POST'));
     cookieJar.set(session.XAMAN_NONCE_COOKIE, cookieJar.get(session.XAMAN_NONCE_COOKIE)!.slice(0, -3) + 'AAA');
-    expect((await status.GET(req(`/api/auth/xaman/status?uuid=${UUID}`))).status).toBe(400);
+    expect((await status.POST(statusReq(UUID))).status).toBe(400);
   });
   it('pending stays pending, no session', async () => {
     await start.POST(req('/api/auth/xaman/start', 'POST'));
     xaman.get.mockResolvedValue(signedPayload({ meta: { uuid: UUID, signed: false, resolved: false, expired: false } }));
-    expect(await (await status.GET(req(`/api/auth/xaman/status?uuid=${UUID}`))).json()).toEqual({ status: 'pending' });
+    expect(await (await status.POST(statusReq(UUID))).json()).toEqual({ status: 'pending' });
     expect(cookieJar.has(session.SESSION_COOKIE)).toBe(false);
   });
   it('rejects a non-SignIn payload and an identifier mismatch', async () => {
     await start.POST(req('/api/auth/xaman/start', 'POST'));
     xaman.get.mockResolvedValue(signedPayload({ payload: { tx_type: 'Payment' } }));
-    expect((await status.GET(req(`/api/auth/xaman/status?uuid=${UUID}`))).status).toBe(401);
+    expect((await status.POST(statusReq(UUID))).status).toBe(401);
     await start.POST(req('/api/auth/xaman/start', 'POST'));
     xaman.get.mockResolvedValue(signedPayload({ custom_meta: { identifier: 'someone-else' } }));
-    expect((await status.GET(req(`/api/auth/xaman/status?uuid=${UUID}`))).status).toBe(401);
+    expect((await status.POST(statusReq(UUID))).status).toBe(401);
     expect(cookieJar.has(session.SESSION_COOKIE)).toBe(false);
   });
   it('signed: returns server wallet, sets session, clears nonce, persists row', async () => {
@@ -176,16 +190,50 @@ describe('xaman status', () => {
   it('ignores any client-sent wallet', async () => {
     await start.POST(req('/api/auth/xaman/start', 'POST'));
     xaman.get.mockResolvedValue(signedPayload());
-    const res = await status.GET(req(`/api/auth/xaman/status?uuid=${UUID}&wallet=rEvilEvilEvilEvilEvilEvilEvil`));
+    const res = await status.POST(statusReq(UUID, { wallet: 'rEvilEvilEvilEvilEvilEvilEvil' }));
     expect((await res.json()).wallet).toBe(WALLET);
   });
   it('rotation: a second sign-in mints a new sid and revokes the old one', async () => {
     await signIn();
+    tables.used_signin_uuids = []; // mocked Xaman reuses the same uuid
     const first = (await session.readSession())!.sid;
     await signIn();
     const second = (await session.readSession())!.sid;
     expect(second).not.toBe(first);
     expect(tables.auth_sessions.find((r) => r.sid === first)?.revoked_at).toBeTruthy();
+  });
+});
+
+describe('R1 single-use uuid + R5 POST', () => {
+  it('replaying a used uuid with a fresh nonce is rejected', async () => {
+    expect((await signIn()).status).toBe(200);
+    expect(tables.used_signin_uuids).toHaveLength(1);
+    cookieJar.delete(session.SESSION_COOKIE);
+    const r = await signIn(); // new nonce cookie for the same uuid
+    expect(r.status).toBe(401);
+    expect(cookieJar.has(session.SESSION_COOKIE)).toBe(false);
+    expect(tables.auth_sessions).toHaveLength(1);
+  });
+  it('status is POST-only with origin check and JSON body', async () => {
+    expect('GET' in status).toBe(false);
+    await start.POST(req('/api/auth/xaman/start', 'POST'));
+    expect((await status.POST(statusReq(UUID, {}, { origin: 'https://evil.com' }))).status).toBe(403);
+    expect((await status.POST(new Request(`${ORIGIN}/api/auth/xaman/status`, { method: 'POST', headers: { origin: ORIGIN }, body: 'nope' }))).status).toBe(400);
+  });
+});
+
+describe('R3 client IP', () => {
+  const h = (o: Record<string, string>) => new Request('https://x/', { headers: o });
+  it('prefers x-vercel-forwarded-for', async () => {
+    const { clientIp } = await import('../auth-store');
+    expect(clientIp(h({ 'x-vercel-forwarded-for': '1.1.1.1', 'x-forwarded-for': '2.2.2.2' }), false)).toBe('1.1.1.1');
+    expect(clientIp(h({ 'x-vercel-forwarded-for': '1.1.1.1, 3.3.3.3' }), true)).toBe('1.1.1.1');
+  });
+  it('on Vercel falls back to x-forwarded-for; off Vercel ignores it', async () => {
+    const { clientIp } = await import('../auth-store');
+    expect(clientIp(h({ 'x-forwarded-for': '2.2.2.2' }), true)).toBe('2.2.2.2');
+    expect(clientIp(h({ 'x-forwarded-for': '2.2.2.2', 'x-real-ip': '4.4.4.4' }), false)).toBe('unknown');
+    expect(clientIp(h({}), true)).toBe('unknown');
   });
 });
 

@@ -18,8 +18,16 @@ create table if not exists public.auth_attempts (
 );
 create index if not exists auth_attempts_key_created_idx on public.auth_attempts (key, created_at desc);
 
+-- Single-use Xaman sign-in payloads: a uuid can mint at most one session (replay guard).
+create table if not exists public.used_signin_uuids (
+  uuid        uuid primary key,
+  used_at     timestamptz not null default now()
+);
+
 alter table public.auth_sessions enable row level security;
 alter table public.auth_attempts enable row level security;
+alter table public.used_signin_uuids enable row level security;
 
 revoke all on public.auth_sessions from anon, authenticated;
 revoke all on public.auth_attempts from anon, authenticated;
+revoke all on public.used_signin_uuids from anon, authenticated;

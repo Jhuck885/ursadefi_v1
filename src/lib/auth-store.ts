@@ -56,6 +56,19 @@ export async function revokeSession(sid: string): Promise<void> {
   if (error) fail(error);
 }
 
+/**
+ * Marks a Xaman sign-in uuid as used. Returns true only the first time
+ * (insert ... on conflict do nothing); a replayed uuid returns false.
+ */
+export async function claimSigninUuid(uuid: string): Promise<boolean> {
+  const { data, error } = await db()
+    .from('used_signin_uuids')
+    .upsert({ uuid }, { onConflict: 'uuid', ignoreDuplicates: true })
+    .select('uuid');
+  if (error) fail(error);
+  return Array.isArray(data) && data.length === 1;
+}
+
 export const RATE_LIMIT = { max: 10, windowSec: 10 * 60, lockoutSec: 30 * 60 };
 
 async function countSince(key: string, sinceSec: number): Promise<number> {
@@ -89,9 +102,15 @@ export async function consumeAttempt(key: string): Promise<{ ok: boolean; retryA
   return { ok: true, retryAfterSec: 0 };
 }
 
-/** Client IP as set by Vercel's edge (first x-forwarded-for hop). */
-export function clientIp(request: Request): string {
-  const xff = request.headers.get('x-forwarded-for');
-  const first = xff?.split(',')[0]?.trim();
-  return first || request.headers.get('x-real-ip')?.trim() || 'unknown';
+/**
+ * Client IP for rate limiting. Prefers x-vercel-forwarded-for (set by Vercel's edge, not
+ * spoofable). On Vercel, x-forwarded-for is also overwritten by the edge and used as a
+ * fallback. Off Vercel, forwarding headers are untrusted, so everything shares 'unknown'.
+ */
+export function clientIp(request: Request, onVercel: boolean = !!process.env.VERCEL): string {
+  const first = (h: string | null) => h?.split(',')[0]?.trim() || '';
+  const vercel = first(request.headers.get('x-vercel-forwarded-for'));
+  if (vercel) return vercel;
+  if (onVercel) return first(request.headers.get('x-forwarded-for')) || 'unknown';
+  return 'unknown';
 }
