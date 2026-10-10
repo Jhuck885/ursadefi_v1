@@ -26,6 +26,9 @@ type View = {
 const usd = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? '—' : `$${n.toFixed(2)}`);
 
 
+// In-memory only (never storage): survives a remount/effect re-run after the fragment was stripped.
+const tokenCache = new Map<string, string>();
+
 export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
   const [token, setToken] = useState<string | null>(null);
   const [view, setView] = useState<View | null>(null);
@@ -35,7 +38,9 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
   useEffect(() => {
     // Read #t=<token> once, then remove the fragment from the address bar so it can't leak via
     // copy/paste, history sync, analytics or share buttons. Kept only in memory.
-    const t = readAndStripPayToken(window);
+    // Keep the token across effect re-runs (React strict mode): the fragment is already stripped then.
+    const t = readAndStripPayToken(window) ?? tokenCache.get(invoiceId) ?? null;
+    if (t) tokenCache.set(invoiceId, t);
     setToken(t);
     if (!t) {
       setErr('This payment link is incomplete. Ask the sender for the full link.');
