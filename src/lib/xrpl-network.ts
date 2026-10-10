@@ -11,6 +11,8 @@ export type XrplNetwork = 'mainnet' | 'testnet';
 export interface XrplNetworkConfig {
   network: XrplNetwork;
   nodeUrl: string;
+  /** JSON-RPC over https, for server-side `tx` lookups. */
+  rpcUrl: string;
   explorerBase: string;
   label: string;
 }
@@ -19,12 +21,14 @@ const CONFIGS: Record<XrplNetwork, XrplNetworkConfig> = {
   mainnet: {
     network: 'mainnet',
     nodeUrl: 'wss://xrplcluster.com',
+    rpcUrl: 'https://xrplcluster.com',
     explorerBase: 'https://bithomp.com/explorer',
     label: 'XRPL Mainnet',
   },
   testnet: {
     network: 'testnet',
     nodeUrl: 'wss://s.altnet.rippletest.net:51233',
+    rpcUrl: 'https://s.altnet.rippletest.net:51234',
     explorerBase: 'https://test.bithomp.com/explorer',
     label: 'XRPL Testnet',
   },

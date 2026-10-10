@@ -1,0 +1,414 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+vi.mock('server-only', () => ({}));
+process.env.XUMM_API_KEY = 'test-key';
+process.env.XUMM_API_SECRET = 'test-secret';
+let ledgerTx: any = null;
+vi.mock('../xrpl-tx', () => ({ fetchLedgerTx: async () => ledgerTx }));
+
+let sessionWallet: string | null = null;
+let originOk = true;
+vi.mock('../session', async (orig) => {
+  const m = await orig<typeof import('../session')>();
+  return {
+    ...m,
+    readSession: async () => (sessionWallet ? { wallet: sessionWallet, sid: 's', iat: 0, exp: 0 } : null),
+    assertSameOrigin: () => {
+      if (!originOk) throw new m.OriginError();
+    },
+  };
+});
+
+// ---- generic fake PostgREST over in-memory tables ----
+type Row = Record<string, any>;
+const T: Record<string, Row[]> = { invoices: [], clients: [], profiles: [] };
+const dbCalls: string[] = [];
+let missingFeeCol = true;
+function q(table: string) {
+  const f: ((r: Row) => boolean)[] = [];
+  let op: 'select' | 'insert' | 'update' | 'delete' | 'upsert' = 'select';
+  let payload: any = null;
+  let wantRows = false;
+  const rows = () => T[table].filter((r) => f.every((g) => g(r)));
+  const exec = () => {
+    if (missingFeeCol && table === 'invoices') {
+      const p = Array.isArray(payload) ? payload[0] : payload;
+      if ((op === 'update' && p && ['fee_paid_at', 'payment_tx_hash', 'fee_tx_hash'].some((c) => c in p)) || (op === 'select' && selCols.includes('fee_paid_at')))
+        return { data: null, error: { code: '42703', message: 'column does not exist' } };
+    }
+    if (op === 'select') return { data: rows(), error: null };
+    if (op === 'insert') {
+      const ins = (payload as Row[]).map((r) => ({ id: r.id ?? `c${T[table].length + 1}`, created_at: new Date().toISOString(), ...r }));
+      T[table].push(...ins);
+      return { data: ins, error: null };
+    }
+    if (op === 'upsert') {
+      const ex = T[table].find((r) => r.wallet_address === payload.wallet_address);
+      if (ex) Object.assign(ex, payload);
+      else T[table].push({ ...payload });
+      return { data: [ex ?? payload], error: null };
+    }
+    const hit = rows();
+    if (op === 'update') hit.forEach((r) => Object.assign(r, payload));
+    if (op === 'delete') T[table] = T[table].filter((r) => !hit.includes(r));
+    return { data: wantRows ? hit.map((r) => ({ id: r.id })) : null, error: null };
+  };
+  let selCols = '';
+  const api: any = {
+    select: (c = '*') => {
+      if (op === 'select') selCols = c;
+      else wantRows = true;
+      return api;
+    },
+    insert: (p: any) => ((op = 'insert'), (payload = p), api),
+    upsert: (p: any) => ((op = 'upsert'), (payload = p), api),
+    update: (p: any) => ((op = 'update'), (payload = p), api),
+    delete: () => ((op = 'delete'), api),
+    eq: (k: string, v: unknown) => (f.push((r) => r[k] === v), api),
+    in: (k: string, v: unknown[]) => (f.push((r) => v.includes(r[k])), api),
+    order: () => api,
+    maybeSingle: async () => {
+      const r = exec();
+      return { data: r.error ? null : (r.data as Row[])?.[0] ?? null, error: r.error };
+    },
+    single: async () => {
+      const r = exec();
+      return { data: r.error ? null : (r.data as Row[])?.[0] ?? null, error: r.error };
+    },
+    then: (res: any, rej: any) => Promise.resolve(exec()).then(res, rej),
+  };
+  return api;
+}
+vi.mock('../supabase-admin', () => ({ getSupabaseAdmin: () => ({ from: (t: string) => (dbCalls.push(t), q(t)) }) }));
+
+let xamanPayload: any = null;
+const create = vi.fn(async () => ({ uuid: 'u1', next: { always: 'x' }, refs: {} }));
+vi.mock('xumm-sdk', () => ({ XummSdk: class { payload = { create, get: async () => xamanPayload }; } }));
+vi.mock('@/lib/auth-store', () => ({
+  AuthStoreUnavailable: class extends Error {},
+  clientIp: () => '1.2.3.4',
+  consumeAttempt: async () => ({ ok: true, retryAfterSec: 0 }),
+  hasRecentKey: async () => false,
+  markKey: async () => {},
+}));
+vi.mock('@/lib/xrp-price', () => ({ getXrpUsd: async () => 2 }));
+const FEE_RX = 'rFeeReceiverXXXXXXXXXXXXXXXXXXXX';
+vi.mock('@/lib/constants', async () => ({ ...(await import('../constants')), PLATFORM_FEE_RECEIVER: 'rFeeReceiverXXXXXXXXXXXXXXXXXXXX' }));
+
+import { LEGACY_DEMO_WALLET_ADDRESS } from '../demo';
+import { RLUSD_CURRENCY_HEX, RLUSD_ISSUER } from '../stablecoins';
+import { canOwnerTransition } from '../dal/transitions';
+import { invoiceQuote } from '../dal/pay-math';
+import { verifyLedgerTx, txidFromPayload } from '../dal/verify-payload';
+
+const A = 'rAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+const B = 'rBobBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
+const H = 'https://www.ursadefi.com';
+const req = (method: string, path: string, body?: unknown) =>
+  new Request(H + path, {
+    method,
+    headers: { 'content-type': 'application/json', origin: H },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
+const hex = (s: string) => Buffer.from(s).toString('hex').toUpperCase();
+const TXID = 'A'.repeat(64);
+
+const xaman = (signed = true) => ({ meta: { signed, resolved: signed, expired: false }, response: { txid: signed ? TXID : null } });
+function ledger(over: { dest?: string; value?: string; delivered?: any; issuer?: string; memo?: string; memoType?: string; result?: string; validated?: boolean } = {}) {
+  const amt = { currency: RLUSD_CURRENCY_HEX, issuer: over.issuer ?? RLUSD_ISSUER, value: over.value ?? '40.4' };
+  return {
+    hash: TXID,
+    validated: over.validated ?? true,
+    TransactionType: 'Payment',
+    Destination: over.dest ?? B,
+    Amount: { currency: RLUSD_CURRENCY_HEX, issuer: RLUSD_ISSUER, value: over.value ?? '40.4' },
+    Memos: [{ Memo: { MemoType: hex(over.memoType ?? 'ursadefi-invoice'), MemoData: hex(JSON.stringify({ invoiceId: over.memo ?? 'INV-B' })) } }],
+    meta: { TransactionResult: over.result ?? 'tesSUCCESS', delivered_amount: over.delivered ?? amt },
+  };
+}
+// payload(): sets both the Xaman payload and the ledger tx
+function payload(over: any = {}) {
+  ledgerTx = ledger(over);
+  return xaman(over.signed ?? true);
+}
+
+beforeEach(() => {
+  sessionWallet = null;
+  originOk = true;
+  missingFeeCol = true;
+  dbCalls.length = 0;
+  create.mockClear();
+  T.invoices = [
+    { id: 'INV-A', wallet_address: A, items: [{ qty: 1, price: 100 }], total: 101, receiver: A, status: 'draft' },
+    { id: 'INV-B', wallet_address: B, items: [{ qty: 1, price: 40 }], total: 40.4, receiver: B, status: 'sent' },
+    { id: 'INV-AFEE', wallet_address: A, items: [{ qty: 1, price: 100 }], total: 101, receiver: A, status: 'paid_fee_due' },
+  ];
+  T.clients = [
+    { id: 'c-a', wallet_address: A, name: 'Alice client' },
+    { id: 'c-b', wallet_address: B, name: 'Bob client' },
+  ];
+  T.profiles = [{ wallet_address: B, company_name: 'Bob Co' }];
+});
+
+describe('invoice data routes', () => {
+  it('list: 401 signed out, only own rows signed in', async () => {
+    const { GET } = await import('../../app/api/data/invoices/route');
+    expect((await GET(req('GET', '/api/data/invoices'))).status).toBe(401);
+    sessionWallet = A;
+    const j = await (await GET(req('GET', '/api/data/invoices'))).json();
+    expect(j.data.map((r: Row) => r.id).sort()).toEqual(['INV-A', 'INV-AFEE']);
+  });
+  it('create: wallet from session (body wallet ignored), forced draft, amounts validated', async () => {
+    const { POST } = await import('../../app/api/data/invoices/route');
+    sessionWallet = A;
+    const body = { id: 'INV-123456-abc', wallet_address: B, status: 'settled', items: [{ desc: 'x', qty: 1, price: 50 }], total: 50.5, receiver: A };
+    expect((await POST(req('POST', '/api/data/invoices', body))).status).toBe(200);
+    const row = T.invoices.find((r) => r.id === 'INV-123456-abc')!;
+    expect(row.wallet_address).toBe(A);
+    expect(row.status).toBe('draft');
+    expect((await POST(req('POST', '/api/data/invoices', { ...body, id: 'INV-123456-abd', total: 1 }))).status).toBe(400);
+    expect((await POST(req('POST', '/api/data/invoices', { ...body, id: 'INV-123456-abe', items: [{ qty: 1, price: 10 }], total: 10.1 }))).status).toBe(400);
+  });
+  it('create: bad origin 403, signed out 401', async () => {
+    const { POST } = await import('../../app/api/data/invoices/route');
+    originOk = false;
+    expect((await POST(req('POST', '/api/data/invoices', {}))).status).toBe(403);
+    originOk = true;
+    expect((await POST(req('POST', '/api/data/invoices', {}))).status).toBe(401);
+  });
+  it("status/delete: another wallet's invoice is 404 and unchanged", async () => {
+    const { PATCH, DELETE } = await import('../../app/api/data/invoices/[id]/route');
+    sessionWallet = A;
+    expect((await PATCH(req('PATCH', '/x', { status: 'paid_fee_due' }), ctx('INV-B'))).status).toBe(404);
+    expect((await DELETE(req('DELETE', '/x'), ctx('INV-B'))).status).toBe(404);
+    expect(T.invoices.find((r) => r.id === 'INV-B')!.status).toBe('sent');
+  });
+  it('status: draft -> sent allowed; settled never settable by owner', async () => {
+    const { PATCH } = await import('../../app/api/data/invoices/[id]/route');
+    sessionWallet = A;
+    expect((await PATCH(req('PATCH', '/x', { status: 'settled' }), ctx('INV-A'))).status).toBe(400);
+    expect((await PATCH(req('PATCH', '/x', { status: 'sent' }), ctx('INV-A'))).status).toBe(200);
+    expect(T.invoices.find((r) => r.id === 'INV-A')!.status).toBe('sent');
+    expect((await PATCH(req('PATCH', '/x', { status: 'settled' }), ctx('INV-AFEE'))).status).toBe(400);
+  });
+  it('delete own invoice', async () => {
+    const { DELETE } = await import('../../app/api/data/invoices/[id]/route');
+    sessionWallet = A;
+    expect((await DELETE(req('DELETE', '/x'), ctx('INV-A'))).status).toBe(200);
+    expect(T.invoices.some((r) => r.id === 'INV-A')).toBe(false);
+  });
+});
+
+describe('client data routes', () => {
+  it('list scoped; signed out 401', async () => {
+    const { GET, POST } = await import('../../app/api/data/clients/route');
+    expect((await GET(req('GET', '/x'))).status).toBe(401);
+    expect((await POST(req('POST', '/x', { name: 'n' }))).status).toBe(401);
+    sessionWallet = A;
+    const j = await (await GET(req('GET', '/x'))).json();
+    expect(j.data.map((r: Row) => r.id)).toEqual(['c-a']);
+  });
+  it('create uses session wallet', async () => {
+    const { POST } = await import('../../app/api/data/clients/route');
+    sessionWallet = A;
+    const j = await (await POST(req('POST', '/x', { name: 'New', wallet_address: B }))).json();
+    expect(j.data.wallet_address).toBe(A);
+  });
+  it("update/delete another wallet's client denied", async () => {
+    const { PATCH, DELETE } = await import('../../app/api/data/clients/[id]/route');
+    sessionWallet = A;
+    expect((await PATCH(req('PATCH', '/x', { name: 'pwn' }), ctx('c-b'))).status).toBe(404);
+    expect((await DELETE(req('DELETE', '/x'), ctx('c-b'))).status).toBe(404);
+    expect(T.clients.find((c) => c.id === 'c-b')!.name).toBe('Bob client');
+    T.clients.find((c) => c.id === 'c-a')!.email = 'keep@x.com';
+    expect((await PATCH(req('PATCH', '/x', { name: 'Renamed' }), ctx('c-a'))).status).toBe(200);
+    expect(T.clients.find((c) => c.id === 'c-a')).toMatchObject({ name: 'Renamed', email: 'keep@x.com' });
+    expect((await PATCH(req('PATCH', '/x', { name: '' }), ctx('c-a'))).status).toBe(400);
+    originOk = false;
+    expect((await DELETE(req('DELETE', '/x'), ctx('c-a'))).status).toBe(403);
+  });
+});
+
+describe('profile data route', () => {
+  it('signed out 401; reads/writes only the session wallet row', async () => {
+    const { GET, PUT } = await import('../../app/api/data/profile/route');
+    expect((await GET(req('GET', '/x'))).status).toBe(401);
+    expect((await PUT(req('PUT', '/x', {}))).status).toBe(401);
+    sessionWallet = A;
+    expect((await (await GET(req('GET', '/x'))).json()).data).toBeNull();
+    await PUT(req('PUT', '/x', { wallet_address: B, company_name: 'Alice Co' }));
+    expect(T.profiles.find((p) => p.wallet_address === B)!.company_name).toBe('Bob Co');
+    expect(T.profiles.find((p) => p.wallet_address === A)!.company_name).toBe('Alice Co');
+  });
+});
+
+describe('demo mode never touches the DB', () => {
+  it('every data route returns 403 with zero DB calls', async () => {
+    sessionWallet = LEGACY_DEMO_WALLET_ADDRESS;
+    const inv = await import('../../app/api/data/invoices/route');
+    const invId = await import('../../app/api/data/invoices/[id]/route');
+    const cl = await import('../../app/api/data/clients/route');
+    const pr = await import('../../app/api/data/profile/route');
+    const results = [
+      await inv.GET(req('GET', '/x')),
+      await inv.POST(req('POST', '/x', {})),
+      await invId.PATCH(req('PATCH', '/x', { status: 'sent' }), ctx('INV-A')),
+      await cl.GET(req('GET', '/x')),
+      await pr.PUT(req('PUT', '/x', {})),
+    ];
+    expect(results.map((r) => r.status)).toEqual([403, 403, 403, 403, 403]);
+    expect(dbCalls).toEqual([]);
+  });
+});
+
+describe('payable statuses', () => {
+  it('draft and missing status are not payable; sent/overdue are', () => {
+    const base = { id: 'x', wallet_address: B, items: [{ qty: 1, price: 40 }], total: 40.4, receiver: B };
+    expect(invoiceQuote({ ...base, status: 'draft' }).ok).toBe(false);
+    expect(invoiceQuote({ ...base, status: null }).ok).toBe(false);
+    expect(invoiceQuote({ ...base, status: 'sent' }).ok).toBe(true);
+    expect(invoiceQuote({ ...base, status: 'overdue' }).ok).toBe(true);
+  });
+  it('transitions', () => {
+    expect(canOwnerTransition('draft', 'sent')).toBe(true);
+    expect(canOwnerTransition('sent', 'draft')).toBe(false);
+    expect(canOwnerTransition('paid_fee_due', 'settled')).toBe(false);
+    expect(canOwnerTransition('minted', 'burned')).toBe(true);
+    expect(canOwnerTransition('paid_fee_due', 'minted')).toBe(true);
+    for (const f of ['draft', 'sent', 'overdue', 'settled', 'burned']) expect(canOwnerTransition(f, 'minted'), f).toBe(false);
+  });
+  it('pay-invoice refuses a draft', async () => {
+    const { POST } = await import('../../app/api/xaman/pay-invoice/route');
+    const res = await POST(req('POST', '/api/xaman/pay-invoice', { invoiceId: 'INV-A' }) as any);
+    expect(res.status).toBe(409);
+    expect(create).not.toHaveBeenCalled();
+  });
+});
+
+describe('server-verified payment (verify-payment)', () => {
+  const U = '11111111-2222-3333-4444-555555555555';
+  it('correct payload marks paid_fee_due', async () => {
+    const { POST } = await import('../../app/api/xaman/verify-payment/route');
+    xamanPayload = payload();
+    const res = await POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-B' }) as any);
+    expect(res.status).toBe(200);
+    expect((await res.json()).paid).toBe(true);
+    expect(T.invoices.find((r) => r.id === 'INV-B')!.status).toBe('paid_fee_due');
+  });
+  it.each([
+    ['wrong destination', { dest: A }],
+    ['wrong amount', { value: '1' }],
+    ['wrong invoice memo', { memo: 'INV-OTHER' }],
+    ['failed tx', { result: 'tecPATH_DRY' }],
+    ['partial payment: delivered short while Amount is full', { delivered: { currency: RLUSD_CURRENCY_HEX, issuer: RLUSD_ISSUER, value: '0.01' } }],
+    ['wrong issuer', { issuer: 'rWrongIssuerXXXXXXXXXXXXXXXXXXXXX' }],
+  ])('%s is rejected and status unchanged', async (_n, over) => {
+    const { POST } = await import('../../app/api/xaman/verify-payment/route');
+    xamanPayload = payload(over as any);
+    const res = await POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-B' }) as any);
+    expect(res.status).toBe(422);
+    expect(T.invoices.find((r) => r.id === 'INV-B')!.status).toBe('sent');
+  });
+  it('signed but not yet validated on ledger -> 202, nothing changes', async () => {
+    const { POST } = await import('../../app/api/xaman/verify-payment/route');
+    xamanPayload = payload({ validated: false });
+    expect((await POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-B' }) as any)).status).toBe(202);
+    expect(T.invoices.find((r) => r.id === 'INV-B')!.status).toBe('sent');
+    ledgerTx = null; // not found yet
+    expect((await POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-B' }) as any)).status).toBe(202);
+    expect(T.invoices.find((r) => r.id === 'INV-B')!.status).toBe('sent');
+  });
+  it('validated + correct stores payment_tx_hash when the column exists', async () => {
+    missingFeeCol = false;
+    const { POST } = await import('../../app/api/xaman/verify-payment/route');
+    xamanPayload = payload();
+    expect((await POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-B' }) as any)).status).toBe(200);
+    expect(T.invoices.find((r) => r.id === 'INV-B')!.payment_tx_hash).toBe(TXID);
+  });
+  it('unsigned pending payload -> 202, nothing changes', async () => {
+    const { POST } = await import('../../app/api/xaman/verify-payment/route');
+    xamanPayload = { meta: { signed: false, resolved: false } };
+    expect((await POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-B' }) as any)).status).toBe(202);
+    expect(T.invoices.find((r) => r.id === 'INV-B')!.status).toBe('sent');
+  });
+  it('bad origin 403', async () => {
+    const { POST } = await import('../../app/api/xaman/verify-payment/route');
+    originOk = false;
+    expect((await POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-B' }) as any)).status).toBe(403);
+  });
+  it('verifyLedgerTx rejects "unavailable" and other non-amount delivered_amount values', () => {
+    const e = { txid: TXID, invoiceId: 'INV-B', destination: B, usd: 40.4, xrpUsd: 2, memoType: 'ursadefi-invoice' as const };
+    for (const bad of ['unavailable', '20.2', '1e7', '', '-5', 42, [], {}, { currency: RLUSD_CURRENCY_HEX, issuer: RLUSD_ISSUER, value: 40.4 }]) {
+      const v = verifyLedgerTx(ledger({ delivered: bad }), e);
+      expect(v.ok, JSON.stringify(bad)).toBe(false);
+      expect((v as any).pending, JSON.stringify(bad)).toBeFalsy();
+    }
+  });
+  it('verifyLedgerTx: XRP delivered drops within tolerance; uses delivered_amount not Amount', () => {
+    const e = { txid: TXID, invoiceId: 'INV-B', destination: B, usd: 40.4, xrpUsd: 2, memoType: 'ursadefi-invoice' as const };
+    const l: any = ledger({ delivered: String(20.2 * 1e6) });
+    l.Amount = String(20.2 * 1e6);
+    expect(verifyLedgerTx(l, e).ok).toBe(true);
+    l.meta.delivered_amount = String(5 * 1e6); // short delivery, full Amount
+    expect(verifyLedgerTx(l, e).ok).toBe(false);
+    expect(verifyLedgerTx(ledger({ validated: false }), e)).toMatchObject({ ok: false, pending: true });
+    expect(txidFromPayload({ meta: { signed: true }, response: { txid: 'bad' } }).ok).toBe(false);
+  });
+});
+
+describe('platform fee cannot be charged twice', () => {
+  const U = '11111111-2222-3333-4444-555555555555';
+  const feePayload = (over: any = {}) =>
+    payload({ dest: FEE_RX, value: '1', memoType: 'platform-fee', memo: 'INV-AFEE', ...over });
+  it('resolve-fee verifies server-side, settles, then pay-fee refuses', async () => {
+    sessionWallet = A;
+    const rf = await import('../../app/api/xaman/resolve-fee/route');
+    const pf = await import('../../app/api/xaman/pay-fee/route');
+    xamanPayload = feePayload({ dest: A });
+    expect((await rf.POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-AFEE' }) as any)).status).toBe(422);
+    expect(T.invoices.find((r) => r.id === 'INV-AFEE')!.status).toBe('paid_fee_due');
+    xamanPayload = feePayload();
+    const ok = await rf.POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-AFEE' }) as any);
+    expect((await ok.json()).settled).toBe(true);
+    expect(T.invoices.find((r) => r.id === 'INV-AFEE')!.status).toBe('settled');
+    const again = await pf.POST(req('POST', '/x', { invoice: { id: 'INV-AFEE' } }) as any);
+    expect(again.status).toBe(409);
+    expect(create).not.toHaveBeenCalled();
+  });
+  it('minted invoice with fee_paid_at set is refused (column present)', async () => {
+    missingFeeCol = false;
+    sessionWallet = A;
+    T.invoices.push({ id: 'INV-M', wallet_address: A, items: [{ qty: 1, price: 100 }], total: 101, receiver: A, status: 'minted', fee_paid_at: '2026-10-09T00:00:00Z' });
+    const pf = await import('../../app/api/xaman/pay-fee/route');
+    expect((await pf.POST(req('POST', '/x', { invoice: { id: 'INV-M' } }) as any)).status).toBe(409);
+  });
+  it("resolve-fee: other wallet's invoice 404; signed out 401", async () => {
+    const rf = await import('../../app/api/xaman/resolve-fee/route');
+    xamanPayload = feePayload();
+    expect((await rf.POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-AFEE' }) as any)).status).toBe(401);
+    sessionWallet = B;
+    expect((await rf.POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-AFEE' }) as any)).status).toBe(404);
+  });
+  it('resolve-fee refuses a non-fee-payable status (e.g. sent) without reading Xaman', async () => {
+    sessionWallet = A;
+    T.invoices.push({ id: 'INV-S', wallet_address: A, items: [{ qty: 1, price: 100 }], total: 101, receiver: A, status: 'sent' });
+    const rf = await import('../../app/api/xaman/resolve-fee/route');
+    xamanPayload = feePayload({ memo: 'INV-S' });
+    expect((await rf.POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-S' }) as any)).status).toBe(409);
+  });
+  it('resolve-fee: unvalidated ledger tx -> 202, no change', async () => {
+    sessionWallet = A;
+    const rf = await import('../../app/api/xaman/resolve-fee/route');
+    xamanPayload = feePayload({ validated: false });
+    expect((await rf.POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-AFEE' }) as any)).status).toBe(202);
+    expect(T.invoices.find((r) => r.id === 'INV-AFEE')!.status).toBe('paid_fee_due');
+  });
+  it('resolve-fee stores fee_tx_hash + fee_paid_at when columns exist', async () => {
+    missingFeeCol = false;
+    sessionWallet = A;
+    const rf = await import('../../app/api/xaman/resolve-fee/route');
+    xamanPayload = feePayload();
+    expect((await rf.POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-AFEE' }) as any)).status).toBe(200);
+    expect(T.invoices.find((r) => r.id === 'INV-AFEE')).toMatchObject({ status: 'settled', fee_tx_hash: TXID });
+  });
+});

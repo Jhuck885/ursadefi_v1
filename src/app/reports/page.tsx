@@ -9,7 +9,8 @@ import {
   BarChart3, Download, FileText, DollarSign, TrendingUp,
   Calendar, Printer, Receipt
 } from 'lucide-react';
-import { supabaseBrowser } from '@/lib/supabase';
+import { api } from '@/lib/data-client';
+import { isDemoWallet } from '@/lib/demo';
 import { isSettled } from '@/lib/invoice-status';
 
 type ExportFormat = 'us-iris-1099nec' | 'europe' | 'japan';
@@ -158,11 +159,9 @@ export default function ReportsPage() {
     } catch {}
     if (wallet?.address) {
       try {
-        const { data, error } = await supabaseBrowser
-          .from('invoices')
-          .select('*')
-          .eq('wallet_address', wallet.address)
-          .order('created_at', { ascending: false });
+        const { data, error } = isDemoWallet(wallet.address)
+          ? { data: null, error: 'demo' }
+          : await api.listInvoices();
         if (!error && data) {
           const mapped: Invoice[] = data.map((row: any) => ({
             id: row.id,

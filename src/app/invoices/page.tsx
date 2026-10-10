@@ -10,7 +10,7 @@ import {
   FileText, Search, Plus, Trash2, Home, Users, User,
   CheckCircle2, Bell, X, CalendarPlus, DollarSign, Radar
 } from 'lucide-react';
-import { supabaseBrowser } from '@/lib/supabase';
+import { api } from '@/lib/data-client';
 import { isDemoWallet } from '@/lib/demo';
 import { calcPlatformFee } from '@/lib/constants';
 import { isPaidFeeDue, isSettled, statusLabel } from '@/lib/invoice-status';
@@ -83,11 +83,7 @@ export default function InvoicesPage() {
 
     if (wallet?.address && !demo) {
       try {
-        const { data, error } = await supabaseBrowser
-          .from('invoices')
-          .select('*')
-          .eq('wallet_address', wallet.address)
-          .order('created_at', { ascending: false });
+        const { data, error } = await api.listInvoices();
 
         if (!error && data) {
           const localById = new Map(all.map((i: any) => [i.id, i]));
@@ -202,10 +198,10 @@ export default function InvoicesPage() {
     setInvoices(prev => prev.map(i => (i.id === invoice.id ? { ...i, status, ...extra } : i)));
     if (selectedInvoice?.id === invoice.id) setSelectedInvoice({ ...invoice, status, ...extra });
     if (!demo) {
-      try {
-        await supabaseBrowser.from('invoices').update({ status, ...extra }).eq('id', invoice.id);
-      } catch (err) {
-        console.warn('Status cloud update failed (local updated)', err);
+      // Server enforces allowed owner transitions; 'settled' is only set by server fee verification.
+      if (status !== 'settled') {
+        const { error } = await api.setInvoiceStatus(invoice.id, status);
+        if (error) console.warn('Status cloud update failed (local updated)', error);
       }
     }
     window.dispatchEvent(new Event('invoices-updated'));
@@ -372,9 +368,8 @@ export default function InvoicesPage() {
     const existing = JSON.parse(localStorage.getItem('invoices') || '[]');
     localStorage.setItem('invoices', JSON.stringify(existing.filter((i: Invoice) => i.id !== invoice.id)));
     if (!demo) {
-      try {
-        await supabaseBrowser.from('invoices').delete().eq('id', invoice.id);
-      } catch {}
+      const { error } = await api.deleteInvoice(invoice.id);
+      if (error) console.warn('Cloud delete failed', error);
     }
     clearReminder(invoice.id);
     setInvoices(prev => prev.filter(i => i.id !== invoice.id));

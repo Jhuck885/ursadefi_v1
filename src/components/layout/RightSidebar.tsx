@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Invoice } from '@/types';
-import { supabaseBrowser } from '@/lib/supabase';
+import { api } from '@/lib/data-client';
 import CreateInvoiceButton from '@/components/layout/CreateInvoiceButton';
 import { useWallet } from '@/context/WalletContext';
 import { isDemoWallet } from '@/lib/demo';
@@ -259,11 +259,7 @@ const OutstandingCard = () => {
 
     if (isConnected && wallet?.address && !demo) {
       try {
-        const { data, error } = await supabaseBrowser
-          .from('invoices')
-          .select('*')
-          .eq('wallet_address', wallet.address)
-          .order('created_at', { ascending: false });
+        const { data, error } = await api.listInvoices();
 
         if (!error && data) {
           const remote: Invoice[] = data

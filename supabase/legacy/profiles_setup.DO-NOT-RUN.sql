@@ -1,3 +1,12 @@
+-- ############################################################################
+-- DO NOT RUN. QUARANTINED (security work order rev2 D1, PR B).
+-- This legacy script creates ALLOW-ALL policies (USING (true) WITH CHECK (true)) on
+-- profiles, invoices and clients for the anon key. Running it would reopen every
+-- user's data to the public internet and undo supabase/migrations/0003_lockdown.sql.
+-- Kept only for history. The app now reads/writes these tables server-side only.
+-- ############################################################################
+DO $$ BEGIN RAISE EXCEPTION 'profiles_setup.DO-NOT-RUN.sql is quarantined; do not run it'; END $$;
+
 -- ============================================================
 -- UrsaDeFi Multi-Account Foundation
 -- Run this once in Supabase Dashboard → SQL Editor → New query
