@@ -5,6 +5,7 @@ import { useWallet } from '@/context/WalletContext';
 import Link from 'next/link';
 import LeftSidebar from '@/components/layout/LeftSidebar';
 import BrowserInvoicePDF from '@/components/invoice/BrowserInvoicePDF';
+import ExchangePayBox from '@/components/invoice/ExchangePayBox';
 import { Invoice } from '@/types';
 import {
   FileText, Search, Plus, Trash2, Home, Users, User,
@@ -565,6 +566,18 @@ export default function InvoicesPage() {
                           <p className="text-[var(--text-muted)] text-xs mb-1">Locked XRP</p>
                           <p className="font-mono text-xs">{Number(inv.xrpAmount).toFixed(6)} XRP</p>
                         </div>
+                        {inv.destination_tag && inv.receiver && ['draft', 'sent', 'overdue'].includes(String(inv.status || '').toLowerCase()) ? (
+                          <div className="md:col-span-2">
+                            <ExchangePayBox
+                              invoiceId={inv.id}
+                              token={['sent', 'overdue'].includes(String(inv.status || '').toLowerCase()) ? inv.pay_token : null}
+                              receiver={inv.receiver}
+                              destinationTag={inv.destination_tag}
+                              xrpAmount={Number(inv.xrpAmount) || null}
+                              onPaid={() => updateLocalInvoice(inv.id, { status: 'paid_fee_due' })}
+                            />
+                          </div>
+                        ) : null}
                         {inv.payment_tx_hash && (
                           <div className="md:col-span-2 text-xs font-mono text-[var(--text-muted)]">
                             Payment tx: {inv.payment_tx_hash}

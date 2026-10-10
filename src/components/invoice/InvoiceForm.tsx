@@ -197,7 +197,7 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
       feeRate: PLATFORM_FEE_RATE,
       total: due,
       xrpAmount,
-      receiver: formData.receiver,
+      receiver: formData.receiver || wallet.address,
       dueDate: formData.dueDate,
       description: formData.description,
       status: 'draft',
@@ -223,7 +223,10 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
         warning(insErr || 'Pay the outstanding platform fee before creating new invoices.');
         return null;
       }
-      if (insErr) console.warn('Cloud insert failed (saved locally)', insErr);
+      if (insErr) {
+        console.warn('Cloud insert failed (saved locally)', insErr);
+        warning(`Invoice saved on this device only (${insErr}). It has no payment link or destination tag until it is saved to your account.`);
+      }
     }
 
     try {
@@ -633,7 +636,7 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
             feeRate: PLATFORM_FEE_RATE,
             total: amountDue,
             xrpAmount: watch('xrpAmount') || 0,
-            receiver: watch('receiver'),
+            receiver: watch('receiver') || wallet?.address || '',
             description: watch('description') || '',
           } as Invoice}
         />

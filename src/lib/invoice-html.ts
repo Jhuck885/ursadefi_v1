@@ -1,7 +1,7 @@
 // Builds the printable invoice HTML. Pure: no DOM, no network, so it can be tested and sampled.
 import type { Invoice } from '@/types';
 import { PLATFORM_FEE_PERCENT_LABEL } from '@/lib/constants';
-import { XAMAN_NO_TAG_NOTE, EXCHANGE_NO_TAG_NOTE, EXCHANGE_STEPS, EXCHANGE_STEPS_TITLE, EXCHANGE_TAG_HINT, EXCHANGE_XRP_NOTE } from '@/lib/exchange-copy';
+import { EXCHANGE_TAG_LABEL, XAMAN_NO_TAG_NOTE, EXCHANGE_NO_TAG_NOTE, EXCHANGE_STEPS, EXCHANGE_STEPS_TITLE, EXCHANGE_TAG_HINT, EXCHANGE_XRP_NOTE } from '@/lib/exchange-copy';
 
 export const esc = (v: unknown) =>
   String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -38,6 +38,9 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
   const logoSrc = isSafeLogo(companyLogoSrc) ? companyLogoSrc : '';
   const tag = Number(invoice.destination_tag);
   const tagOk = Number.isInteger(tag) && tag >= 1 && tag <= 4294967295;
+  const receiver = String(invoice.receiver || '');
+  const recvOk = /^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(receiver);
+  const isPreview = String(invoice.id || '').startsWith('PREVIEW-');
   const companyLines = [
     companyTagline ? `<p>${esc(companyTagline)}</p>` : '',
     companyAddress ? `<p>${esc(companyAddress)}</p>` : '',
@@ -172,6 +175,15 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
   .exchange-box > strong { color: #0F766E; }
   .tag-value { color: #0F766E; font-weight: 700; }
   @media print { .exchange-box, .invoice-title h1, th, .total-row { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+  .exchange-box .xaman-note { color: #047857; margin-bottom: 4px; }
+  .exchange-box .proc-label { color: #555; margin-top: 4px; }
+  .exchange-box .proc-value { font-size: 11px; }
+  .exchange-box .tag-big { font-size: 14px; font-weight: 700; color: #0F766E; }
+  .exchange-box .warn { color: #B45309; margin-top: 3px; }
+  .mono { font-family: monospace; }
+  .copy-btn { margin-left: 6px; font-size: 9px; padding: 1px 8px; border: 1px solid #0D9488; color: #0F766E; background: #fff; border-radius: 999px; cursor: pointer; }
+  .preview-note { margin-top: 8px; padding: 4px 8px; border: 1px dashed #B45309; color: #B45309; font-size: 10px; text-align: center; }
+  @media print { .copy-btn { display: none !important; } }
   .exchange-box ol { margin: 3px 0 3px 16px; padding: 0; }
   .qr-section { margin-top: 12px; text-align: center; page-break-inside: avoid; }
   .qr-section img {
@@ -294,19 +306,37 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
   ${tagOk ? `<br><strong>Destination tag:</strong> <span class="tag-value" style="font-family:monospace; font-size:12px;">${esc(tag)}</span>
   <span class="muted"> ${esc(EXCHANGE_TAG_HINT)}</span>` : ''}
 </div>
-${tagOk ? `<div class="exchange-box">
-  <div><em>${esc(XAMAN_NO_TAG_NOTE)}</em></div>
-  <strong>${esc(EXCHANGE_STEPS_TITLE)}</strong>
-  <ol>${EXCHANGE_STEPS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
-  <div>${esc(EXCHANGE_NO_TAG_NOTE)} ${esc(EXCHANGE_XRP_NOTE)}</div>
-</div>` : ''}
-
 <div class="qr-section">
   <img src="${esc(qrDataUrl)}" alt="XRP Payment QR Code" width="120" height="120" />
   <p style="margin: 4px 0 0; font-size:9.5px; color:#555;">
     Scan with Xaman • Invoice #${esc(cleanId)} • Amount locked
   </p>
 </div>
+
+${isPreview ? `<div class="preview-note">PREVIEW: not payable yet. Create the invoice to get its destination tag and payment link.</div>` : ''}
+${recvOk ? `<div class="exchange-box" data-testid="pay-procedure">
+  <div class="xaman-note">${esc(XAMAN_NO_TAG_NOTE)}</div>
+  <div class="proc-label">Receiving address</div>
+  <div class="proc-value mono">${esc(receiver)} <button type="button" class="copy-btn" data-copy="${esc(receiver)}">Copy</button></div>
+  <div class="proc-label">${esc(EXCHANGE_TAG_LABEL)}</div>
+  ${tagOk
+    ? `<div class="proc-value mono tag-big">${esc(tag)} <button type="button" class="copy-btn" data-copy="${esc(tag)}">Copy</button></div>`
+    : `<div class="proc-value muted">Assigned when the invoice is created.</div>`}
+  <div class="muted">${esc(EXCHANGE_TAG_HINT)}</div>
+  <strong>${esc(EXCHANGE_STEPS_TITLE)}</strong>
+  <ol>${EXCHANGE_STEPS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
+  <div class="warn">${esc(EXCHANGE_NO_TAG_NOTE)}</div>
+  <div class="muted">${esc(EXCHANGE_XRP_NOTE)} Amount: <span class="mono">${esc(xrpFixed)} XRP</span>.</div>
+</div>` : ''}
+<script>
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('.copy-btn') : null;
+    if (!b) return;
+    var v = b.getAttribute('data-copy') || '';
+    var done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1500); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(done, function () {});
+  });
+</script>
 
 <div class="footer-text">
   Make all checks payable to ${esc(companyName)}.

@@ -234,7 +234,8 @@ export async function createMyInvoice(input: Record<string, any>): Promise<{ id:
   const items = Array.isArray(input?.items)
     ? input.items.slice(0, 50).map((i: any) => ({ desc: str(i?.desc, 500) ?? '', qty: Number(i?.qty ?? 1), price: Number(i?.price) }))
     : [];
-  const receiver = String(input?.receiver || '').trim();
+  // Client payments go wallet to wallet: default the receiving address to the issuer's own wallet.
+  const receiver = String(input?.receiver || '').trim() || wallet;
   if (!/^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(receiver)) throw new DalError(400, 'Invalid receiver address');
   const row = {
     id,

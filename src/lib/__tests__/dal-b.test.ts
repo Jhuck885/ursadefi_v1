@@ -759,6 +759,17 @@ describe('0008 destination tag + manual mark as paid', () => {
     const t = T.invoices.find((r) => r.id === 'INV-TAG-000001')!.destination_tag;
     expect(Number.isInteger(t) && t >= 1 && t <= 4294967295).toBe(true);
   });
+  it('blank receiver (form never sets one) defaults to the session wallet; invalid one still 400', async () => {
+    const { POST } = await import('../../app/api/data/invoices/route');
+    T.invoices = T.invoices.filter((r) => r.id !== 'INV-AFEE');
+    sessionWallet = A;
+    const body = { id: 'INV-1791663701365-0123456789ab', items: [{ desc: 'x', qty: 1, price: 50 }], total: 50.5, receiver: '' };
+    expect((await POST(req('POST', '/api/data/invoices', body))).status).toBe(200);
+    const row = T.invoices.find((r) => r.id === body.id)!;
+    expect(row.receiver).toBe(A);
+    expect(Number.isInteger(row.destination_tag)).toBe(true);
+    expect((await POST(req('POST', '/api/data/invoices', { ...body, id: 'INV-1791663701366-0123456789ab', receiver: 'nope' }))).status).toBe(400);
+  });
   it('Xaman pay-invoice payload carries the DestinationTag', async () => {
     T.invoices.find((r) => r.id === 'INV-B')!.destination_tag = 424242;
     const { POST } = await import('../../app/api/xaman/pay-invoice/route');

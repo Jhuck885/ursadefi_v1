@@ -413,11 +413,11 @@ export default function InvoiceCard({ invoice }: Props) {
           Share to X
         </button>
       </div>
-      {canCopyPayLink && invoice.destination_tag ? (
+      {invoice.destination_tag && invoice.receiver && ['draft', 'sent', 'overdue'].includes(String(localStatus || '').toLowerCase()) ? (
         <div className="mt-3">
           <ExchangePayBox
             invoiceId={invoice.id}
-            token={invoice.pay_token}
+            token={canCopyPayLink ? invoice.pay_token : null}
             receiver={invoice.receiver || ''}
             destinationTag={invoice.destination_tag}
             xrpAmount={Number(invoice.xrpAmount) || null}
