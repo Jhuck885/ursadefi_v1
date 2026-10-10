@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import XRPLConnect from '@/components/XRPLConnect';
 import { useWallet } from '@/context/WalletContext';
 import HeroBackdrop from '@/components/layout/HeroBackdrop';
+import BrandMark from '@/components/layout/BrandMark';
 
 export default function Landing() {
   const router = useRouter();
@@ -30,14 +31,11 @@ export default function Landing() {
       <HeroBackdrop intensity="hero" />
       <div className="relative z-10 text-center max-w-md px-4">
         <div className="flex justify-center mb-6">
-          <img
-            src="/ursa-logo.png"
-            alt="UrsaDeFi logo"
-            className="w-20 h-20 object-contain"
-          />
+          {/* Theme-aware mask: black in light mode, white in dark mode, transparent background. */}
+          <BrandMark className="w-20 h-20" />
         </div>
 
-        <h1 className="text-5xl sm:text-6xl font-bold tracking-tighter mb-4">URSADEFI</h1>
+        <h1 className="text-5xl sm:text-6xl font-bold tracking-tighter mb-4 text-[var(--text-primary)]">URSADEFI</h1>
 
         <p className="text-[var(--text-secondary)] text-base sm:text-lg mb-8 leading-relaxed">
           Invoicing on the XRP Ledger.
