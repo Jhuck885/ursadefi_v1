@@ -32,7 +32,7 @@ export default function Landing() {
         <div className="flex justify-center mb-6">
           <img
             src="/ursa-logo.png"
-            alt="UrsaDeFi Logo - non-custodial XRPL invoicing"
+            alt="UrsaDeFi logo"
             className="w-20 h-20 object-contain"
           />
         </div>
@@ -45,7 +45,7 @@ export default function Landing() {
           Free drafts. 1% when paid. No monthly fee.
           <br />
           <span className="text-sm text-[var(--text-muted)]">
-            RLUSD by default · USDC and XRP also supported · Tax CSV · Keep your keys
+            RLUSD by default · USDC and XRP also supported · Sign in with Xaman
           </span>
         </p>
 

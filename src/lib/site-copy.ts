@@ -1,7 +1,8 @@
 /**
- * Canonical public copy (SEO + GEO). Source: UrsaDeFi-Positioning-Launch-Drafts-and-Moltbook-Spec
- * 2026-10-09 rev1, section 4 (and canonical sentences C1-C15, section 1.4), word for word.
- * Awaiting SuperGrok CLEAR before publishing. Change a fact here first, then everywhere uses it.
+ * Canonical public copy (SEO + GEO). Source: UrsaDeFi Positioning/Launch Drafts spec (2026-10-09),
+ * section 4 and canonical sentences C1-C15, word for word; Q6 fee-asset line per SuperGrok PR #19 B1.
+ * VERT confirmed the fee story (C7-C8) at 09:14 CT on 10/10/2026. SuperGrok CLEAR pending this pass.
+ * Change a fact here first; the pages, FAQPage JSON-LD and meta all read from this file.
  */
 export const SITE_URL = 'https://www.ursadefi.com';
 
@@ -77,7 +78,7 @@ export const FAQ: { q: string; lead: string; rest: string }[] = [
   {
     q: 'Who pays the 1% fee?',
     lead: 'Your client pays the invoice total, which is the service amount plus the 1% fee.',
-    rest: 'After your client pays, you send the 1% fee to UrsaDeFi as a separate XRPL payment, signed in Xaman. For example, on a $100 service amount your client pays $101.00, and you then send the $1.00 fee. The fee is paid in the same asset the invoice settled in.',
+    rest: 'After your client pays, you send the 1% fee to UrsaDeFi as a separate XRPL payment, signed in Xaman. For example, on a $100 service amount your client pays $101.00, and you then send the $1.00 fee. The fee is paid in RLUSD by default.',
   },
   {
     q: 'Is there a minimum invoice amount?',
@@ -92,7 +93,7 @@ export const FAQ: { q: string; lead: string; rest: string }[] = [
   {
     q: 'How does my client pay an invoice?',
     lead: 'Your client pays by approving an XRPL payment in Xaman for the invoice total.',
-    // Q9 filled from the pay-page behavior (PR #18). Awaiting SuperGrok CLEAR.
+    // Q9 filled from the pay-page behavior (PR #18).
     rest: 'They can pay in RLUSD, USDC or XRP; RLUSD is the default. The amount and the destination come from the stored invoice, not from anything the payer types. You send your client the private pay link for the invoice; it opens a page that shows the invoice and a button to pay in Xaman. The link is private, so share it only with your client.',
   },
   {
