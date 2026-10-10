@@ -5,16 +5,18 @@ import { assertSameOrigin } from '@/lib/session';
 import { getOwnedInvoice, isFeePaid } from '@/lib/dal/invoices';
 import { feeQuote } from '@/lib/dal/pay-math';
 import { errorStatus } from '@/lib/dal/core';
-import { getAsset, toXrplAmount, type AssetId } from '@/lib/stablecoins';
+import { getAsset, toXrplAmount } from '@/lib/stablecoins';
 import { buildFeeMemo } from '@/lib/fee-memo';
-
-const FEE_ASSET: AssetId = 'RLUSD';
+import { getXrpUsd } from '@/lib/xrp-price';
+import { encodeFeeQuote, feeAssetFrom, feeDrops } from '@/lib/fee-quote';
 
 
 /**
- * Platform fee is collected in RLUSD, 1:1 with the invoice's stored USD amount.
- * The asset, amount, destination and memo come only from the server: the stored invoice
- * (owned by the session wallet) and server constants. Client-sent currency/asset is ignored.
+ * Platform fee: paid in RLUSD (default, 1:1 with the stored USD fee) or XRP (at the server's
+ * live price). The request may only pick the asset from that whitelist via `feeAsset`;
+ * anything else means RLUSD. Amount, destination and memo come only from the server: the
+ * stored invoice owned by the session wallet, the live price and server constants.
+ * The quote is stored in the Xaman payload's custom_meta so resolve-fee can verify against it.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -55,11 +57,30 @@ export async function POST(request: NextRequest) {
     }
     const feeUsd = quote.feeUsd;
 
-    // Stored invoices are denominated in USD only, so the fee is RLUSD. No body field can change it.
-    const asset = getAsset(FEE_ASSET);
+    const feeCents = Math.round(feeUsd * 100);
 
-    const xrplAmount = toXrplAmount(asset.id, feeUsd) as { currency: string; issuer: string; value: string };
-    const feeDisplay = `${feeUsd.toFixed(2)} ${asset.symbol}`;
+    // Only the asset choice comes from the request, and only from {RLUSD, XRP}.
+    const feeAsset = feeAssetFrom(body?.feeAsset);
+    const asset = getAsset(feeAsset);
+
+    let xrplAmount: string | { currency: string; issuer: string; value: string };
+    let feeDisplay: string;
+    let drops: number | undefined;
+    if (feeAsset === 'XRP') {
+      const d = feeDrops(feeCents, await getXrpUsd());
+      if (d === null) {
+        return NextResponse.json(
+          { error: 'XRP price is unavailable right now. Pay the fee in RLUSD, or try XRP again in a minute.' },
+          { status: 409 }
+        );
+      }
+      drops = d;
+      xrplAmount = String(d);
+      feeDisplay = `${(d / 1e6).toFixed(6)} XRP`;
+    } else {
+      xrplAmount = toXrplAmount('RLUSD', feeUsd) as { currency: string; issuer: string; value: string };
+      feeDisplay = `${feeUsd.toFixed(2)} ${asset.symbol}`;
+    }
 
     // On-chain fee record (urn:ursadefi:fee) for the future credit tracker.
     // Proof only, no enforcement. See docs/fee-memo.md.
@@ -99,6 +120,9 @@ export async function POST(request: NextRequest) {
           ],
         },
         options: { submit: true },
+        custom_meta: {
+          blob: encodeFeeQuote({ kind: 'platform-fee', invoiceId: String(owned.row.id), asset: feeAsset, feeCents, ...(drops ? { drops } : {}) }),
+        },
       });
     } catch (xummErr: any) {
       console.error('Xumm payload.create failed:', xummErr);
@@ -121,7 +145,7 @@ export async function POST(request: NextRequest) {
     if (!payload?.uuid) {
       return NextResponse.json(
         {
-          error: 'Xaman returned empty payload. Fee destination may need an RLUSD/USDC trustline.',
+          error: 'Xaman returned empty payload. Fee destination may need an RLUSD trustline.',
           destination: PLATFORM_FEE_RECEIVER,
           feeUsd,
           asset: asset.symbol,
@@ -136,6 +160,7 @@ export async function POST(request: NextRequest) {
       qr: payload.refs?.qr_png,
       feeUsd,
       asset: asset.symbol,
+      ...(drops ? { feeXrp: drops / 1e6 } : {}),
       destination: PLATFORM_FEE_RECEIVER,
       message: `Pay platform fee of ${feeDisplay}`,
     });

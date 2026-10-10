@@ -63,6 +63,7 @@ export default function InvoicesPage() {
   const [feeFor, setFeeFor] = useState<Invoice | null>(null);
   const [feeBusy, setFeeBusy] = useState(false);
   const [feeMsg, setFeeMsg] = useState<string | null>(null);
+  const [feeAsset, setFeeAsset] = useState<'RLUSD' | 'XRP'>('RLUSD');
   const [feeUuid, setFeeUuid] = useState<string | null>(null);
   const feePollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const demo = isDemoWallet(wallet?.address);
@@ -329,14 +330,18 @@ export default function InvoicesPage() {
       const res = await fetch('/api/xaman/pay-fee', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ invoice }),
+        body: JSON.stringify({ invoice: { id: invoice.id }, feeAsset }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to create fee payment');
       if (!data.next || !data.uuid) throw new Error('No Xaman link returned');
 
       setFeeUuid(data.uuid);
-      setFeeMsg(`Approve $${data.feeUsd?.toFixed(2) || feeUsd.toFixed(2)} in Xaman…`);
+      setFeeMsg(
+        data.asset === 'XRP' && data.feeXrp
+          ? `Approve ${data.feeXrp} XRP ($${data.feeUsd?.toFixed(2) || feeUsd.toFixed(2)}) in Xaman…`
+          : `Approve $${data.feeUsd?.toFixed(2) || feeUsd.toFixed(2)} RLUSD in Xaman…`
+      );
       window.open(data.next, '_blank');
       await pollFeeUntilSettled(data.uuid, invoice);
     } catch (e: any) {
@@ -630,6 +635,21 @@ export default function InvoicesPage() {
               ${calcPlatformFee(Number(feeFor.subtotal) || Number(feeFor.total) || 0).toFixed(2)}
               <span className="text-[var(--text-muted)] font-normal"> · 1%</span>
             </p>
+            <div role="radiogroup" aria-label="Pay the fee in" className="mb-4 grid grid-cols-2 gap-2 text-sm">
+              {(['RLUSD', 'XRP'] as const).map((a) => (
+                <button
+                  key={a}
+                  type="button"
+                  role="radio"
+                  aria-checked={feeAsset === a}
+                  onClick={() => setFeeAsset(a)}
+                  disabled={feeBusy}
+                  className={`py-2 rounded-full ${feeAsset === a ? 'btn-primary' : 'btn-outline'}`}
+                >
+                  {a === 'RLUSD' ? 'RLUSD (default)' : 'XRP (live price)'}
+                </button>
+              ))}
+            </div>
             {feeMsg && <p className="text-xs text-[var(--brand-primary)] mb-4 animate-pulse">{feeMsg}</p>}
             <div className="flex flex-col gap-2">
               <button onClick={() => handlePayPlatformFee(feeFor)} disabled={feeBusy} className="w-full py-2.5 rounded-full btn-primary text-sm font-medium disabled:opacity-50">

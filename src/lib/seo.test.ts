@@ -19,9 +19,12 @@ describe('canonical copy (section 4)', () => {
   it('meta lengths match the spec (56/147/51/141)', () => {
     expect([META.home.title.length, META.home.description.length, META.faq.title.length, META.faq.description.length]).toEqual([56, 147, 51, 141]);
   });
-  it('Q6 says RLUSD by default; /help and home carry no never-claim wording', () => {
-    expect(FAQ[5].rest).toMatch(/The fee is paid in RLUSD by default\.$/);
-    expect(faqJsonLd().mainEntity[5].acceptedAnswer.text).toContain('The fee is paid in RLUSD by default.');
+  it('Q6 says the fee is RLUSD (default) or XRP, not USDC; /help and home carry no never-claim wording', () => {
+    const q6 = 'You pay the fee in RLUSD (the default) or in XRP at the live price; USDC is not accepted for the fee.';
+    expect(FAQ[5].rest.endsWith(q6)).toBe(true);
+    expect(faqJsonLd().mainEntity[5].acceptedAnswer.text).toContain(q6);
+    expect(C.C8).toContain('in RLUSD or XRP');
+    expect(readFileSync('public/llms.txt', 'utf8')).toContain('signed in Xaman, in RLUSD or XRP.');
     const pages = readFileSync('src/app/help/page.tsx', 'utf8') + readFileSync('src/app/HomeClient.tsx', 'utf8');
     for (const bad of [/custodial/i, /guarantee/i, /1099/, /tax csv/i, /\bmint/i, /NFT/, /full control/i, /keep your keys/i]) expect(pages).not.toMatch(bad);
   });
