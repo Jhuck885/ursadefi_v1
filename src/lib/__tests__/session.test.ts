@@ -53,7 +53,8 @@ describe('origin checks', () => {
     expect(isAllowedOrigin('http://www.ursadefi.com', allowed)).toBe(false);
   });
   it('vercel.app only on preview', () => {
-    expect(isAllowedOrigin('https://ursadefi-v1-abc.vercel.app', allowed, 'preview')).toBe(true);
+    expect(isAllowedOrigin('https://ursadefi-v1-abc-james-huckabees-projects.vercel.app', allowed, 'preview')).toBe(true);
+    expect(isAllowedOrigin('https://ursadefi-v1-abc.vercel.app', allowed, 'preview')).toBe(false);
     expect(isAllowedOrigin('https://ursadefi-v1-abc.vercel.app', allowed, 'production')).toBe(false);
     expect(isAllowedOrigin('https://a.b.vercel.app', allowed, 'preview')).toBe(false);
   });

@@ -52,6 +52,12 @@ export const serverEnv = {
   xrplNetwork(): XrplNetwork {
     return parseXrplNetwork(process.env.XRPL_NETWORK);
   },
+  /** Hostnames of this deployment (VERCEL_URL, VERCEL_BRANCH_URL); used only on Preview. */
+  vercelHosts(): string[] {
+    return [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL]
+      .map((h) => (h || '').trim().replace(/^https?:\/\//, '').replace(/\/+$/, '').toLowerCase())
+      .filter(Boolean);
+  },
   vercelEnv(): string | undefined {
     return process.env.VERCEL_ENV;
   },

@@ -74,7 +74,7 @@ async function jar() {
   return cookies();
 }
 
-/** Create a session cookie for `wallet`. Caller persists `sid` to auth_sessions (later PR). */
+/** Create a session cookie for `wallet` with a fresh random sid. Caller persists `sid` to auth_sessions. */
 export async function createSession(wallet: string, ttlSec = SESSION_MAX_AGE_SECONDS): Promise<SessionPayload> {
   const ttl = Math.min(Math.max(1, Math.floor(ttlSec)), SESSION_MAX_AGE_SECONDS);
   const iat = Math.floor(Date.now() / 1000);
@@ -84,9 +84,25 @@ export async function createSession(wallet: string, ttlSec = SESSION_MAX_AGE_SEC
   return payload;
 }
 
-export async function readSession(): Promise<SessionPayload | null> {
+/** Cookie-only check (signature + expiry). Does NOT consult auth_sessions; prefer readSession. */
+export async function readSessionCookie(): Promise<SessionPayload | null> {
   const token = (await jar()).get(SESSION_COOKIE)?.value;
   return verifySession(token, serverEnv.sessionSecret());
+}
+
+/**
+ * Verified session: valid signed cookie AND an auth_sessions row that is not revoked
+ * and not expired (SuperGrok F1). Fails closed: any store error returns null.
+ */
+export async function readSession(): Promise<SessionPayload | null> {
+  const p = await readSessionCookie();
+  if (!p) return null;
+  try {
+    const { isSessionActive } = await import('./auth-store');
+    return (await isSessionActive(p.sid, p.wallet)) ? p : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function destroySession(): Promise<void> {
@@ -101,8 +117,16 @@ export class OriginError extends Error {
   }
 }
 
-/** Pure check, exported for tests. */
-export function isAllowedOrigin(origin: string | null, allowed: string[], vercelEnv?: string): boolean {
+/** This project's own Vercel deployment hostnames (preview + branch URLs). */
+export const PREVIEW_HOST_RE = /^ursadefi-v1-[a-z0-9-]+-james-huckabees-projects\.vercel\.app$/i;
+
+/** Pure check, exported for tests. `previewHosts` = VERCEL_URL / VERCEL_BRANCH_URL hostnames. */
+export function isAllowedOrigin(
+  origin: string | null,
+  allowed: string[],
+  vercelEnv?: string,
+  previewHosts: string[] = [],
+): boolean {
   if (!origin) return false;
   let u: URL;
   try {
@@ -113,15 +137,18 @@ export function isAllowedOrigin(origin: string | null, allowed: string[], vercel
   const norm = `${u.protocol}//${u.host}`;
   if (norm !== origin.replace(/\/+$/, '')) return false;
   if (allowed.includes(norm)) return true;
-  if (vercelEnv === 'preview' && u.protocol === 'https:' && /^[a-z0-9-]+\.vercel\.app$/i.test(u.host)) {
-    return true;
+  // SuperGrok F2: on Preview, only this project's own deployment URLs (not any *.vercel.app).
+  if (vercelEnv === 'preview' && u.protocol === 'https:') {
+    const host = u.host.toLowerCase();
+    if (PREVIEW_HOST_RE.test(host)) return true;
+    if (previewHosts.some((h) => h && h.toLowerCase() === host)) return true;
   }
   return false;
 }
 
 /**
  * Throws OriginError unless the request's Origin (or Referer origin as fallback)
- * is in APP_ORIGINS, or a *.vercel.app host when VERCEL_ENV === 'preview'.
+ * is in APP_ORIGINS, or (VERCEL_ENV === 'preview' only) this project's own deployment host.
  */
 export function assertSameOrigin(request: Request): void {
   let origin = request.headers.get('origin');
@@ -135,7 +162,64 @@ export function assertSameOrigin(request: Request): void {
       }
     }
   }
-  if (!isAllowedOrigin(origin, serverEnv.appOrigins(), serverEnv.vercelEnv())) {
+  if (!isAllowedOrigin(origin, serverEnv.appOrigins(), serverEnv.vercelEnv(), serverEnv.vercelHosts())) {
     throw new OriginError();
   }
+}
+
+// ---- Xaman sign-in nonce cookie (binds a payload uuid to this browser) ----
+export const XAMAN_NONCE_COOKIE = '__Host-ursa_xaman';
+export const XAMAN_NONCE_TTL_SECONDS = 5 * 60;
+
+export interface NoncePayload {
+  uuid: string;
+  id: string; // random identifier also set as the payload's custom_meta.identifier
+  exp: number;
+}
+
+function signTyped(kind: string, obj: object, secret: string): string {
+  const body = b64u(Buffer.from(JSON.stringify(obj), 'utf8'));
+  return `${body}.${b64u(hmac(secret, `${kind}:${body}`))}`;
+}
+
+export function signNonce(p: NoncePayload, secret: string): string {
+  return signTyped('xaman-nonce', p, secret);
+}
+
+export function verifyNonce(
+  token: string | undefined | null,
+  secret: string,
+  nowSec: number = Math.floor(Date.now() / 1000),
+): NoncePayload | null {
+  if (!token || typeof token !== 'string' || token.length > 1024) return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [body, sig] = parts;
+  const expected = hmac(secret, `xaman-nonce:${body}`);
+  const given = Buffer.from(sig, 'base64url');
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
+  try {
+    const o = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    if (typeof o?.uuid !== 'string' || typeof o?.id !== 'string' || typeof o?.exp !== 'number') return null;
+    if (o.exp <= nowSec || o.exp > nowSec + XAMAN_NONCE_TTL_SECONDS + 60) return null;
+    return { uuid: o.uuid, id: o.id, exp: o.exp };
+  } catch {
+    return null;
+  }
+}
+
+export async function setNonceCookie(uuid: string, id: string): Promise<void> {
+  const exp = Math.floor(Date.now() / 1000) + XAMAN_NONCE_TTL_SECONDS;
+  (await jar()).set(XAMAN_NONCE_COOKIE, signNonce({ uuid, id, exp }, serverEnv.sessionSecret()), {
+    ...cookieOptions(XAMAN_NONCE_TTL_SECONDS),
+    sameSite: 'strict' as const,
+  });
+}
+
+export async function readNonceCookie(): Promise<NoncePayload | null> {
+  return verifyNonce((await jar()).get(XAMAN_NONCE_COOKIE)?.value, serverEnv.sessionSecret());
+}
+
+export async function clearNonceCookie(): Promise<void> {
+  (await jar()).set(XAMAN_NONCE_COOKIE, '', cookieOptions(0));
 }
