@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'fs';
+import { readFileSync, readdirSync, statSync } from 'fs';
+import { join } from 'path';
+const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : /\.tsx?$/.test(f) ? [p] : []; });
 import { C, FAQ, HOW_IT_WORKS, META, faqJsonLd, siteJsonLd, faqAnswer, ldJson, SITE_URL } from './site-copy';
 import robots, { CRAWLERS } from '../app/robots';
 import sitemap from '../app/sitemap';
@@ -80,6 +82,19 @@ describe('robots.txt / sitemap.xml / llms.txt', () => {
     for (const c of [C.C1, C.C2, C.C3, C.C4, C.C5, C.C6, C.C7, C.C8, C.C9, C.C15]) expect(t).toContain(c);
     expect(t).toMatch(/emerging convention/);
     expect(t).toContain('Site: https://www.ursadefi.com/');
+  });
+});
+
+describe('C9 wording in API routes and profile', () => {
+  it('no custody absolutes or tax-CSV/mint unlock promises in src/app/api or the profile page', () => {
+    const files = [...walk('src/app/api').filter((f) => !f.includes('__tests__')), 'src/app/profile/page.tsx'];
+    expect(files.length).toBeGreaterThan(5);
+    for (const f of files) {
+      const t = readFileSync(f, 'utf8');
+      for (const bad of [/non-custodial/i, /non_custodial/i, /\bcustodial\b/i, /100% /, /guarantee/i, /unlocks tax CSV/i, /keep your keys/i, /full control/i]) {
+        expect([f, bad.test(t)]).toEqual([f, false]);
+      }
+    }
   });
 });
 

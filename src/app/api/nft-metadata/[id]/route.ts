@@ -20,12 +20,12 @@ export async function GET(
 
     const name = `UrsaDeFi Invoice ${id}`;
     const descParts = [
-      `Non-custodial XRPL invoice from UrsaDeFi.`,
+      `XRPL invoice from UrsaDeFi.`,
       `Amount: $${total} USD.`,
       to ? `Client: ${to}.` : '',
       description ? `Description: ${description}.` : '',
       xrpAmount ? `Approx XRP: ${xrpAmount}.` : '',
-      'Minted as a permanent on-chain record. Keys stay with the issuer wallet via Xaman.',
+      "Client payments go wallet to wallet on the XRP Ledger. You sign in Xaman. UrsaDeFi doesn't receive your keys.",
     ].filter(Boolean);
 
     const metadata = {
@@ -41,7 +41,7 @@ export async function GET(
         { trait_type: 'Amount (USD)', value: `$${total}` },
         ...(to ? [{ trait_type: 'Client', value: to }] : []),
         ...(xrpAmount ? [{ trait_type: 'XRP Amount', value: xrpAmount }] : []),
-        { trait_type: 'Custody', value: 'Non-custodial' },
+        { trait_type: 'Payments', value: 'Wallet to wallet on the XRP Ledger' },
         { trait_type: 'Network', value: 'XRPL Mainnet' },
       ],
       properties: {
