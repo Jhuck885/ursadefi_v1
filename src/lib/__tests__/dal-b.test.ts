@@ -949,3 +949,83 @@ describe('payer view issuer logo', () => {
     expect((await getPayerView(row.id, row.pay_token)).issuerLogo).toBeNull();
   });
 });
+
+describe('admin fee waiver', () => {
+  const waive = async (id = 'INV-AFEE') => {
+    const r = await import('../../app/api/invoices/waive-fee/route');
+    return r.POST(req('POST', '/api/invoices/waive-fee', { invoiceId: id }) as any);
+  };
+  const row = (id: string) => T.invoices.find((r) => r.id === id)!;
+  beforeEach(() => {
+    missingFeeCol = false;
+    delete process.env.ADMIN_WALLETS;
+  });
+
+  it('non-admin wallet gets 403 and nothing changes', async () => {
+    process.env.ADMIN_WALLETS = B;
+    sessionWallet = A;
+    expect((await waive()).status).toBe(403);
+    expect(row('INV-AFEE').status).toBe('paid_fee_due');
+    expect(row('INV-AFEE').fee_paid_at).toBeUndefined();
+  });
+  it('ADMIN_WALLETS unset or empty -> 403 (fails closed)', async () => {
+    sessionWallet = A;
+    expect((await waive()).status).toBe(403);
+    process.env.ADMIN_WALLETS = ' , not-an-address ';
+    expect((await waive()).status).toBe(403);
+    expect(row('INV-AFEE').status).toBe('paid_fee_due');
+  });
+  it('signed out -> 401; cross-origin -> 403', async () => {
+    process.env.ADMIN_WALLETS = A;
+    expect((await waive()).status).toBe(401);
+    sessionWallet = A;
+    originOk = false;
+    expect((await waive()).status).toBe(403);
+  });
+  it('admin waives own fee-due invoice: settled + fee_paid_at + waiver marker', async () => {
+    process.env.ADMIN_WALLETS = `${B}, ${A}`;
+    sessionWallet = A;
+    const res = await waive();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ ok: true, status: 'settled', waived: true });
+    const r = row('INV-AFEE');
+    expect(r.status).toBe('settled');
+    expect(r.fee_paid_at).toBeTruthy();
+    expect(r.fee_waived_at).toBe(r.fee_paid_at);
+    expect(r.fee_waived_by).toBe(A);
+    expect(r.fee_tx_hash).toBeUndefined();
+  });
+  it('already-paid fee -> 409 (settled, or fee_paid_at set)', async () => {
+    process.env.ADMIN_WALLETS = A;
+    sessionWallet = A;
+    expect((await waive()).status).toBe(200);
+    expect((await waive()).status).toBe(409);
+    T.invoices.push({ id: 'INV-M2', wallet_address: A, pay_token: TOK, items: [{ qty: 1, price: 100 }], total: 101, receiver: A, status: 'minted', fee_paid_at: '2026-10-09T00:00:00Z' });
+    expect((await waive('INV-M2')).status).toBe(409);
+  });
+  it("no fee due (sent) -> 409; another wallet's invoice -> 404", async () => {
+    process.env.ADMIN_WALLETS = A;
+    sessionWallet = A;
+    T.invoices.push({ id: 'INV-S2', wallet_address: A, pay_token: TOK, items: [{ qty: 1, price: 100 }], total: 101, receiver: A, status: 'sent' });
+    expect((await waive('INV-S2')).status).toBe(409);
+    expect((await waive('INV-B')).status).toBe(404);
+    expect(row('INV-B').status).toBe('sent');
+  });
+  it('without migration 0010 -> 503 and nothing written', async () => {
+    missingFeeCol = true;
+    process.env.ADMIN_WALLETS = A;
+    sessionWallet = A;
+    T.invoices.push({ id: 'INV-F3', wallet_address: A, pay_token: TOK, items: [{ qty: 1, price: 100 }], total: 101, receiver: A, status: 'paid_fee_due' });
+    expect((await waive('INV-F3')).status).toBe(503);
+    expect(row('INV-F3').status).toBe('paid_fee_due');
+  });
+  it('/api/auth/session reports isAdmin only for allowlisted wallets', async () => {
+    const s = await import('../../app/api/auth/session/route');
+    sessionWallet = A;
+    expect(await (await s.GET()).json()).toEqual({ wallet: A, isAdmin: false });
+    process.env.ADMIN_WALLETS = A;
+    expect(await (await s.GET()).json()).toEqual({ wallet: A, isAdmin: true });
+    sessionWallet = B;
+    expect((await (await s.GET()).json()).isAdmin).toBe(false);
+  });
+});

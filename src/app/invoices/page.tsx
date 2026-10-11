@@ -15,7 +15,7 @@ import {
 import { api } from '@/lib/data-client';
 import { isDemoWallet } from '@/lib/demo';
 import { calcPlatformFee } from '@/lib/constants';
-import { isPaidFeeDue, isSettled, statusLabel } from '@/lib/invoice-status';
+import { isFeeWaived, isPaidFeeDue, isSettled, statusLabel } from '@/lib/invoice-status';
 
 type InvoiceReminder = {
   invoiceId: string;
@@ -65,6 +65,22 @@ export default function InvoicesPage() {
   const [feeMsg, setFeeMsg] = useState<string | null>(null);
   const [feeAsset, setFeeAsset] = useState<'RLUSD' | 'XRP'>('RLUSD');
   const [feeUuid, setFeeUuid] = useState<string | null>(null);
+  // Admin flag comes from the server session (ADMIN_WALLETS). Display only; the waive route enforces it.
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => {
+    if (isDemoWallet(wallet?.address) || !wallet?.address) {
+      setIsAdmin(false);
+      return;
+    }
+    let off = false;
+    fetch('/api/auth/session', { cache: 'no-store', credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => !off && setIsAdmin(d?.isAdmin === true && d?.wallet === wallet.address))
+      .catch(() => !off && setIsAdmin(false));
+    return () => {
+      off = true;
+    };
+  }, [wallet?.address]);
   const feePollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const demo = isDemoWallet(wallet?.address);
 
@@ -111,6 +127,8 @@ export default function InvoicesPage() {
               settlement_rail: localCopy.settlement_rail || row.settlement_rail,
               payment_tx_hash: localCopy.payment_tx_hash || row.payment_tx_hash,
               fee_tx_hash: localCopy.fee_tx_hash || row.fee_tx_hash,
+              fee_paid_at: row.fee_paid_at ?? localCopy.fee_paid_at ?? null,
+              fee_waived_at: row.fee_waived_at ?? localCopy.fee_waived_at ?? null,
               pay_token: row.pay_token ?? null,
               destination_tag: row.destination_tag ?? null,
             } as Invoice;
@@ -210,6 +228,34 @@ export default function InvoicesPage() {
       }
     }
     window.dispatchEvent(new Event('invoices-updated'));
+  };
+
+  /** Admin-only: waive the platform fee (server checks ADMIN_WALLETS, ownership, and that the fee is unpaid). */
+  const handleWaiveFee = async (invoice: Invoice) => {
+    if (!isAdmin || demo) return;
+    if (!window.confirm(`Waive the platform fee on ${invoice.id}? This marks the fee as paid and can't be undone here.`)) return;
+    setUpdatingId(invoice.id);
+    try {
+      const r = await fetch('/api/invoices/waive-fee', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ invoiceId: invoice.id }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        window.alert(d?.error || `Couldn't waive the fee (${r.status})`);
+        return;
+      }
+      const status = d?.status === 'minted' ? 'minted' : 'settled';
+      const now = new Date().toISOString();
+      const extra: Partial<Invoice> = { fee_paid_at: now, fee_waived_at: now };
+      updateLocalInvoice(invoice.id, { status, ...extra });
+      setInvoices(prev => prev.map(i => (i.id === invoice.id ? { ...i, status, ...extra } : i)));
+      window.dispatchEvent(new Event('invoices-updated'));
+    } finally {
+      setUpdatingId(null);
+    }
   };
 
   /** Scan ledger for inbound XRP ≈ locked amount */
@@ -539,10 +585,25 @@ export default function InvoicesPage() {
                             Pay fee ${feeUsd.toFixed(2)}
                           </button>
                         )}
+                        {feeDue && isAdmin && !demo && (
+                          <button
+                            onClick={() => handleWaiveFee(inv)}
+                            disabled={isUpdating}
+                            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium btn-outline rounded-full transition disabled:opacity-50"
+                            title="Admin only: record the platform fee as waived"
+                          >
+                            Waive fee
+                          </button>
+                        )}
                         {settled && (
                           <span className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-emerald-500/15 text-emerald-500 rounded-full">
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             Settled
+                          </span>
+                        )}
+                        {isFeeWaived(inv) && (
+                          <span className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-sky-500/15 text-sky-500 rounded-full" data-testid="fee-waived">
+                            Fee waived
                           </span>
                         )}
                         <BrowserInvoicePDF invoice={inv} mode="open" />

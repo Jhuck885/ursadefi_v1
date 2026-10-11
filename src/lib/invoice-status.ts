@@ -64,3 +64,8 @@ export function statusLabel(status?: string | null): string {
       return s || 'draft';
   }
 }
+
+/** Fee recorded as waived by an admin (0010): fee_waived_at set and no on-ledger fee tx. */
+export function isFeeWaived(inv?: { fee_waived_at?: string | null; fee_tx_hash?: string | null } | null): boolean {
+  return Boolean(inv?.fee_waived_at) && !inv?.fee_tx_hash;
+}

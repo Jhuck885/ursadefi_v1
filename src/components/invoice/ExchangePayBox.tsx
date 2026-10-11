@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { XAMAN_NO_TAG_NOTE, EXCHANGE_NO_TAG_NOTE, EXCHANGE_STEPS, EXCHANGE_STEPS_TITLE, EXCHANGE_TAG_HINT, EXCHANGE_TAG_LABEL, EXCHANGE_XRP_NOTE } from '@/lib/exchange-copy';
+import { XAMAN_NO_TAG_NOTE, EXCHANGE_NO_TAG_NOTE, EXCHANGE_STEPS, EXCHANGE_STEPS_TITLE, EXCHANGE_TAG_HINT, EXCHANGE_TAG_LABEL, EXCHANGE_XRP_NOTE, STAY_SAFE_TITLE, STAY_SAFE_TIPS } from '@/lib/exchange-copy';
 
 function CopyButton({ value, label }: { value: string; label: string }) {
   const [done, setDone] = useState(false);
@@ -98,6 +98,12 @@ export default function ExchangePayBox({
           {EXCHANGE_STEPS.map((s) => <li key={s}>{s}</li>)}
         </ol>
         <p className="text-xs text-amber-500 mt-1">{EXCHANGE_NO_TAG_NOTE}</p>
+      </div>
+      <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-2" data-testid="stay-safe">
+        <div className="text-xs font-semibold text-[var(--text-primary)]">{STAY_SAFE_TITLE}</div>
+        <ul className="list-disc pl-5 text-xs text-[var(--text-secondary)] space-y-0.5 mt-1">
+          {STAY_SAFE_TIPS.map((t) => <li key={t}>{t}</li>)}
+        </ul>
       </div>
       <p className="text-xs text-[var(--text-muted)]">
         {EXCHANGE_XRP_NOTE}

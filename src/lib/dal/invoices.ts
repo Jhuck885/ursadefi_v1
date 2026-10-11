@@ -131,7 +131,7 @@ async function loadIssuerLogo(wallet: string): Promise<string | null> {
 // ---------------------------------------------------------------------------
 // Owner-scoped invoice CRUD (PR B). Every query filters on the session wallet.
 // ---------------------------------------------------------------------------
-import { checkAmounts, isPayableStatus } from './pay-math';
+import { checkAmounts, isFeePayableStatus, isPayableStatus } from './pay-math';
 import { canOwnerTransition } from './transitions';
 import { fetchLedgerTx } from '../xrpl-tx';
 import { getXumm } from '../xaman.server';
@@ -426,4 +426,32 @@ export async function markFeePaidVerified(wallet: string, row: InvoiceRow, txid:
   if (error && isUnique(error)) throw new DalError(409, 'Transaction already used for another fee');
   if (error) dbFail(error);
   if (!Array.isArray(data) || data.length === 0) throw new DalError(404, 'Invoice not found');
+}
+
+/**
+ * Admin fee waiver (route checks ADMIN_WALLETS). Only when the fee is owed and unpaid; already
+ * paid -> 409. Records fee_paid_at + fee_waived_at + fee_waived_by (0010) and moves to settled
+ * (minted stays minted), conditional on fee_paid_at still null. Without 0010 -> 503 (nothing written).
+ */
+export async function waiveFee(wallet: string, row: InvoiceRow): Promise<void> {
+  if (await isFeePaid(row.id, row.status)) throw new DalError(409, 'The platform fee is already paid');
+  if (!isFeePayableStatus(row.status)) throw new DalError(409, 'No platform fee is due on this invoice');
+  const now = new Date().toISOString();
+  const s = String(row.status || '').toLowerCase();
+  const patch: Record<string, unknown> = {
+    ...(s === 'minted' ? {} : { status: 'settled' }),
+    fee_paid_at: now,
+    fee_waived_at: now,
+    fee_waived_by: wallet,
+  };
+  const { data, error } = await db()
+    .from('invoices')
+    .update(patch)
+    .eq('id', row.id)
+    .eq('wallet_address', wallet)
+    .is('fee_paid_at', null)
+    .select('id');
+  if (error && isMissingCol(error)) throw new DalError(503, 'Fee waivers need database migration 0010');
+  if (error) dbFail(error);
+  if (!Array.isArray(data) || data.length === 0) throw new DalError(409, 'The platform fee is already paid');
 }
