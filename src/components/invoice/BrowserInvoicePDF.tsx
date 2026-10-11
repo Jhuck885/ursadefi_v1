@@ -1,6 +1,7 @@
 'use client';
 import { readDeviceProfileJson } from '@/lib/profile-save';
 import { useWallet } from '@/context/WalletContext';
+import { isPreviewId } from '@/lib/invoice-id';
 import { Invoice } from '@/types';
 import { calcPlatformFee } from '@/lib/constants';
 import { buildInvoiceHtml } from '@/lib/invoice-html';
@@ -118,7 +119,8 @@ export default function BrowserInvoicePDF({
       qrDataUrl = `https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(paymentUri)}`;
     }
 
-    try {
+    // Form previews (PREVIEW-<ms>) are print-only and must never be stored as invoices.
+    if (!isPreviewId(invoice.id)) try {
       const existing: any[] = JSON.parse(localStorage.getItem('invoices') || '[]');
       const next = existing.map((i) =>
         i.id === invoice.id
