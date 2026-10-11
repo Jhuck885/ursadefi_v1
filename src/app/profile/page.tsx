@@ -1,5 +1,6 @@
 'use client';
 
+import { PROFILE_KEY, PROFILE_PENDING_KEY, chooseProfileOnLoad, saveOutcome } from '@/lib/profile-save';
 import { useState, useEffect, useRef } from 'react';
 import { publicXrplNetwork, explorerAccountUrl } from '@/lib/xrpl-network';
 
@@ -53,6 +54,7 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [cloudSynced, setCloudSynced] = useState(false);
+  const [localOnly, setLocalOnly] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const demo = isDemoWallet(wallet?.address);
 
@@ -69,10 +71,11 @@ export default function ProfilePage() {
           return;
         }
 
-        const savedProfile = localStorage.getItem('ursadefi_company_profile');
-        if (savedProfile) {
-          setProfile({ ...defaultProfile, ...JSON.parse(savedProfile) });
-        }
+        const savedProfile = localStorage.getItem(PROFILE_KEY);
+        const local: CompanyProfile | null = savedProfile ? { ...defaultProfile, ...JSON.parse(savedProfile) } : null;
+        const pending = localStorage.getItem(PROFILE_PENDING_KEY) === '1';
+        if (local) setProfile(local);
+        if (pending) setLocalOnly('Some changes are saved on this device only.');
 
         if (wallet?.address) {
           const cloud = await loadProfile(wallet.address);
@@ -90,11 +93,13 @@ export default function ProfilePage() {
               tagline: cloud.tagline || '',
               logoDataUrl: cloud.logo_data_url || '',
             };
-            if (cloud.company_name || cloud.username) {
-              setProfile(mapped);
-              localStorage.setItem('ursadefi_company_profile', JSON.stringify(mapped));
+            // A device copy still waiting to save wins, so an unsaved logo isn't wiped.
+            const pick = chooseProfileOnLoad(local, mapped, !!(cloud.company_name || cloud.username), pending);
+            if (pick.source === 'cloud' && pick.profile) {
+              setProfile(pick.profile);
+              localStorage.setItem(PROFILE_KEY, JSON.stringify(pick.profile));
             }
-            setCloudSynced(true);
+            setCloudSynced(!pending);
           }
         }
       } catch {
@@ -144,31 +149,35 @@ export default function ProfilePage() {
 
     setSaving(true);
     try {
-      localStorage.setItem('ursadefi_company_profile', JSON.stringify(profile));
+      localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
       window.dispatchEvent(new CustomEvent('company-profile-updated', { detail: profile }));
 
       // Never write personal profile onto the shared demo wallet in the cloud
       if (!demo) {
-        try {
-          const { error } = await api.saveProfile({
-              username: profile.username || null,
-              company_name: profile.companyName || null,
-              website: profile.website || null,
-              phone: profile.phone || null,
-              email: profile.email || null,
-              address: profile.address || null,
-              city_state_zip: profile.cityStateZip || null,
-              country: profile.country || 'United States',
-              ein: profile.ein || null,
-              tagline: profile.tagline || null,
-              logo_data_url: profile.logoDataUrl || null,
-            });
-
-          if (!error) setCloudSynced(true);
-          else console.warn('Cloud profile save failed:', error);
-        } catch (e) {
-          console.warn('Cloud profile save exception:', e);
+        localStorage.setItem(PROFILE_PENDING_KEY, '1');
+        const r = await api.saveProfile({
+          username: profile.username || null,
+          company_name: profile.companyName || null,
+          website: profile.website || null,
+          phone: profile.phone || null,
+          email: profile.email || null,
+          address: profile.address || null,
+          city_state_zip: profile.cityStateZip || null,
+          country: profile.country || 'United States',
+          ein: profile.ein || null,
+          tagline: profile.tagline || null,
+          logo_data_url: profile.logoDataUrl || null,
+        });
+        const out = saveOutcome(r);
+        if (out.kind === 'local') {
+          setCloudSynced(false);
+          setLocalOnly(out.message);
+          setSaved(false);
+          return; // keep editing open so the user can fix and retry
         }
+        localStorage.removeItem(PROFILE_PENDING_KEY);
+        setCloudSynced(true);
+        setLocalOnly(null);
       }
 
       setSaved(true);
@@ -246,9 +255,20 @@ export default function ProfilePage() {
             )}
           </div>
 
+          {localOnly && !demo && (
+            <div role="alert" className="mb-6 flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-yellow-500/10 border border-yellow-500/40 text-[var(--text-primary)] rounded-xl text-sm">
+              <span>
+                <strong>Saved on this device only.</strong> {localOnly}
+              </span>
+              <button type="button" onClick={handleSave} disabled={saving} className="px-4 py-1.5 btn-outline text-sm disabled:opacity-60">
+                {saving ? 'Retrying…' : 'Retry'}
+              </button>
+            </div>
+          )}
+
           {saved && (
             <div className="mb-6 px-4 py-3 bg-emerald-500/10 border border-emerald-500/30 text-emerald-500 rounded-xl text-sm">
-              Profile saved{demo ? ' locally for this demo session' : '. Local + cloud updated'}.
+              {demo ? 'Profile saved locally for this demo session.' : 'Saved.'}
             </div>
           )}
 
