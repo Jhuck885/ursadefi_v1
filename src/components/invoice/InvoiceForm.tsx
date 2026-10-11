@@ -1,5 +1,6 @@
 'use client';
 
+import { newInvoiceId } from '@/lib/invoice-id';
 import { useState, useEffect, useMemo } from 'react';
 import { useForm, SubmitHandler } from 'react-hook-form';
 import { useWallet } from '@/context/WalletContext';
@@ -189,7 +190,7 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
 
     const newInvoice: Invoice = {
       // Random suffix so ids can't be enumerated from a timestamp (SuperGrok PR #13 S1).
-      id: 'INV-' + Date.now() + '-' + crypto.randomUUID().replace(/-/g, '').slice(0, 12),
+      id: newInvoiceId(),
       from: formData.invoiceName,
       to: formData.to,
       items: [{ desc: formData.description, qty: 1, price: serviceAmount }],
