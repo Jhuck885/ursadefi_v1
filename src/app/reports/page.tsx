@@ -453,7 +453,9 @@ export default function ReportsPage() {
         const usd = Number(inv.total || 0).toFixed(2);
         const xrp = Number(inv.xrpAmount || 0).toFixed(4);
         const status = inv.status || 'settled';
-        return reportInvoiceRowHtml({ id, date, to, usd, xrp, status });
+        return (
+          reportInvoiceRowHtml({ id, date, to, usd, xrp, status })
+        );
       })
       .join('');
     const expHtml = yearExpenses
