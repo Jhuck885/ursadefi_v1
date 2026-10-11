@@ -64,3 +64,32 @@ export async function fetchTaggedPayments(
     return null;
   }
 }
+
+/**
+ * Recent VALIDATED Payments to `account` (account_tx, newest first, up to `limit`). Each item is
+ * shaped like a `tx` result (tx fields + hash + meta + validated). Returns null on any RPC failure.
+ */
+export async function fetchInboundPayments(account: string, limit = 50, fetchImpl: typeof fetch = fetch): Promise<Record<string, any>[] | null> {
+  if (!/^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(account)) return null;
+  try {
+    const res = await fetchImpl(serverXrplNetwork().rpcUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        method: 'account_tx',
+        params: [{ account, ledger_index_min: -1, ledger_index_max: -1, limit, forward: false, binary: false, api_version: 1 }],
+      }),
+      signal: AbortSignal.timeout(8000),
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    const j = (await res.json()) as { result?: { transactions?: any[] } };
+    const txs = j?.result?.transactions;
+    if (!Array.isArray(txs)) return null;
+    return txs
+      .filter((t) => t?.validated === true && t?.tx?.TransactionType === 'Payment' && t.tx.Destination === account)
+      .map((t) => ({ ...t.tx, hash: t.tx.hash, meta: t.meta, validated: true }));
+  } catch {
+    return null;
+  }
+}

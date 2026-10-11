@@ -1,99 +1,37 @@
-import { Client } from 'xrpl';
 import { NextRequest, NextResponse } from 'next/server';
-import { getAsset, parseXrplAmount, type AssetId } from '@/lib/stablecoins';
+import { assertSameOrigin } from '@/lib/session';
+import { errorStatus } from '@/lib/dal/core';
+import { fetchInboundPayments } from '@/lib/xrpl-tx';
+import { matchInboundPayments, type DetectAsset } from '@/lib/payment-detect';
 
-const XRPL_SERVER =
-  process.env.XRPL_SERVER ||
-  process.env.NEXT_PUBLIC_XRPL_SERVER ||
-  'wss://xrplcluster.com';
+export const dynamic = 'force-dynamic';
 
 /**
- * Detect inbound Payment to receiver for XRP or issued stablecoins.
- * Body: { receiver, amount, assetId, xrpAmount?, tolerance? }
+ * Informational: look for a recent inbound Payment to `receiver` of about `amount`.
+ * Body: { receiver, amount | xrpAmount, assetId? ('XRP' | 'RLUSD') }.
+ * Only VALIDATED, tesSUCCESS Payments count, measured by meta.delivered_amount (never tx.Amount,
+ * so a partial payment can't look like a full one). RLUSD must be the mainnet issuer; USDC is refused.
+ * Tolerance is fixed on the server (a client value is ignored). Writes nothing.
  */
 export async function POST(request: NextRequest) {
-  const client = new Client(XRPL_SERVER);
   try {
-    const body = await request.json();
-    const receiver = String(body.receiver || '').trim();
-    const assetId = String(body.assetId || (body.xrpAmount ? 'XRP' : 'RLUSD')).toUpperCase() as AssetId;
-    const asset = getAsset(assetId);
-    const expected =
-      Number(body.amount) ||
-      Number(body.expected) ||
-      (asset.id === 'XRP' ? Number(body.xrpAmount) : 0);
-    const tolerance = Number(body.tolerance) || (asset.peggedUsd ? 0.01 : 0.02);
-
-    if (!receiver.startsWith('r')) {
-      return NextResponse.json({ error: 'Invalid receiver' }, { status: 400 });
-    }
-    if (expected <= 0) {
-      return NextResponse.json({ error: 'Invalid amount' }, { status: 400 });
-    }
-
-    await client.connect();
-
-    const response = await client.request({
-      command: 'account_tx',
-      account: receiver,
-      limit: 50,
-      ledger_index_max: -1,
-      ledger_index_min: -1,
-      forward: false,
-    });
-
-    const min = expected * (1 - tolerance);
-    const max = expected * (1 + tolerance);
-
-    const matches: Array<{
-      hash: string;
-      amount: number;
-      assetId: string;
-      from: string;
-      date: string;
-    }> = [];
-
-    for (const entry of response.result.transactions || []) {
-      const tx: any = (entry as any).tx || (entry as any).tx_json;
-      if (!tx || tx.TransactionType !== 'Payment') continue;
-      if (tx.Destination !== receiver) continue;
-
-      const parsed = parseXrplAmount(tx.Amount);
-      if (parsed.assetId !== asset.id) continue;
-      if (parsed.value < min || parsed.value > max) continue;
-
-      const rippleEpoch = Number(tx.date) || 0;
-      const date = new Date(rippleEpoch * 1000 + 946684800000).toISOString();
-
-      matches.push({
-        hash: tx.hash || (entry as any).hash || '',
-        amount: parsed.value,
-        assetId: parsed.assetId,
-        from: tx.Account || '',
-        date,
-      });
-    }
-
-    const best = matches[0] || null;
-
-    return NextResponse.json({
-      detected: Boolean(best),
-      match: best,
-      matches,
-      receiver,
-      expected,
-      assetId: asset.id,
-      tolerance,
-    });
-  } catch (error: any) {
-    console.error('payment detect error:', error);
-    return NextResponse.json(
-      { error: error.message || 'Detection failed' },
-      { status: 500 }
-    );
-  } finally {
-    try {
-      await client.disconnect();
-    } catch {}
+    assertSameOrigin(request);
+  } catch (e) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: errorStatus(e) });
   }
+  const body = await request.json().catch(() => ({}));
+  const receiver = String(body?.receiver || '').trim();
+  const raw = String(body?.assetId || (body?.xrpAmount ? 'XRP' : 'RLUSD')).toUpperCase();
+  if (raw !== 'XRP' && raw !== 'RLUSD') return NextResponse.json({ error: 'Unsupported asset' }, { status: 400 });
+  const asset = raw as DetectAsset;
+  const expected = Number(body?.amount) || Number(body?.expected) || (asset === 'XRP' ? Number(body?.xrpAmount) : 0);
+  const tolerance = asset === 'RLUSD' ? 0.01 : 0.02;
+  if (!/^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(receiver)) return NextResponse.json({ error: 'Invalid receiver' }, { status: 400 });
+  if (!(expected > 0) || !Number.isFinite(expected)) return NextResponse.json({ error: 'Invalid amount' }, { status: 400 });
+
+  const txs = await fetchInboundPayments(receiver, 50);
+  if (!txs) return NextResponse.json({ error: 'Ledger unavailable, try again' }, { status: 503 });
+  const matches = matchInboundPayments(txs, { receiver, asset, min: expected * (1 - tolerance), max: expected * (1 + tolerance) });
+  const best = matches[0] || null;
+  return NextResponse.json({ detected: Boolean(best), match: best, matches, receiver, expected, assetId: asset, tolerance });
 }
