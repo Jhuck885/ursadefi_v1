@@ -41,7 +41,7 @@ vi.mock('@/lib/auth-store', () => ({
   markKey: async (k: string) => void marks.push(k),
 }));
 let xrpUsd: number | null = 2;
-vi.mock('@/lib/xrp-price', () => ({ getXrpUsd: async () => xrpUsd }));
+vi.mock('@/lib/xrp-price', () => ({ getXrpUsd: async () => xrpUsd, getXrpUsdAtLedger: async () => null }));
 vi.mock('@/lib/constants', async () => {
   const m = await import('../constants');
   return { ...m, PLATFORM_FEE_RECEIVER: 'rFeeReceiverXXXXXXXXXXXXXXXXXXXX' };

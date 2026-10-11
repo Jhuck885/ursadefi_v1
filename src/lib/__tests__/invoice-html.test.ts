@@ -67,7 +67,7 @@ describe('invoice HTML: destination tag (0008)', () => {
     expect(h).toContain('Destination tag:</strong> <span class="tag-value" style="font-family:monospace; font-size:12px;">123456789</span>');
     expect(h).toContain('Paying from an exchange (Kraken, etc.)');
     expect(h).toContain('the app adds it automatically');
-    expect(h).toContain("won&#39;t be matched to this invoice automatically");
+    expect(h).toContain("matched to this invoice automatically");
   });
   it('no tag block for invalid or missing tags', () => {
     for (const t of [undefined, 0, -5, 4294967296, '<b>', 1.5]) {
@@ -123,8 +123,9 @@ describe('printed invoice RLUSD QR', () => {
     const inv = { id: 'INV-1', receiver: 'rUM1DNfQdRbNHR7oS5tm7VTpgt5vLc8oJW', destination_tag: 42, items: [] } as any;
     const h = buildInvoiceHtml({ ...base, invoice: inv, cleanId: 'INV-1', qrDataUrl: 'data:image/png;base64,QQ' });
     expect(h).toContain('alt="RLUSD payment QR code"');
-    expect(h).toContain('Scan with Xaman to pay exactly 101.00 RLUSD to the address and tag above');
-    expect(h).toContain('the destination tag is 42');
+    expect(h).toContain('Scan with Xaman to pay 101.00 RLUSD (recommended) to the address and tag above');
+    expect(h).toContain('with destination tag 42. Matched automatically.');
+    expect(h).not.toMatch(/by hand|mark it as paid/);
     expect(h).toContain('data-copy="rUM1DNfQdRbNHR7oS5tm7VTpgt5vLc8oJW"');
     expect(h).toContain('data-copy="42"');
     expect(h).not.toContain('api.qrserver.com');

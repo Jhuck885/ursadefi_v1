@@ -154,4 +154,32 @@ describe('getXrpUsd (ledger reads)', () => {
     net.n = 'testnet';
     expect(await getXrpUsd(fake)).toBeNull();
   });
+  it('getXrpUsdAtLedger: prices at the given ledger (L, L-3..L-12), no live baseline, cached per ledger', async () => {
+    const { getXrpUsdAtLedger, __resetAtLedgerCache } = await import('../xrp-price');
+    __resetAtLedgerCache();
+    const seen: number[] = [];
+    bad = (m, r) => { if (m === 'ledger') seen.push(r.ledger_index); return r; };
+    const v = await getXrpUsdAtLedger(800, fake);
+    expect(v?.ledgerIndex).toBe(800);
+    expect(v?.price).toBeCloseTo(1.4, 3);
+    expect(seen.sort((a, b) => b - a)).toEqual([800, 797, 794, 791, 788]);
+    seen.length = 0;
+    await getXrpUsdAtLedger(800, fake);
+    expect(seen).toEqual([]); // cached
+  });
+  it('getXrpUsdAtLedger: checks fail at the tx ledger -> neighbouring anchor; all fail or testnet -> null', async () => {
+    const { getXrpUsdAtLedger, __resetAtLedgerCache, PRICE_AT_LEDGER_ANCHORS } = await import('../xrp-price');
+    expect(PRICE_AT_LEDGER_ANCHORS).toEqual([0, -4, 4, -8, 8]);
+    __resetAtLedgerCache();
+    // a wide spread at ledger 800 only (that reading belongs to the anchor-0 and anchor+4 windows)
+    bad = (m, r) => (m === 'book_offers' && r.ledger_index === 800 && r.offers?.[0]?.TakerPays?.currency ? { ...r, offers: [{ TakerGets: rl(10_000), TakerPays: drops(8_000) }] } : r);
+    expect((await getXrpUsdAtLedger(800, fake))?.ledgerIndex).toBe(796);
+    __resetAtLedgerCache();
+    bad = (m, r) => (m === 'amm_info' ? { ...r, amm: null } : r);
+    expect(await getXrpUsdAtLedger(800, fake)).toBeNull();
+    __resetAtLedgerCache();
+    bad = null;
+    net.n = 'testnet';
+    expect(await getXrpUsdAtLedger(800, fake)).toBeNull();
+  });
 });

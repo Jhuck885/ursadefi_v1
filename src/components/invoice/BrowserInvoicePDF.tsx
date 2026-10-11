@@ -95,7 +95,9 @@ export default function BrowserInvoicePDF({
     // QR = RLUSD payment request (official issuer, receiver, destination tag, exact total), generated
     // locally. Never a third-party QR service, never the pay token. No QR on previews.
     let qrDataUrl = '';
-    const payUri = isPreviewId(invoice.id) ? null : buildRlusdPayUri(invoice.receiver, invoice.destination_tag, total);
+    // Only with the server's stored total (never a local/stale one).
+    const fromServer = (invoice as Invoice & { serverTotal?: boolean }).serverTotal === true;
+    const payUri = isPreviewId(invoice.id) || !fromServer ? null : buildRlusdPayUri(invoice.receiver, invoice.destination_tag, total);
     if (payUri) {
       try {
         qrDataUrl = await QRCode.toDataURL(payUri, { errorCorrectionLevel: 'M', margin: 2, width: 240 });

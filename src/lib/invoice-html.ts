@@ -310,8 +310,8 @@ ${isPreview ? '' : `<div class="payment-line">
 ${isPreview || !qrDataUrl ? '' : `<div class="qr-section">
   <img src="${esc(qrDataUrl)}" alt="RLUSD payment QR code" width="120" height="120" />
   <p style="margin: 4px 0 0; font-size:9.5px; color:#555;">
-    Scan with Xaman to pay exactly ${esc(Number(total).toFixed(2))} RLUSD to the address and tag above • Invoice #${esc(cleanId)}<br>
-    Other wallets: check the currency is RLUSD and the destination tag is ${tagOk ? esc(tag) : 'included'} before sending.
+    Scan with Xaman to pay ${esc(Number(total).toFixed(2))} RLUSD (recommended) to the address and tag above • Invoice #${esc(cleanId)}<br>
+    Other wallets and exchanges: send RLUSD, or XRP worth at least $${esc(Number(total).toFixed(2))} at the on-ledger price when it's validated, with destination tag ${tagOk ? esc(tag) : 'shown above'}. Matched automatically.
   </p>
 </div>`}
 

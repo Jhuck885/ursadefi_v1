@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { XAMAN_NO_TAG_NOTE, EXCHANGE_NO_TAG_NOTE, EXCHANGE_STEPS, EXCHANGE_STEPS_TITLE, EXCHANGE_TAG_HINT, EXCHANGE_TAG_LABEL, EXCHANGE_RLUSD_NOTE, STAY_SAFE_TITLE, STAY_SAFE_TIPS } from '@/lib/exchange-copy';
 
 function CopyButton({ value, label }: { value: string; label: string }) {
@@ -23,9 +23,28 @@ function CopyButton({ value, label }: { value: string; label: string }) {
   );
 }
 
+/** Automatic checks: on open, then every minute while the tab is visible, up to 20 minutes
+ * (well inside the server's 20 checks / 10 min per IP + invoice). The button stays for impatient payers. */
+export const AUTO_CHECK_MS = 60_000;
+export const AUTO_CHECK_MAX = 20;
+
+export type CheckReply = { paid?: boolean; reason?: string; shortfall?: { asset: string; received: string; receivedUsd: number; shortUsd: number; price?: number } };
+/** Payer-facing message for a not-yet-paid result. */
+export function checkMessage(d: CheckReply): string {
+  const s = d.shortfall;
+  if (d.reason === 'underpaid' && s) {
+    const what = s.asset === 'XRP' ? `${s.received} XRP (worth $${s.receivedUsd.toFixed(2)} at the on-ledger price${s.price ? ` of $${s.price.toFixed(4)}` : ''} when it was validated)` : `${s.received} RLUSD`;
+    return `Received ${what}, short $${s.shortUsd.toFixed(2)}. Underpayments aren't counted as paid; contact the invoice sender to settle the difference.`;
+  }
+  if (d.reason === 'underpaid') return 'A payment with this tag was found, but it is less than the amount due.';
+  if (d.reason && /ledger price/.test(d.reason)) return 'An XRP payment with this tag was found. Its value is being checked against the XRP Ledger price; this page keeps checking automatically.';
+  if (d.reason === 'only RLUSD or XRP payments are accepted') return 'A payment with this tag was found, but only RLUSD or XRP payments are accepted.';
+  return 'No matching payment found yet. Exchanges can take a few minutes; this page keeps checking automatically.';
+}
+
 /**
- * Receiving address + DestinationTag for exchange payers, and "Check for payment", which asks the
- * server to scan the receiver's validated ledger history for this tag (token-scoped, rate limited).
+ * Receiving address + DestinationTag for exchange payers. The ledger is checked automatically while
+ * this box is open (and on "Check for payment"): the server to scan the receiver's validated ledger history for this tag (token-scoped, rate limited).
  */
 export default function ExchangePayBox({
   invoiceId,
@@ -34,6 +53,7 @@ export default function ExchangePayBox({
   destinationTag,
   amountUsd,
   onPaid,
+  autoCheck = true,
 }: {
   invoiceId: string;
   token: string | null | undefined;
@@ -42,15 +62,20 @@ export default function ExchangePayBox({
   /** Invoice total; exchange payments are RLUSD only (1 RLUSD = 1 USD). */
   amountUsd: number | null | undefined;
   onPaid?: () => void;
+  /** Check the ledger automatically while open (default on). */
+  autoCheck?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  if (!destinationTag || !receiver) return null;
+  const doneRef = useRef(false);
+  // Callers pass inline callbacks; keep the latest in a ref so the auto-check timer isn't reset on re-render.
+  const onPaidRef = useRef(onPaid);
+  onPaidRef.current = onPaid;
 
-  const check = async () => {
-    if (!token) return;
-    setBusy(true);
-    setMsg(null);
+  const check = useCallback(async (auto = false) => {
+    if (!token || doneRef.current) return;
+    if (!auto) setBusy(true);
+    if (!auto) setMsg(null);
     try {
       const res = await fetch('/api/pay/check', {
         method: 'POST',
@@ -61,19 +86,37 @@ export default function ExchangePayBox({
       });
       const d = await res.json().catch(() => ({}));
       if (res.ok && d.paid) {
-        setMsg('Payment found and verified on the XRP Ledger.');
-        onPaid?.();
+        doneRef.current = true;
+        setMsg('Payment found and verified on the XRP Ledger. This invoice is paid.');
+        onPaidRef.current?.();
       } else if (res.ok) {
-        setMsg(d.reason === 'underpaid' ? 'A payment with this tag was found, but it is less than the amount due.' : 'No matching payment found yet. Exchanges can take a few minutes; try again shortly.');
+        setMsg(checkMessage(d));
       } else {
-        setMsg(res.status === 429 ? 'Too many checks. Try again in a few minutes.' : d.error || 'Could not check right now.');
+        if (res.status === 404 || res.status === 409) doneRef.current = true; // not payable: stop auto checks
+        if (!auto || res.status !== 429) setMsg(res.status === 429 ? 'Too many checks. Try again in a few minutes.' : d.error || 'Could not check right now.');
       }
     } catch {
-      setMsg('Could not check right now.');
+      if (!auto) setMsg('Could not check right now.');
     } finally {
-      setBusy(false);
+      if (!auto) setBusy(false);
     }
-  };
+  }, [invoiceId, token]);
+
+  useEffect(() => {
+    if (!token || !destinationTag || !receiver || autoCheck === false) return;
+    let n = 0;
+    const tick = () => {
+      if (doneRef.current || n >= AUTO_CHECK_MAX) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      n += 1;
+      void check(true);
+    };
+    tick();
+    const id = setInterval(tick, AUTO_CHECK_MS);
+    return () => clearInterval(id);
+  }, [token, destinationTag, receiver, autoCheck, check]);
+
+  if (!destinationTag || !receiver) return null;
 
   return (
     <div className="rounded-xl border border-[var(--border-color)] p-4 text-sm space-y-2" data-testid="exchange-pay">
@@ -113,7 +156,7 @@ export default function ExchangePayBox({
       {token && (
         <button
           type="button"
-          onClick={check}
+          onClick={() => check(false)}
           disabled={busy}
           className="px-4 py-1.5 text-xs font-medium border border-[var(--border-color)] hover:bg-[var(--bg-secondary)] rounded-full transition disabled:opacity-50"
         >

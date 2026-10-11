@@ -16,6 +16,7 @@ let cache: { price: number; at: number } | null = null;
 let baseline: { price: number; at: number } | null = null;
 let last: PriceVerdict | null = null;
 
+
 type Rpc = (method: string, params: Record<string, unknown>) => Promise<any>;
 
 function makeRpc(fetchImpl: typeof fetch): Rpc {
@@ -99,3 +100,44 @@ export function __resetXrpPriceCache() {
   last = null;
 }
 export const __lastVerdict = () => last;
+
+/**
+ * XRP/USD AT A PAST VALIDATED LEDGER (pricing an XRP payment at its own ledger). Same readings and
+ * PRICE_LIMITS as the live price (L, L-3, ..., median, all safeguards) but no live baseline and no
+ * live fallback. If the checks fail at the tx's ledger, nearby anchors are tried (PRICE_AT_LEDGER_ANCHORS,
+ * all within ~30 s of the payment); a later ledger is only used if it is validated. Successes are cached
+ * per ledger (deterministic history). Any error -> null: the payment is left unmatched, never priced live.
+ */
+export const PRICE_AT_LEDGER_ANCHORS = [0, -4, 4, -8, 8] as const;
+const atLedgerCache = new Map<number, { price: number; ledgerIndex: number }>();
+
+export async function getXrpUsdAtLedger(
+  ledger: number,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ price: number; ledgerIndex: number } | null> {
+  if (!Number.isSafeInteger(ledger) || ledger <= PRICE_LIMITS.READINGS * PRICE_LIMITS.LEDGER_STEP + 8) return null;
+  const hit = atLedgerCache.get(ledger);
+  if (hit) return hit;
+  if (serverXrplNetwork().network !== 'mainnet') return null;
+  const rpc = makeRpc(fetchImpl);
+  for (const off of PRICE_AT_LEDGER_ANCHORS) {
+    const top = ledger + off;
+    try {
+      const idx = Array.from({ length: PRICE_LIMITS.READINGS }, (_, i) => top - i * PRICE_LIMITS.LEDGER_STEP);
+      const readings = await Promise.all(idx.map((l) => readAt(rpc, l)));
+      // No baseline: the live baseline says nothing about a past ledger. Time arg is unused without one.
+      const v = evaluateReadings(readings, null, 0);
+      if (v.ok) {
+        const out = { price: v.price, ledgerIndex: top };
+        if (atLedgerCache.size > 500) atLedgerCache.clear();
+        atLedgerCache.set(ledger, out);
+        return out;
+      }
+      console.warn('xrpl price at ledger refused:', v.reason);
+    } catch (e) {
+      console.warn('xrpl price at ledger error:', (e as Error)?.message);
+    }
+  }
+  return null;
+}
+export const __resetAtLedgerCache = () => atLedgerCache.clear();

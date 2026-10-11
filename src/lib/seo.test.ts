@@ -32,7 +32,7 @@ describe('canonical copy (section 4)', () => {
     const all = JSON.stringify([C, FAQ, HOW_IT_WORKS, META, siteJsonLd(), faqJsonLd()]) + readFileSync('public/llms.txt', 'utf8') + readFileSync('src/lib/exchange-copy.ts', 'utf8');
     expect(all).not.toMatch(/can only send XRP/i);
     expect(all).not.toMatch(/before it marks the invoice paid/);
-    expect(all).toContain('Exchange payments must be in RLUSD');
+    expect(all).toContain('RLUSD is recommended for exchange payments');
     expect(all).not.toMatch(/typically send only XRP/);
     const paid = FAQ.find((f) => f.q === 'How does UrsaDeFi know an invoice is paid?')!;
     expect(paid.lead).toContain('You can also mark an invoice paid by hand; the 1% fee is still due either way.');
