@@ -1,6 +1,6 @@
 'use client';
 
-import { PROFILE_KEY, PROFILE_PENDING_KEY, chooseProfileOnLoad, saveOutcome } from '@/lib/profile-save';
+import { chooseProfileOnLoad, pendingKey, profileKey, readDeviceProfile, saveOutcome } from '@/lib/profile-save';
 import { useState, useEffect, useRef } from 'react';
 import { publicXrplNetwork, explorerAccountUrl } from '@/lib/xrpl-network';
 
@@ -71,11 +71,12 @@ export default function ProfilePage() {
           return;
         }
 
-        const savedProfile = localStorage.getItem(PROFILE_KEY);
-        const local: CompanyProfile | null = savedProfile ? { ...defaultProfile, ...JSON.parse(savedProfile) } : null;
-        const pending = localStorage.getItem(PROFILE_PENDING_KEY) === '1';
-        if (local) setProfile(local);
-        if (pending) setLocalOnly('Some changes are saved on this device only.');
+        // Device copy for THIS wallet only; another wallet's copy is never shown or saved.
+        const dev = readDeviceProfile(localStorage, wallet?.address);
+        const local: CompanyProfile | null = dev.raw ? { ...defaultProfile, ...JSON.parse(dev.raw) } : null;
+        const pending = dev.pending;
+        setProfile(local ?? defaultProfile);
+        setLocalOnly(pending ? 'Some changes are saved on this device only.' : null);
 
         if (wallet?.address) {
           const cloud = await loadProfile(wallet.address);
@@ -97,7 +98,7 @@ export default function ProfilePage() {
             const pick = chooseProfileOnLoad(local, mapped, !!(cloud.company_name || cloud.username), pending);
             if (pick.source === 'cloud' && pick.profile) {
               setProfile(pick.profile);
-              localStorage.setItem(PROFILE_KEY, JSON.stringify(pick.profile));
+              localStorage.setItem(profileKey(wallet.address), JSON.stringify(pick.profile));
             }
             setCloudSynced(!pending);
           }
@@ -149,12 +150,12 @@ export default function ProfilePage() {
 
     setSaving(true);
     try {
-      localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+      localStorage.setItem(profileKey(wallet.address), JSON.stringify(profile));
       window.dispatchEvent(new CustomEvent('company-profile-updated', { detail: profile }));
 
       // Never write personal profile onto the shared demo wallet in the cloud
       if (!demo) {
-        localStorage.setItem(PROFILE_PENDING_KEY, '1');
+        localStorage.setItem(pendingKey(wallet.address), '1');
         const r = await api.saveProfile({
           username: profile.username || null,
           company_name: profile.companyName || null,
@@ -175,7 +176,7 @@ export default function ProfilePage() {
           setSaved(false);
           return; // keep editing open so the user can fix and retry
         }
-        localStorage.removeItem(PROFILE_PENDING_KEY);
+        localStorage.removeItem(pendingKey(wallet.address));
         setCloudSynced(true);
         setLocalOnly(null);
       }

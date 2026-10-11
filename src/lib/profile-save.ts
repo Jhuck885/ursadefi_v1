@@ -3,9 +3,72 @@
  * The Profile page saves to this device first, then to the account. A failed account save must
  * be visible, and a device copy that hasn't reached the account must not be wiped on load.
  */
-export const PROFILE_KEY = 'ursadefi_company_profile';
-/** Set while the device copy has changes the account doesn't have yet. */
-export const PROFILE_PENDING_KEY = 'ursadefi_company_profile_pending';
+/** Old browser-wide keys (before per-wallet keys). Migrated once, or discarded. */
+export const LEGACY_PROFILE_KEY = 'ursadefi_company_profile';
+export const LEGACY_PENDING_KEY = 'ursadefi_company_profile_pending';
+const PROFILE_PREFIX = 'ursadefi_company_profile:';
+const PENDING_PREFIX = 'ursadefi_company_profile_pending:';
+
+/** Device copy of one wallet's profile. */
+export const profileKey = (wallet: string) => PROFILE_PREFIX + wallet;
+/** Set while that wallet's device copy has changes its account doesn't have yet. */
+export const pendingKey = (wallet: string) => PENDING_PREFIX + wallet;
+
+export interface KV {
+  getItem(k: string): string | null;
+  setItem(k: string, v: string): void;
+  removeItem(k: string): void;
+  key(i: number): string | null;
+  readonly length: number;
+}
+
+function keys(s: KV): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < s.length; i++) {
+    const k = s.key(i);
+    if (k) out.push(k);
+  }
+  return out;
+}
+
+/**
+ * One-time migration of the old browser-wide copy. It moves to `wallet` only if no OTHER wallet
+ * has a per-wallet profile or pending marker on this device (otherwise we can't tell whose it is),
+ * and only if `wallet` has no per-wallet copy yet. In every case the legacy keys are removed.
+ */
+export function migrateLegacyProfile(s: KV, wallet: string): void {
+  const legacy = s.getItem(LEGACY_PROFILE_KEY);
+  const legacyPending = s.getItem(LEGACY_PENDING_KEY);
+  if (legacy === null && legacyPending === null) return;
+  const others = keys(s).some(
+    (k) => (k.startsWith(PROFILE_PREFIX) && k !== profileKey(wallet)) || (k.startsWith(PENDING_PREFIX) && k !== pendingKey(wallet)),
+  );
+  if (!others && legacy !== null && s.getItem(profileKey(wallet)) === null) {
+    s.setItem(profileKey(wallet), legacy);
+    if (legacyPending === '1') s.setItem(pendingKey(wallet), '1');
+  }
+  s.removeItem(LEGACY_PROFILE_KEY);
+  s.removeItem(LEGACY_PENDING_KEY);
+}
+
+/** The current wallet's device copy (after migration), or null. Never another wallet's. */
+export function readDeviceProfile(s: KV, wallet: string | null | undefined): { raw: string | null; pending: boolean } {
+  if (!wallet) return { raw: null, pending: false };
+  migrateLegacyProfile(s, wallet);
+  return { raw: s.getItem(profileKey(wallet)), pending: s.getItem(pendingKey(wallet)) === '1' };
+}
+
+/** Parsed device profile for display (banner, PDF, reports). {} when none or unreadable. */
+export function readDeviceProfileJson<T = Record<string, any>>(s: KV, wallet: string | null | undefined): Partial<T> {
+  const { raw } = readDeviceProfile(s, wallet);
+  if (!raw) return {};
+  try {
+    const v = JSON.parse(raw);
+    return v && typeof v === 'object' ? v : {};
+  } catch {
+    return {};
+  }
+}
 
 export type SaveOutcome =
   | { kind: 'saved' }

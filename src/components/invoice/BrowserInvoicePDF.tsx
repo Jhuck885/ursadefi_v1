@@ -1,4 +1,6 @@
 'use client';
+import { readDeviceProfileJson } from '@/lib/profile-save';
+import { useWallet } from '@/context/WalletContext';
 import { Invoice } from '@/types';
 import { calcPlatformFee } from '@/lib/constants';
 import { buildInvoiceHtml } from '@/lib/invoice-html';
@@ -25,12 +27,12 @@ interface Props {
   mode?: 'open' | 'reminder' | 'full';
 }
 
-function loadCompanyProfile(): CompanyProfile {
+function loadCompanyProfile(wallet: string | null | undefined): CompanyProfile {
   try {
-    const raw = localStorage.getItem('ursadefi_company_profile');
-    if (raw) return JSON.parse(raw);
-  } catch {}
-  return {};
+    return readDeviceProfileJson<CompanyProfile>(localStorage, wallet) as CompanyProfile;
+  } catch {
+    return {};
+  }
 }
 
 function resolveFeeBreakdown(invoice: Invoice) {
@@ -69,6 +71,7 @@ export default function BrowserInvoicePDF({
   compact = false,
   mode,
 }: Props) {
+  const { wallet } = useWallet();
   const resolvedMode: 'open' | 'reminder' | 'full' =
     mode || (compact ? 'reminder' : 'full');
 
@@ -83,7 +86,7 @@ export default function BrowserInvoicePDF({
     // The client copy (local state / form) may predate 0008 or the server row: fill the
     // destination tag and receiving address from the owner's server row when missing.
     invoice = await withServerTag(invoice);
-    const profile = loadCompanyProfile();
+    const profile = loadCompanyProfile(wallet?.address);
     const { subtotal, platformFee, total } = resolveFeeBreakdown(invoice);
 
     const companyName = profile.companyName || invoice.from || 'Your Company';

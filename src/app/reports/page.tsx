@@ -1,5 +1,6 @@
 'use client';
 
+import { readDeviceProfileJson } from '@/lib/profile-save';
 import { useState, useEffect, useMemo } from 'react';
 import { useWallet } from '@/context/WalletContext';
 import Link from 'next/link';
@@ -44,9 +45,9 @@ function money(n: number): string {
   return (Number(n) || 0).toFixed(2);
 }
 
-function loadProfile() {
+function loadProfile(wallet: string | null | undefined): Record<string, any> {
   try {
-    return JSON.parse(localStorage.getItem('ursadefi_company_profile') || '{}');
+    return readDeviceProfileJson(localStorage, wallet);
   } catch {
     return {};
   }
@@ -292,7 +293,7 @@ export default function ReportsPage() {
       alert('No settled invoices for this year.');
       return;
     }
-    const profile = loadProfile();
+    const profile = loadProfile(wallet?.address);
     const payerTin = digitsOnly(profile.ein);
     const payerName = (profile.companyName || '').slice(0, 40);
     const payerPhone = (profile.phone || '').replace(/[^0-9+\-() ]/g, '').slice(0, 20);
@@ -325,7 +326,7 @@ export default function ReportsPage() {
 
   const exportEurope = () => {
     if (!requireSettledOrAlert()) return;
-    const profile = loadProfile();
+    const profile = loadProfile(wallet?.address);
     const supplierName = profile.companyName || '';
     const supplierTaxId = profile.ein || '';
     const supplierCountry = (profile.country || 'US').slice(0, 2).toUpperCase();
@@ -347,7 +348,7 @@ export default function ReportsPage() {
 
   const exportJapan = () => {
     if (!requireSettledOrAlert()) return;
-    const profile = loadProfile();
+    const profile = loadProfile(wallet?.address);
     const issuerName = profile.companyName || '';
     const registrationNo = '';
     const rows = settledYearInvoices.map((inv) => {
@@ -440,7 +441,7 @@ export default function ReportsPage() {
     if (!requireSettledOrAlert()) return;
     const win = window.open('', '_blank');
     if (!win) return;
-    const profile = loadProfile();
+    const profile = loadProfile(wallet?.address);
     const companyName = profile.companyName || 'Your Company';
     const ein = profile.ein || '-';
     const rowsHtml = settledYearInvoices

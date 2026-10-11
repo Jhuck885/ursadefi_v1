@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import SiteBackground from '@/components/background/SiteBackground';
 import Avatar from '@/components/profile/Avatar';
+import { useWallet } from '@/context/WalletContext';
+import { readDeviceProfile } from '@/lib/profile-save';
 import { isSafeLogo } from '@/lib/invoice-html';
 
 type Cached = { companyName?: string; username?: string; logoDataUrl?: string };
@@ -50,10 +52,12 @@ export function ProfileBannerView({ name, logo, sub }: { name: string; logo?: st
 }
 
 export default function ProfileBanner() {
+  const { wallet } = useWallet();
   const [p, setP] = useState<Cached>({});
   useEffect(() => {
-    setP(readCachedProfile(localStorage.getItem('ursadefi_company_profile')));
-  }, []);
+    // Current wallet's device copy only.
+    setP(readCachedProfile(wallet?.address ? readDeviceProfile(localStorage, wallet.address).raw : null));
+  }, [wallet?.address]);
   const name = p.companyName || p.username || 'Your business';
   return <ProfileBannerView name={name} logo={p.logoDataUrl} sub={p.username && p.companyName ? `@${p.username}` : undefined} />;
 }
