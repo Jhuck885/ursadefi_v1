@@ -23,5 +23,5 @@ export const XAMAN_NO_TAG_NOTE =
 export const STAY_SAFE_TITLE = 'Stay safe';
 export const STAY_SAFE_TIPS = [
   "Copy the address and tag only from this invoice, never from your transaction history. Scammers send tiny look-alike payments hoping you'll copy their address.",
-  "On Kraken and similar exchanges, add a new withdrawal address for each invoice's tag; a saved address keeps its old tag.",
+  'If your exchange saves withdrawal addresses, check that the destination tag matches this invoice before you send. A saved address may keep an older tag.',
 ] as const;

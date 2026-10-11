@@ -15,7 +15,7 @@ import {
 import { api } from '@/lib/data-client';
 import { isDemoWallet } from '@/lib/demo';
 import { calcPlatformFee } from '@/lib/constants';
-import { isPaidFeeDue, isSettled, statusLabel } from '@/lib/invoice-status';
+import { isFeeWaived, isPaidFeeDue, isSettled, statusLabel } from '@/lib/invoice-status';
 
 type InvoiceReminder = {
   invoiceId: string;
@@ -127,6 +127,8 @@ export default function InvoicesPage() {
               settlement_rail: localCopy.settlement_rail || row.settlement_rail,
               payment_tx_hash: localCopy.payment_tx_hash || row.payment_tx_hash,
               fee_tx_hash: localCopy.fee_tx_hash || row.fee_tx_hash,
+              fee_paid_at: row.fee_paid_at ?? localCopy.fee_paid_at ?? null,
+              fee_waived_at: row.fee_waived_at ?? localCopy.fee_waived_at ?? null,
               pay_token: row.pay_token ?? null,
               destination_tag: row.destination_tag ?? null,
             } as Invoice;
@@ -246,7 +248,8 @@ export default function InvoicesPage() {
         return;
       }
       const status = d?.status === 'minted' ? 'minted' : 'settled';
-      const extra: Partial<Invoice> = { fee_paid_at: new Date().toISOString() } as Partial<Invoice>;
+      const now = new Date().toISOString();
+      const extra: Partial<Invoice> = { fee_paid_at: now, fee_waived_at: now };
       updateLocalInvoice(invoice.id, { status, ...extra });
       setInvoices(prev => prev.map(i => (i.id === invoice.id ? { ...i, status, ...extra } : i)));
       window.dispatchEvent(new Event('invoices-updated'));
@@ -596,6 +599,11 @@ export default function InvoicesPage() {
                           <span className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-emerald-500/15 text-emerald-500 rounded-full">
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             Settled
+                          </span>
+                        )}
+                        {isFeeWaived(inv) && (
+                          <span className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-sky-500/15 text-sky-500 rounded-full" data-testid="fee-waived">
+                            Fee waived
                           </span>
                         )}
                         <BrowserInvoicePDF invoice={inv} mode="open" />
