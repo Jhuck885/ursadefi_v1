@@ -141,7 +141,7 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
               token={token}
               receiver={view.receiver}
               destinationTag={view.destinationTag}
-              xrpAmount={view.xrpAmount}
+              amountUsd={view.total}
               onPaid={() => setPaid(true)}
             />
           )}

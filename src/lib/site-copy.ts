@@ -122,7 +122,7 @@ export const FAQ: { q: string; lead: string; rest: string }[] = [
   {
     q: 'Can my client pay from an exchange like Kraken?',
     lead: 'Yes: each invoice has its own XRPL destination tag for exchange payments.',
-    rest: "Paying with Xaman (scanning the QR code or tapping Pay) needs no tag, because the app adds it automatically; the tag is only for exchanges or other wallets. Many exchanges typically send only XRP, so your client withdraws XRP on the XRP Ledger network, pastes the receiving address, enters the destination tag exactly and sends at least the XRP amount shown. UrsaDeFi then finds the payment by its destination tag and checks it against a validated XRPL transaction. Less than the amount due isn't counted as paid; paying more is accepted. Without the destination tag, the payment won't be matched automatically, and you can mark the invoice as paid by hand. The 1% fee is still owed either way.",
+    rest: "Paying with Xaman (scanning the QR code or tapping Pay) needs no tag, because the app adds it automatically; the tag is only for exchanges or other wallets. Exchange payments must be in RLUSD: your client withdraws RLUSD on the XRP Ledger network, pastes the receiving address, enters the destination tag exactly and sends at least the amount shown. XRP sent from an exchange isn't matched automatically. UrsaDeFi then finds the payment by its destination tag and checks it against a validated XRPL transaction. Less than the amount due isn't counted as paid; paying more is accepted. Without the destination tag, the payment won't be matched automatically, and you can mark the invoice as paid by hand. The 1% fee is still owed either way.",
   },
   {
     q: 'Does UrsaDeFi give tax advice?',

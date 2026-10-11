@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { XAMAN_NO_TAG_NOTE, EXCHANGE_NO_TAG_NOTE, EXCHANGE_STEPS, EXCHANGE_STEPS_TITLE, EXCHANGE_TAG_HINT, EXCHANGE_TAG_LABEL, EXCHANGE_XRP_NOTE, STAY_SAFE_TITLE, STAY_SAFE_TIPS } from '@/lib/exchange-copy';
+import { XAMAN_NO_TAG_NOTE, EXCHANGE_NO_TAG_NOTE, EXCHANGE_STEPS, EXCHANGE_STEPS_TITLE, EXCHANGE_TAG_HINT, EXCHANGE_TAG_LABEL, EXCHANGE_RLUSD_NOTE, STAY_SAFE_TITLE, STAY_SAFE_TIPS } from '@/lib/exchange-copy';
 
 function CopyButton({ value, label }: { value: string; label: string }) {
   const [done, setDone] = useState(false);
@@ -32,14 +32,15 @@ export default function ExchangePayBox({
   token,
   receiver,
   destinationTag,
-  xrpAmount,
+  amountUsd,
   onPaid,
 }: {
   invoiceId: string;
   token: string | null | undefined;
   receiver: string;
   destinationTag: number | null | undefined;
-  xrpAmount: number | null | undefined;
+  /** Invoice total; exchange payments are RLUSD only (1 RLUSD = 1 USD). */
+  amountUsd: number | null | undefined;
   onPaid?: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -106,8 +107,8 @@ export default function ExchangePayBox({
         </ul>
       </div>
       <p className="text-xs text-[var(--text-muted)]">
-        {EXCHANGE_XRP_NOTE}
-        {xrpAmount ? <> Amount: <span className="font-mono">{xrpAmount.toFixed(6)} XRP</span>.</> : null}
+        {EXCHANGE_RLUSD_NOTE}
+        {amountUsd ? <> Amount: <span className="font-mono">{amountUsd.toFixed(2)} RLUSD</span>.</> : null}
       </p>
       {token && (
         <button

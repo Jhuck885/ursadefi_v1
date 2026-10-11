@@ -60,7 +60,6 @@ export async function POST(request: NextRequest) {
       invoiceId: String(row.id),
       destination: quote.destination,
       usd: quote.total,
-      xrpUsd: null,
       ...(xq ? { asset: 'XRP' as const, minDrops: xq.drops } : {}),
       memoType: 'ursadefi-invoice',
       // Match by memo OR the invoice's DestinationTag (0008).

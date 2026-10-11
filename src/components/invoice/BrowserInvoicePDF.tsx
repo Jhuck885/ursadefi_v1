@@ -55,18 +55,6 @@ function resolveFeeBreakdown(invoice: Invoice) {
   return { subtotal, platformFee, total };
 }
 
-export function buildPaymentUri(invoice: Invoice): string {
-  const receiver = (invoice.receiver || '').trim();
-  const amount = Number(invoice.xrpAmount || 0).toFixed(6);
-  // dt is the XRPL DestinationTag (integer). Use the invoice's 0008 tag; never the invoice id.
-  const tag = Number(invoice.destination_tag);
-  const dt = Number.isInteger(tag) && tag >= 1 && tag <= 4294967295 ? `&dt=${tag}` : '';
-  const frozen = (invoice as any).paymentUri as string | undefined;
-  // Older cached URIs put the invoice id in dt; reuse a frozen URI only if its dt is the real tag.
-  if (frozen && frozen.startsWith('xrp:') && (dt ? frozen.endsWith(dt) : !/[?&]dt=/.test(frozen))) return frozen;
-  return `xrp:${receiver}?amount=${amount}${dt}`;
-}
-
 export default function BrowserInvoicePDF({
   invoice,
   compact = false,
@@ -102,22 +90,9 @@ export default function BrowserInvoicePDF({
 
     const cleanId = String(invoice.id || '').replace(/^PREVIEW-/, '');
     const xrpFixed = Number(invoice.xrpAmount || 0).toFixed(6);
-    const paymentUri = buildPaymentUri(invoice);
-
-    let qrDataUrl = '';
-    try {
-      const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=120x120&ecc=M&margin=4&data=${encodeURIComponent(paymentUri)}`;
-      const response = await fetch(qrApiUrl);
-      const blob = await response.blob();
-      qrDataUrl = await new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(reader.result as string);
-        reader.readAsDataURL(blob);
-      });
-    } catch (err) {
-      console.error('QR generation failed', err);
-      qrDataUrl = `https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(paymentUri)}`;
-    }
+    // No XRP payment QR: exchange/tag payments are RLUSD-only, and XRP is paid on the pay page
+    // against a locked server quote. (A pay-link QR would put the pay token in a third-party URL.)
+    const qrDataUrl = '';
 
     // Form previews (PREVIEW-<ms>) are print-only and must never be stored as invoices.
     if (!isPreviewId(invoice.id)) try {
@@ -126,7 +101,6 @@ export default function BrowserInvoicePDF({
         i.id === invoice.id
           ? {
               ...i,
-              paymentUri,
               xrpAmount: Number(xrpFixed),
               subtotal,
               platformFee,
@@ -137,7 +111,6 @@ export default function BrowserInvoicePDF({
       if (!existing.find((i) => i.id === invoice.id)) {
         next.unshift({
           ...invoice,
-          paymentUri,
           xrpAmount: Number(xrpFixed),
           subtotal,
           platformFee,

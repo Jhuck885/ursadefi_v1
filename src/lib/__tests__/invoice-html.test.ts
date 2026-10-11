@@ -107,3 +107,13 @@ describe('print procedure block (live-data shapes, 10/10)', () => {
     expect(h).not.toContain('PREVIEW: not payable');
   });
 });
+
+describe('printed invoice: RLUSD for exchange payments, no XRP QR', () => {
+  it('payment line and exchange note are RLUSD; no QR section without a QR', () => {
+    const h = buildInvoiceHtml({ ...base, invoice: { id: 'INV-1', receiver: 'rUM1DNfQdRbNHR7oS5tm7VTpgt5vLc8oJW', destination_tag: 42, items: [] } as any, cleanId: 'INV-1', qrDataUrl: '' });
+    expect(h).toContain('Pay 101.00 RLUSD</strong> to wallet:');
+    expect(h).toContain('Amount: <span class="mono">101.00 RLUSD</span>');
+    expect(h).not.toMatch(/Pay [0-9.]+ XRP/);
+    expect(h).not.toContain('class="qr-section"');
+  });
+});

@@ -58,7 +58,6 @@ export async function POST(request: NextRequest) {
       invoiceId: String(owned.row.id),
       destination: PLATFORM_FEE_RECEIVER,
       usd: a.feeCents / 100,
-      xrpUsd: null,
       memoType: 'platform-fee',
       asset: q.asset,
       minDrops: q.drops,

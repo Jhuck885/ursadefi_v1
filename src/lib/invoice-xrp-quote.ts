@@ -7,7 +7,7 @@
 export const XRP_QUOTE_WINDOW_MIN = 5; // VERT, 2026-10-10
 /** Proposal (flag for VERT): payments validated up to 2 min after expiry still count (ledger close lag). */
 export const XRP_QUOTE_GRACE_MS = 2 * 60_000;
-export const XRP_RATE_SOURCE = 'coingecko';
+export const XRP_RATE_SOURCE = 'xrpl-amm-book';
 
 export interface InvoiceXrpQuote {
   kind: 'invoice-xrp';

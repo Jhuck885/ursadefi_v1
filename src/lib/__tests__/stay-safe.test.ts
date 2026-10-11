@@ -19,3 +19,18 @@ describe('isFeeWaived', () => {
     expect(isFeeWaived(null)).toBe(false);
   });
 });
+
+import { EXCHANGE_RLUSD_NOTE, EXCHANGE_STEPS } from '../exchange-copy';
+import { FAQ } from '../site-copy';
+describe('exchange path copy is RLUSD-only', () => {
+  it('exchange note and steps say RLUSD, not XRP', () => {
+    expect(EXCHANGE_RLUSD_NOTE).toMatch(/must be in RLUSD/);
+    expect(EXCHANGE_STEPS[0]).toBe('Choose Withdraw / Send RLUSD, on the XRP Ledger (XRPL) network.');
+    expect(EXCHANGE_STEPS.join(' ')).not.toMatch(/Send XRP|XRP amount/);
+  });
+  it('FAQ destination-tag answer says exchange payments must be in RLUSD', () => {
+    const f = FAQ.find((x) => x.lead.includes('destination tag for exchange payments'))!;
+    expect(f.rest).toContain('Exchange payments must be in RLUSD');
+    expect(f.rest).not.toMatch(/send(s)? at least the XRP amount|typically send only XRP/);
+  });
+});

@@ -395,20 +395,21 @@ describe('server-verified payment (verify-payment)', () => {
     expect((await POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-B', payToken: TOK }) as any)).status).toBe(403);
   });
   it('verifyLedgerTx rejects "unavailable" and other non-amount delivered_amount values', () => {
-    const e = { txid: TXID, invoiceId: 'INV-B', payToken: TOK, destination: B, usd: 40.4, xrpUsd: 2, memoType: 'ursadefi-invoice' as const };
+    const e = { txid: TXID, invoiceId: 'INV-B', payToken: TOK, destination: B, usd: 40.4, memoType: 'ursadefi-invoice' as const };
     for (const bad of ['unavailable', '20.2', '1e7', '', '-5', 42, [], {}, { currency: RLUSD_CURRENCY_HEX, issuer: RLUSD_ISSUER, value: 40.4 }]) {
       const v = verifyLedgerTx(ledger({ delivered: bad }), e);
       expect(v.ok, JSON.stringify(bad)).toBe(false);
       expect((v as any).pending, JSON.stringify(bad)).toBeFalsy();
     }
   });
-  it('verifyLedgerTx: XRP delivered drops within tolerance; uses delivered_amount not Amount', () => {
-    const e = { txid: TXID, invoiceId: 'INV-B', payToken: TOK, destination: B, usd: 40.4, xrpUsd: 2, memoType: 'ursadefi-invoice' as const };
+  it('verifyLedgerTx: XRP without a server quote is refused; quoted XRP uses delivered_amount not Amount', () => {
+    const e = { txid: TXID, invoiceId: 'INV-B', payToken: TOK, destination: B, usd: 40.4, memoType: 'ursadefi-invoice' as const };
     const l: any = ledger({ delivered: String(20.2 * 1e6) });
     l.Amount = String(20.2 * 1e6);
-    expect(verifyLedgerTx(l, e).ok).toBe(true);
+    expect(verifyLedgerTx(l, e)).toMatchObject({ ok: false, reason: 'XRP needs a server quote' });
+    expect(verifyLedgerTx(l, { ...e, asset: 'XRP', minDrops: 20_200_000 }).ok).toBe(true);
     l.meta.delivered_amount = String(5 * 1e6); // short delivery, full Amount
-    expect(verifyLedgerTx(l, e).ok).toBe(false);
+    expect(verifyLedgerTx(l, { ...e, asset: 'XRP', minDrops: 20_200_000 })).toMatchObject({ ok: false, reason: 'underpaid' });
     expect(verifyLedgerTx(ledger({ validated: false }), e)).toMatchObject({ ok: false, pending: true });
     expect(txidFromPayload({ meta: { signed: true }, response: { txid: 'bad' } }).ok).toBe(false);
   });
@@ -1033,7 +1034,7 @@ describe('admin fee waiver', () => {
 describe('XRP invoice payment against the locked quote', () => {
   const U = '11111111-2222-3333-4444-555555555555';
   const now = Date.now();
-  const quote = (o: any = {}) => ({ kind: 'invoice-xrp', invoiceId: 'INV-B', totalCents: 4040, drops: 20_200_000, rate: 2, source: 'coingecko', createdAt: now - 60_000, expiresAt: now + 4 * 60_000, ...o });
+  const quote = (o: any = {}) => ({ kind: 'invoice-xrp', invoiceId: 'INV-B', totalCents: 4040, drops: 20_200_000, rate: 2, source: 'xrpl-amm-book', createdAt: now - 60_000, expiresAt: now + 4 * 60_000, ...o });
   const run = async (delivered: string, o: { q?: any; closeMs?: number | null; noBlob?: boolean } = {}) => {
     const p: any = payload({ delivered });
     if (!o.noBlob) p.custom_meta = { blob: quote(o.q) };
