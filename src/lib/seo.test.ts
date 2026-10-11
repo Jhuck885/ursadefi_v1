@@ -28,6 +28,15 @@ describe('canonical copy (section 4)', () => {
     const pages = readFileSync('src/app/help/page.tsx', 'utf8') + readFileSync('src/app/HomeClient.tsx', 'utf8');
     for (const bad of [/custodial/i, /guarantee/i, /1099/, /tax csv/i, /\bmint/i, /NFT/, /full control/i, /keep your keys/i]) expect(pages).not.toMatch(bad);
   });
+  it('payment-check and exchange wording is hedged and covers manual mark-paid', () => {
+    const all = JSON.stringify([C, FAQ, HOW_IT_WORKS, META, siteJsonLd(), faqJsonLd()]) + readFileSync('public/llms.txt', 'utf8') + readFileSync('src/lib/exchange-copy.ts', 'utf8');
+    expect(all).not.toMatch(/can only send XRP/i);
+    expect(all).not.toMatch(/before it marks the invoice paid/);
+    expect(all).toContain('Many exchanges typically send only XRP');
+    const paid = FAQ.find((f) => f.q === 'How does UrsaDeFi know an invoice is paid?')!;
+    expect(paid.lead).toContain('You can also mark an invoice paid by hand; the 1% fee is still due either way.');
+    expect(HOW_IT_WORKS.map((h) => h.body).join(' ')).toContain('marks the invoice paid automatically');
+  });
   it('never-claim words and the old XRP wording are absent', () => {
     const all = JSON.stringify([C, FAQ, HOW_IT_WORKS, META, siteJsonLd(), faqJsonLd()]) + readFileSync('public/llms.txt', 'utf8');
     for (const bad of [/settle in XRP/i, /non-custodial/i, /regulated/i, /guarantee/i, /100%/, /tax-compliant/i, /urn:ursadefi:fee/, /#t=/, /pay_token/]) expect(all).not.toMatch(bad);
