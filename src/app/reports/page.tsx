@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { api } from '@/lib/data-client';
 import { isDemoWallet } from '@/lib/demo';
-import { isSettled } from '@/lib/invoice-status';
+import { isFeeWaived, isSettled } from '@/lib/invoice-status';
 
 type ExportFormat = 'us-iris-1099nec' | 'europe' | 'japan';
 
@@ -136,7 +136,7 @@ const JP_LEDGER_HEADERS = [
 
 const COMBINED_HEADERS = [
   'Type', 'ID', 'Date', 'Tax Year', 'Category', 'Party / Description', 'Currency',
-  'Amount', 'Distance', 'Distance Unit', 'Rate Per Unit', 'Region', 'Status / Notes',
+  'Amount', 'Distance', 'Distance Unit', 'Rate Per Unit', 'Region', 'Status / Notes', 'fee_waived',
 ];
 
 const EXPENSE_HEADERS = [
@@ -178,6 +178,8 @@ export default function ReportsPage() {
             status: row.status || 'draft',
             created_at: row.created_at,
             user_id: row.wallet_address,
+            fee_tx_hash: row.fee_tx_hash ?? null,
+            fee_waived_at: row.fee_waived_at ?? null,
           }));
           const supabaseIds = new Set(mapped.map(i => i.id));
           const localOnly = all.filter(i => !supabaseIds.has(i.id));
@@ -412,6 +414,7 @@ export default function ReportsPage() {
         '',
         '',
         inv.status || 'settled',
+        isFeeWaived(inv) ? 'yes' : 'no',
       ].map(csvCell).join(',');
     });
     const expRows = yearExpenses.map((e) =>
@@ -428,6 +431,7 @@ export default function ReportsPage() {
         expenseUnit(e),
         expenseRate(e),
         expenseRegion(e),
+        '',
         '',
       ].map(csvCell).join(',')
     );
@@ -452,7 +456,7 @@ export default function ReportsPage() {
         const to = inv.to || '';
         const usd = Number(inv.total || 0).toFixed(2);
         const xrp = Number(inv.xrpAmount || 0).toFixed(4);
-        const status = inv.status || 'settled';
+        const status = (inv.status || 'settled') + (isFeeWaived(inv) ? ' (fee waived)' : '');
         return (
           reportInvoiceRowHtml({ id, date, to, usd, xrp, status })
         );
