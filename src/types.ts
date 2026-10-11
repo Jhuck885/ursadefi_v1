@@ -42,6 +42,7 @@ export interface Invoice {
   payment_tx_hash?: string | null;
   /** Platform fee tx */
   fee_tx_hash?: string | null;
+  fee_paid_at?: string | null;
   /** How the client settled */
   settlement_rail?: SettlementRail;
   created_at?: string;

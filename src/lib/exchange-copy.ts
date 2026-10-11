@@ -18,3 +18,10 @@ export const EXCHANGE_NO_TAG_NOTE =
 /** VERT 1:22 PM: Xaman needs no tag. */
 export const XAMAN_NO_TAG_NOTE =
   'Paying with Xaman (scan the QR code or tap Pay)? You don\'t need the tag: the app adds it automatically. The tag and these steps are only for exchanges or other wallets.';
+
+/** Pay-page safety tips (address poisoning; exchange saved addresses keep their old tag). */
+export const STAY_SAFE_TITLE = 'Stay safe';
+export const STAY_SAFE_TIPS = [
+  "Copy the address and tag only from this invoice, never from your transaction history. Scammers send tiny look-alike payments hoping you'll copy their address.",
+  "On Kraken and similar exchanges, add a new withdrawal address for each invoice's tag; a saved address keeps its old tag.",
+] as const;
