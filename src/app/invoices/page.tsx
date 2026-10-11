@@ -10,7 +10,7 @@ import LocalOnlyBadge from '@/components/invoice/LocalOnlyBadge';
 import { Invoice } from '@/types';
 import {
   FileText, Search, Plus, Trash2, Home, Users, User,
-  CheckCircle2, Bell, X, CalendarPlus, DollarSign, Radar
+  CheckCircle2, Bell, X, CalendarPlus, DollarSign
 } from 'lucide-react';
 import { api } from '@/lib/data-client';
 import { isDemoWallet } from '@/lib/demo';
@@ -256,40 +256,6 @@ export default function InvoicesPage() {
     } finally {
       setUpdatingId(null);
     }
-  };
-
-  /** Scan ledger for inbound XRP ≈ locked amount */
-  const handleDetectPayment = async (invoice: Invoice) => {
-    if (!invoice.receiver || !Number(invoice.xrpAmount)) {
-      alert('Invoice needs receiver wallet and locked XRP amount.');
-      return;
-    }
-    setUpdatingId(invoice.id);
-    try {
-      const res = await fetch('/api/payments/detect', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          receiver: invoice.receiver,
-          xrpAmount: Number(invoice.xrpAmount),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Detect failed');
-      if (data.detected && data.match) {
-        await persistStatus(invoice, 'paid_fee_due', {
-          payment_tx_hash: data.match.hash,
-          settlement_rail: 'xrpl_xrp',
-        });
-        clearReminder(invoice.id);
-        setFeeFor({ ...invoice, status: 'paid_fee_due', payment_tx_hash: data.match.hash });
-      } else {
-        alert('No matching inbound XRP payment found yet. Client can still pay; or Mark Paid manually.');
-      }
-    } catch (e: any) {
-      alert(e.message || 'Detection failed');
-    }
-    setUpdatingId(null);
   };
 
   const handleMarkPaid = async (invoice: Invoice) => {
@@ -557,15 +523,6 @@ export default function InvoicesPage() {
                       <div className="flex flex-col sm:flex-row gap-2 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
                         {!settled && !feeDue && (
                           <>
-                            <button
-                              onClick={() => handleDetectPayment(inv)}
-                              disabled={isUpdating}
-                              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-[var(--border-color)] hover:bg-[var(--bg-primary)] rounded-full transition disabled:opacity-50"
-                              title="Scan XRPL for matching inbound payment"
-                            >
-                              <Radar className="w-3.5 h-3.5" />
-                              {isUpdating ? '…' : 'Detect pay'}
-                            </button>
                             {['sent', 'overdue'].includes(String(inv.status || '').toLowerCase()) && <button
                               onClick={() => setConfirmPaid(inv)}
                               disabled={isUpdating}
