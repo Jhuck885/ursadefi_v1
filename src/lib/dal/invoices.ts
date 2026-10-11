@@ -79,7 +79,7 @@ export interface PayerView {
   subtotal: number | null;
   fee: number | null;
   total: number | null;
-  /** XRP amount locked on the invoice (for exchange payers, who usually can only send XRP). */
+  /** XRP amount locked on the invoice (for exchange payers, who often send only XRP). */
   xrpAmount: number | null;
   /** 0008 DestinationTag for exchange payers; null if not assigned. */
   destinationTag: number | null;

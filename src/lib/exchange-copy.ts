@@ -2,7 +2,7 @@
 export const EXCHANGE_TAG_LABEL = 'Destination tag';
 export const EXCHANGE_TAG_HINT = 'Paying from an exchange (e.g. Kraken)? Enter this number in the Destination Tag field.';
 export const EXCHANGE_XRP_NOTE =
-  "Most exchanges can only send XRP. Send XRP to this address with the destination tag, for at least the XRP amount shown. Less than the amount due isn't counted as paid; paying more is accepted.";
+  "Many exchanges typically send only XRP. Send XRP to this address with the destination tag, for at least the XRP amount shown. Less than the amount due isn't counted as paid; paying more is accepted.";
 
 /** Step-by-step for exchange payers (VERT 1:21 PM CT). */
 export const EXCHANGE_STEPS_TITLE = 'Paying from an exchange (Kraken, etc.)';
