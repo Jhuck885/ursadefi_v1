@@ -3,11 +3,11 @@ import { getXumm } from '@/lib/xaman.server';
 import { assertSameOrigin } from '@/lib/session';
 import { errorStatus } from '@/lib/dal/core';
 import { getPayableInvoice, markInvoicePaidVerified } from '@/lib/dal/invoices';
-import { invoiceQuote } from '@/lib/dal/pay-math';
-import { deliveredIsXrp, isDestinationTag, creationFloorMs, txidFromPayload, verifyLedgerTx } from '@/lib/dal/verify-payload';
+import { checkAmounts, invoiceQuote } from '@/lib/dal/pay-math';
+import { decodeXrpQuote, isLateForQuote } from '@/lib/invoice-xrp-quote';
+import { deliveredIsXrp, isDestinationTag, creationFloorMs, ledgerCloseMs, txidFromPayload, verifyLedgerTx } from '@/lib/dal/verify-payload';
 import { fetchLedgerTx } from '@/lib/xrpl-tx';
 import { AuthStoreUnavailable, clientIp, consumeAttempt } from '@/lib/auth-store';
-import { getXrpUsd } from '@/lib/xrp-price';
 
 /**
  * Body: { uuid, invoiceId }. Gets the txid from the Xaman payload, then verifies the VALIDATED
@@ -41,16 +41,27 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ paid: false, status: row.status ?? null, error: quote.error }, { status: 409 });
     }
 
-    const x = txidFromPayload((await getXumm().payload.get(uuid)) as any);
+    const payloadData = (await getXumm().payload.get(uuid)) as any;
+    const x = txidFromPayload(payloadData);
     if (!x.ok) return NextResponse.json({ paid: false, pending: !!x.pending, reason: x.reason }, { status: x.pending ? 202 : 422 });
 
     const ledger = await fetchLedgerTx(x.txid);
+    // XRP: checked against the server's locked quote (drops, expiry), never a live price.
+    const isXrp = deliveredIsXrp(ledger);
+    const xq = isXrp ? decodeXrpQuote(payloadData?.custom_meta?.blob, String(row.id)) : null;
+    if (isXrp) {
+      const a = checkAmounts(row);
+      if (!xq || !a.ok || xq.totalCents !== a.totalCents) {
+        return NextResponse.json({ paid: false, reason: 'no matching XRP quote for this payment' }, { status: 422 });
+      }
+    }
     const v = verifyLedgerTx(ledger, {
       txid: x.txid,
       invoiceId: String(row.id),
       destination: quote.destination,
       usd: quote.total,
-      xrpUsd: deliveredIsXrp(ledger) ? await getXrpUsd() : null,
+      xrpUsd: null,
+      ...(xq ? { asset: 'XRP' as const, minDrops: xq.drops } : {}),
       memoType: 'ursadefi-invoice',
       // Match by memo OR the invoice's DestinationTag (0008).
       destinationTag: isDestinationTag(Number(row.destination_tag)) ? Number(row.destination_tag) : null,
@@ -59,6 +70,10 @@ export async function POST(request: NextRequest) {
     });
     if (!v.ok) {
       return NextResponse.json({ paid: false, pending: !!v.pending, reason: v.reason }, { status: v.pending ? 202 : 422 });
+    }
+    if (xq && isLateForQuote(xq, ledgerCloseMs(ledger))) {
+      // Not auto-marked paid (proposal); the owner can review the payment and use Mark as paid.
+      return NextResponse.json({ paid: false, reason: 'XRP quote expired before the payment was validated' }, { status: 409 });
     }
     const updated = await markInvoicePaidVerified(String(row.id), v.txid);
     return NextResponse.json({ paid: true, updated, txid: v.txid, status: 'paid_fee_due' });

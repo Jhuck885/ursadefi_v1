@@ -1029,3 +1029,48 @@ describe('admin fee waiver', () => {
     expect((await (await s.GET()).json()).isAdmin).toBe(false);
   });
 });
+
+describe('XRP invoice payment against the locked quote', () => {
+  const U = '11111111-2222-3333-4444-555555555555';
+  const now = Date.now();
+  const quote = (o: any = {}) => ({ kind: 'invoice-xrp', invoiceId: 'INV-B', totalCents: 4040, drops: 20_200_000, rate: 2, source: 'coingecko', createdAt: now - 60_000, expiresAt: now + 4 * 60_000, ...o });
+  const run = async (delivered: string, o: { q?: any; closeMs?: number | null; noBlob?: boolean } = {}) => {
+    const p: any = payload({ delivered });
+    if (!o.noBlob) p.custom_meta = { blob: quote(o.q) };
+    xamanPayload = p;
+    if (o.closeMs !== null) ledgerTx.close_time_iso = new Date(o.closeMs ?? now).toISOString();
+    const { POST } = await import('../../app/api/xaman/verify-payment/route');
+    return POST(req('POST', '/x', { uuid: U, invoiceId: 'INV-B', payToken: TOK }) as any);
+  };
+  const st = () => T.invoices.find((r) => r.id === 'INV-B')!.status;
+
+  it('exact quoted drops, in time -> paid', async () => {
+    expect((await run('20200000')).status).toBe(200);
+    expect(st()).toBe('paid_fee_due');
+  });
+  it('overpay (more drops than quoted) -> paid', async () => {
+    expect((await run('25000000')).status).toBe(200);
+  });
+  it('underpay by 1 drop -> 422 underpaid, unchanged', async () => {
+    const r = await run('20199999');
+    expect(r.status).toBe(422);
+    expect((await r.json()).reason).toBe('underpaid');
+    expect(st()).toBe('sent');
+  });
+  it('validated within the 2-min grace after expiry -> paid; after grace -> 409, unchanged', async () => {
+    expect((await run('20200000', { q: { createdAt: now - 6 * 60_000, expiresAt: now - 60_000 } })).status).toBe(200);
+    T.invoices.find((r) => r.id === 'INV-B')!.status = 'sent';
+    const late = await run('20200000', { q: { createdAt: now - 8 * 60_000, expiresAt: now - 3 * 60_000 } });
+    expect(late.status).toBe(409);
+    expect(st()).toBe('sent');
+  });
+  it('unknown validation time -> late (fail closed)', async () => {
+    expect((await run('20200000', { closeMs: null })).status).toBe(409);
+  });
+  it('no quote, a quote for another invoice or another total -> 422; live price is never used', async () => {
+    expect((await run('20200000', { noBlob: true })).status).toBe(422);
+    expect((await run('20200000', { q: { invoiceId: 'INV-A' } })).status).toBe(422);
+    expect((await run('20200000', { q: { totalCents: 4000 } })).status).toBe(422);
+    expect(st()).toBe('sent');
+  });
+});
