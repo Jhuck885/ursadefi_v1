@@ -1,5 +1,5 @@
 import { RLUSD_CURRENCY_HEX, RLUSD_ISSUER, USDC_CURRENCY_HEX, USDC_ISSUER } from '../stablecoins';
-import { toCents } from '../money';
+import { floorCentsIssued, toCents } from '../money';
 
 /**
  * Payment verification (SuperGrok PR #14 C1).
@@ -126,7 +126,9 @@ export function verifyLedgerTx(r: Record<string, any> | null | undefined, e: Led
     cur === RLUSD_CURRENCY_HEX && iss === RLUSD_ISSUER ? 'RLUSD' : cur === USDC_CURRENCY_HEX && iss === USDC_ISSUER ? 'USDC' : null;
   if (!asset) return { ok: false, reason: 'wrong currency or issuer' };
   // Integer cents: delivered value must be exact whole cents equal to the expected amount.
-  const got = toCents(d.value);
+  // Tag path (allowOverpay): any XRPL decimal form, rounded DOWN to the cent, must be >= total.
+  // Xaman path: exact whole cents (we set the amount on the payload).
+  const got = e.allowOverpay ? floorCentsIssued(d.value) : toCents(d.value);
   const want = toCents(Math.round(e.usd * 100) / 100);
   if (got === null || want === null) return { ok: false, reason: 'wrong delivered amount' };
   if (got < want) return { ok: false, reason: 'underpaid' };

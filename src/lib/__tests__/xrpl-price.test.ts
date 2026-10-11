@@ -114,7 +114,11 @@ describe('getXrpUsd (ledger reads)', () => {
   vi.mock('../xrpl-network', () => ({ serverXrplNetwork: () => ({ network: net.n, rpcUrl: 'https://rpc.example' }) }));
   const TOP = 1000;
   let bad: ((m: string, p: any) => any) | null = null;
+  const urls: string[] = [];
+  let down: string[] = [];
   const fake = (async (_u: string, init: any) => {
+    urls.push(_u);
+    if (down.includes(_u)) throw new Error('down');
     const body = JSON.parse(init.body);
     const m = body.method, p = body.params[0];
     const li = p.ledger_index === 'validated' ? TOP : p.ledger_index;
@@ -130,8 +134,11 @@ describe('getXrpUsd (ledger reads)', () => {
   }) as any;
   beforeEach(async () => {
     bad = null;
+    down = [];
+    urls.length = 0;
     net.n = 'mainnet';
     (await import('../xrp-price')).__resetXrpPriceCache();
+    (await import('../xrp-price')).__resetAtLedgerCache();
   });
   it('validated ledgers L, L-3 .. L-12 -> price', async () => {
     const { getXrpPriceVerdict } = await import('../xrp-price');
@@ -180,6 +187,41 @@ describe('getXrpUsd (ledger reads)', () => {
     __resetAtLedgerCache();
     bad = null;
     net.n = 'testnet';
+    expect(await getXrpUsdAtLedger(800, fake)).toBeNull();
+  });
+  it('verdict carries the minimum depth across readings', async () => {
+    const { getXrpUsdAtLedger } = await import('../xrp-price');
+    const v = await getXrpUsdAtLedger(800, fake);
+    expect(v!.minDepthUsd).toBeGreaterThan(10_000);
+  });
+  it('F1: failover xrplcluster -> s1 -> s2', async () => {
+    const { getXrpUsdAtLedger, MAINNET_FAILOVER } = await import('../xrp-price');
+    expect(MAINNET_FAILOVER).toEqual(['https://s1.ripple.com', 'https://s2.ripple.com']);
+    down = ['https://rpc.example', 'https://s1.ripple.com'];
+    expect((await getXrpUsdAtLedger(800, fake))?.ledgerIndex).toBe(800);
+    expect(urls.filter((u) => u === 'https://s2.ripple.com').length).toBeGreaterThan(0);
+  });
+  it('F1: a failed ledger is not re-read for 5 minutes', async () => {
+    const { getXrpUsdAtLedger } = await import('../xrp-price');
+    down = ['https://rpc.example', 'https://s1.ripple.com', 'https://s2.ripple.com'];
+    expect(await getXrpUsdAtLedger(800, fake, 0)).toBeNull();
+    down = [];
+    urls.length = 0;
+    expect(await getXrpUsdAtLedger(800, fake, 299_999)).toBeNull();
+    expect(urls).toEqual([]);
+    expect((await getXrpUsdAtLedger(800, fake, 300_000))?.ledgerIndex).toBe(800);
+  });
+  it('a read without validated:true is accepted only if bound to the validated ledger hash', async () => {
+    const { getXrpUsdAtLedger, __resetAtLedgerCache } = await import('../xrp-price');
+    const HASH = 'AB'.repeat(32);
+    const withHash = (m: string, r: any) => (m === 'ledger' ? { ...r, ledger_hash: HASH } : m === 'book_offers' ? { ...r, validated: undefined, ledger_hash: HASH } : r);
+    bad = withHash;
+    expect((await getXrpUsdAtLedger(800, fake))?.ledgerIndex).toBe(800);
+    __resetAtLedgerCache();
+    bad = (m, r) => (m === 'ledger' ? { ...r, ledger_hash: HASH } : m === 'book_offers' ? { ...r, validated: undefined, ledger_hash: 'CD'.repeat(32) } : r);
+    expect(await getXrpUsdAtLedger(800, fake)).toBeNull();
+    __resetAtLedgerCache();
+    bad = (m, r) => (m === 'book_offers' ? { ...r, validated: undefined } : r);
     expect(await getXrpUsdAtLedger(800, fake)).toBeNull();
   });
 });

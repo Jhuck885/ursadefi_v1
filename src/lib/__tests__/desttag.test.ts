@@ -15,7 +15,7 @@ vi.mock('../dal/core', async () => {
   class DalError extends Error { constructor(public status: number, m: string) { super(m); } }
   return { DalError, errorStatus: (e: any) => e?.status ?? 500 };
 });
-vi.mock('../xrp-price', () => ({ getXrpUsdAtLedger: async () => null }));
+vi.mock('../xrp-price', () => ({ getXrpUsdAtLedger: async () => null, claimXrpValuation: async () => true }));
 import { verifyLedgerTx, isDestinationTag, ledgerCloseMs } from '../dal/verify-payload';
 import { scanForTaggedPayment } from '../dal/tag-scan';
 import { RLUSD_CURRENCY_HEX, RLUSD_ISSUER, USDC_CURRENCY_HEX, USDC_ISSUER } from '../stablecoins';
@@ -61,7 +61,7 @@ describe('verifyLedgerTx: DestinationTag match and exchange amount policy', () =
 
 describe('scanForTaggedPayment (Check for payment)', () => {
   const row = { id: 'INV-X', wallet_address: 'rOwner', receiver: R, status: 'sent', destination_tag: TAG, items: [{ qty: 1, price: 100 }], total: 101, created_at: '2026-10-10T17:00:00Z' };
-  const deps = (txs: any[] | null) => ({ fetchTaggedPayments: vi.fn(async () => txs), getPaymentTxHash: async () => inv.recorded ?? inv.marked[inv.marked.length - 1] ?? null, getXrpUsdAtLedger: async () => null });
+  const deps = (txs: any[] | null) => ({ fetchTaggedPayments: vi.fn(async () => txs), getPaymentTxHash: async () => inv.recorded ?? inv.marked[inv.marked.length - 1] ?? null, getXrpUsdAtLedger: async () => null, claimXrpValuation: async () => true });
   beforeEach(() => { inv.row = { ...row }; inv.marked = []; inv.clash = false; inv.recorded = undefined; inv.noUpdate = false; });
 
   it('token-scoped: wrong token is 404, no ledger call', async () => {
@@ -117,19 +117,19 @@ describe('SuperGrok F1-F3', () => {
   });
   it('USDC by tag is refused; XRP needs a ledger price (none -> pending, never marked)', async () => {
     expect(verifyLedgerTx(xrpTx('999000000'), { ...base, destinationTag: TAG, allowOverpay: true })).toMatchObject({ ok: false, reason: 'XRP needs a server quote' });
-    let r = await scanForTaggedPayment('INV-X', 'TOK', { fetchTaggedPayments: async () => [xrpTx('999000000')], getPaymentTxHash: async () => H('A'), getXrpUsdAtLedger: async () => null });
+    let r = await scanForTaggedPayment('INV-X', 'TOK', { fetchTaggedPayments: async () => [xrpTx('999000000')], getPaymentTxHash: async () => H('A'), getXrpUsdAtLedger: async () => null, claimXrpValuation: async () => true });
     expect(r).toMatchObject({ paid: false, reason: expect.stringMatching(/ledger price is not available/) });
     const usdc = { ...tx('101'), Amount: { currency: USDC_CURRENCY_HEX, issuer: USDC_ISSUER, value: '101' }, meta: { TransactionResult: 'tesSUCCESS', delivered_amount: { currency: USDC_CURRENCY_HEX, issuer: USDC_ISSUER, value: '101' } } };
-    r = await scanForTaggedPayment('INV-X', 'TOK', { fetchTaggedPayments: async () => [usdc], getPaymentTxHash: async () => H('A'), getXrpUsdAtLedger: async () => ({ price: 2, ledgerIndex: 1 }) });
+    r = await scanForTaggedPayment('INV-X', 'TOK', { fetchTaggedPayments: async () => [usdc], getPaymentTxHash: async () => H('A'), getXrpUsdAtLedger: async () => ({ price: 2, ledgerIndex: 1, minDepthUsd: 1e9 }), claimXrpValuation: async () => true });
     expect(r).toMatchObject({ paid: false, reason: 'only RLUSD or XRP payments are accepted' });
     expect(inv.marked).toEqual([]);
   });
   it('F3: paid only if the row records this txid; otherwise invoice no longer open', async () => {
     inv.recorded = H('Z');
-    const r = await scanForTaggedPayment('INV-X', 'TOK', { fetchTaggedPayments: async () => [tx('120')], getPaymentTxHash: async () => inv.recorded!, getXrpUsdAtLedger: async () => null });
+    const r = await scanForTaggedPayment('INV-X', 'TOK', { fetchTaggedPayments: async () => [tx('120')], getPaymentTxHash: async () => inv.recorded!, getXrpUsdAtLedger: async () => null, claimXrpValuation: async () => true });
     expect(r).toMatchObject({ paid: false, reason: 'invoice no longer open' });
     inv.noUpdate = true; inv.recorded = null;
-    const r2 = await scanForTaggedPayment('INV-X', 'TOK', { fetchTaggedPayments: async () => [tx('120')], getPaymentTxHash: async () => null, getXrpUsdAtLedger: async () => null });
+    const r2 = await scanForTaggedPayment('INV-X', 'TOK', { fetchTaggedPayments: async () => [tx('120')], getPaymentTxHash: async () => null, getXrpUsdAtLedger: async () => null, claimXrpValuation: async () => true });
     expect(r2).toMatchObject({ paid: false, reason: 'invoice no longer open' });
   });
 });
@@ -149,11 +149,12 @@ describe('0008 migration', () => {
 describe('tag path: XRP valued at the payment ledger price', () => {
   const row = { id: 'INV-X', wallet_address: 'rOwner', receiver: R, status: 'sent', destination_tag: TAG, items: [{ qty: 1, price: 25 }], total: 25.25, created_at: '2026-10-10T17:00:00Z' };
   beforeEach(() => { inv.row = { ...row }; inv.marked = []; inv.clash = false; inv.recorded = undefined; inv.noUpdate = false; });
-  const run = (txs: any[], price: number | null, seen: number[] = []) =>
+  const run = (txs: any[], price: number | null, seen: number[] = [], o: { depth?: number; claim?: boolean } = {}) =>
     scanForTaggedPayment('INV-X', 'TOK', {
       fetchTaggedPayments: async () => txs,
       getPaymentTxHash: async () => inv.marked[inv.marked.length - 1] ?? null,
-      getXrpUsdAtLedger: async (l: number) => { seen.push(l); return price === null ? null : { price, ledgerIndex: l }; },
+      getXrpUsdAtLedger: async (l: number) => { seen.push(l); return price === null ? null : { price, ledgerIndex: l, minDepthUsd: o.depth ?? 1e9 }; },
+      claimXrpValuation: async () => o.claim ?? true,
     });
   const x = (drops: string, o: Record<string, any> = {}) => ({ ...xrpTx(drops, o), ledger_index: o.ledger ?? 99_000_000 });
 
@@ -203,6 +204,28 @@ describe('tag path: XRP valued at the payment ledger price', () => {
     const txs = [1, 2, 3, 4, 5].map((i) => x('1000', { hash: H(String(i)), ledger: 99_000_000 + i }));
     await run(txs, 2.5, seen);
     expect(seen).toHaveLength(3);
+  });
+  it('R1: depth below 10x the invoice at any reading -> pending, never marked; at 10x -> paid', async () => {
+    expect(await run([x('50000000')], 2.5, [], { depth: 252.49 })).toMatchObject({ paid: false, reason: expect.stringMatching(/too thin.*will retry/) });
+    expect(inv.marked).toEqual([]);
+    expect(await run([x('50000000')], 2.5, [], { depth: 252.5 })).toMatchObject({ paid: true });
+  });
+  it('F1: per-invoice valuation limit -> pending, no ledger reads', async () => {
+    const seen: number[] = [];
+    expect(await run([x('50000000')], 2.5, seen, { claim: false })).toMatchObject({ paid: false, reason: expect.stringMatching(/will retry/) });
+    expect(seen).toEqual([]);
+  });
+  it('F1: claimXrpValuation uses a shared per-invoice key (1 per 60 s) and fails closed', async () => {
+    const { XRP_VALUATION_LIMIT, XRP_VALUATION_PREFIX } = await import('../auth-store');
+    expect(XRP_VALUATION_LIMIT).toEqual({ max: 1, windowSec: 60, lockoutSec: 0 });
+    expect(XRP_VALUATION_PREFIX).toBe('xrpval:');
+  });
+  it('F2: RLUSD sub-cent / exponent forms on the tag path', async () => {
+    for (const v of ['25.2531', '2.5253e1', '25.25', '2525e-2']) { inv.marked = []; expect(await run([tx(v)], null)).toMatchObject({ paid: true }); }
+    inv.marked = [];
+    expect(await run([tx('25.249999')], null)).toMatchObject({ paid: false, shortfall: { received: '25.24', shortUsd: 0.01 } });
+    // Xaman path stays exact cents
+    expect(verifyLedgerTx(tx('25.2531'), { ...base, usd: 25.25, destinationTag: TAG }).ok).toBe(false);
   });
   it('RLUSD underpay reports its shortfall too', async () => {
     expect(await run([tx('25.00')], 2.5)).toMatchObject({ paid: false, shortfall: { asset: 'RLUSD', received: '25.00', shortUsd: 0.25 } });

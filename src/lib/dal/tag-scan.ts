@@ -4,7 +4,22 @@ import { invoiceQuote } from './pay-math';
 import { creationFloorMs, deliveredIsXrp, isDestinationTag, verifyLedgerTx } from './verify-payload';
 import { fetchTaggedPayments } from '../xrpl-tx';
 import { getXrpUsdAtLedger } from '../xrp-price';
+import { depthCovers } from '../xrpl-price-core';
+import { AuthStoreUnavailable, XRP_VALUATION_LIMIT, XRP_VALUATION_PREFIX, consumeAttempt } from '../auth-store';
+
+/** One XRP valuation run per invoice per 60 s (IP-independent). Store down -> no run (fail closed). */
+export async function claimXrpValuation(invoiceId: string): Promise<boolean> {
+  try {
+    return (await consumeAttempt(`${XRP_VALUATION_PREFIX}${invoiceId}`, XRP_VALUATION_LIMIT)).ok;
+  } catch (e) {
+    if (e instanceof AuthStoreUnavailable) return false;
+    throw e;
+  }
+}
+export const XRP_PENDING = 'XRP payment found; its ledger price is not available yet, will retry';
+export const XRP_THIN = 'XRP payment found; the XRP market was too thin at that moment to value it automatically, will retry';
 import { DalError } from './core';
+import { floorCentsIssued } from '../money';
 
 export interface Shortfall {
   asset: 'XRP' | 'RLUSD';
@@ -49,7 +64,7 @@ const shortCents = (usd: number, got: number) => Math.max(0.01, Math.ceil(Math.r
  * The first passing tx marks the invoice paid
  * (payment_tx_hash is UNIQUE, so one tx can't pay two invoices).
  */
-export async function scanForTaggedPayment(invoiceId: unknown, payToken: unknown, deps = { fetchTaggedPayments, getPaymentTxHash, getXrpUsdAtLedger }): Promise<TagScanResult> {
+export async function scanForTaggedPayment(invoiceId: unknown, payToken: unknown, deps = { fetchTaggedPayments, getPaymentTxHash, getXrpUsdAtLedger, claimXrpValuation }): Promise<TagScanResult> {
   const row = await getPayableInvoice(invoiceId, payToken);
   const tag = Number(row.destination_tag);
   if (!isDestinationTag(tag)) throw new DalError(409, 'This invoice has no destination tag');
@@ -63,6 +78,7 @@ export async function scanForTaggedPayment(invoiceId: unknown, payToken: unknown
   let shortfall: Shortfall | undefined;
   // Bound ledger work per request (each valuation is up to 5 anchors x 20 reads); the rest wait for the next check.
   let valuations = 0;
+  let claimed: boolean | null = null;
   for (const t of txs) {
     const base = {
       txid: String(t.hash || ''),
@@ -80,10 +96,14 @@ export async function scanForTaggedPayment(invoiceId: unknown, payToken: unknown
       // Structural checks first (validated, tesSUCCESS, destination, tag, floor) with a 1-drop quote.
       const pre = verifyLedgerTx(t, { ...base, asset: 'XRP', minDrops: 1 });
       if (!pre.ok) { last = pre.reason; continue; }
-      if (valuations >= MAX_XRP_VALUATIONS) { last = 'XRP payment found; its ledger price is not available yet, will retry'; continue; }
+      if (valuations >= MAX_XRP_VALUATIONS) { last = XRP_PENDING; continue; }
+      if (claimed === null) claimed = await deps.claimXrpValuation(String(row.id));
+      if (!claimed) { last = XRP_PENDING; continue; }
       valuations += 1;
       const at = await deps.getXrpUsdAtLedger(Number(t.ledger_index));
-      if (!at) { last = 'XRP payment found; its ledger price is not available yet, will retry'; continue; }
+      if (!at) { last = XRP_PENDING; continue; }
+      // R1: only auto-value when the market at that ledger was >= TAG_DEPTH_MULTIPLE x the invoice deep.
+      if (!depthCovers(at.minDepthUsd, quote.total)) { last = XRP_THIN; continue; }
       price = at.price;
       const minDrops = minDropsFor(quote.total, at.price);
       if (!minDrops) { last = 'XRP payment found; could not value it'; continue; }
@@ -97,8 +117,11 @@ export async function scanForTaggedPayment(invoiceId: unknown, payToken: unknown
       v = verifyLedgerTx(t, base);
       if (v.ok && v.asset !== 'RLUSD') { last = 'only RLUSD or XRP payments are accepted'; continue; }
       if (!v.ok && v.reason === 'underpaid') {
-        const got = Number((t.meta || t.metaData).delivered_amount?.value);
-        if (Number.isFinite(got)) shortfall = { asset: 'RLUSD', received: got.toFixed(2), receivedUsd: Math.floor(got * 100) / 100, shortUsd: shortCents(quote.total, got) };
+        const c = floorCentsIssued((t.meta || t.metaData).delivered_amount?.value);
+        if (c !== null) {
+          const want = Math.round(quote.total * 100);
+          shortfall = { asset: 'RLUSD', received: (c / 100).toFixed(2), receivedUsd: c / 100, shortUsd: Math.max(1, want - c) / 100 };
+        }
       }
     }
     if (v.ok) {

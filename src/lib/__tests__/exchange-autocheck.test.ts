@@ -18,4 +18,7 @@ describe('pay page automatic tag check', () => {
     expect(checkMessage({ reason: 'no payment with this destination tag yet' })).toMatch(/keeps checking automatically/);
     for (const r of ['underpaid', 'x', 'only RLUSD or XRP payments are accepted']) expect(checkMessage({ reason: r })).not.toMatch(/by hand|mark/i);
   });
+  it('thin market: pending, keeps checking, recommends RLUSD', () => {
+    expect(checkMessage({ reason: 'XRP payment found; the XRP market was too thin at that moment to value it automatically, will retry' })).toMatch(/keeps checking.*RLUSD \(recommended\)/);
+  });
 });

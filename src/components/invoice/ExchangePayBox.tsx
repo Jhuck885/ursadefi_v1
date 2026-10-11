@@ -37,6 +37,7 @@ export function checkMessage(d: CheckReply): string {
     return `Received ${what}, short $${s.shortUsd.toFixed(2)}. Underpayments aren't counted as paid; contact the invoice sender to settle the difference.`;
   }
   if (d.reason === 'underpaid') return 'A payment with this tag was found, but it is less than the amount due.';
+  if (d.reason && /too thin/.test(d.reason)) return 'An XRP payment with this tag was found. The XRP market was too thin at that moment to value it automatically yet; this page keeps checking. For a fixed amount, pay in RLUSD (recommended).';
   if (d.reason && /ledger price/.test(d.reason)) return 'An XRP payment with this tag was found. Its value is being checked against the XRP Ledger price; this page keeps checking automatically.';
   if (d.reason === 'only RLUSD or XRP payments are accepted') return 'A payment with this tag was found, but only RLUSD or XRP payments are accepted.';
   return 'No matching payment found yet. Exchanges can take a few minutes; this page keeps checking automatically.';

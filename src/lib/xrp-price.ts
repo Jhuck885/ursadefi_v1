@@ -19,9 +19,28 @@ let last: PriceVerdict | null = null;
 
 type Rpc = (method: string, params: Record<string, unknown>) => Promise<any>;
 
+/** Mainnet failover after the configured server (xrplcluster): Ripple's public servers. */
+export const MAINNET_FAILOVER = ['https://s1.ripple.com', 'https://s2.ripple.com'] as const;
+
 function makeRpc(fetchImpl: typeof fetch): Rpc {
-  const url = serverXrplNetwork().rpcUrl;
+  const net = serverXrplNetwork();
+  const urls = net.network === 'mainnet' ? [net.rpcUrl, ...MAINNET_FAILOVER.filter((u) => u !== net.rpcUrl)] : [net.rpcUrl];
+  const one = rpcAt(fetchImpl);
   return async (method, params) => {
+    let err: unknown;
+    for (const u of urls) {
+      try {
+        return await one(u, method, params);
+      } catch (e) {
+        err = e;
+      }
+    }
+    throw err;
+  };
+}
+
+const rpcAt = (fetchImpl: typeof fetch) => async (url: string, method: string, params: Record<string, unknown>) => {
+  {
     const res = await fetchImpl(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -34,8 +53,8 @@ function makeRpc(fetchImpl: typeof fetch): Rpc {
     const r = j?.result;
     if (!r || r.error || r.status === 'error') throw new Error(`rpc ${method} error`);
     return r;
-  };
-}
+  }
+};
 
 const RLUSD = { currency: RLUSD_CURRENCY_HEX, issuer: RLUSD_ISSUER };
 const XRP = { currency: 'XRP' };
@@ -48,8 +67,14 @@ async function readAt(rpc: Rpc, ledger: number): Promise<Reading> {
     rpc('book_offers', { taker_gets: XRP, taker_pays: RLUSD, ledger_index: ledger, limit: 100 }),
     rpc('book_offers', { taker_gets: RLUSD, taker_pays: XRP, ledger_index: ledger, limit: 100 }),
   ]);
-  for (const r of [lg, amm, asks, bids]) {
-    if (r.validated !== true || Number(r.ledger_index ?? r.ledger_current_index) !== ledger) throw new Error('not a validated reading');
+  // The ledger itself must be validated. Each read must be for that ledger and either flagged validated
+  // or bound to the validated ledger's hash (Ripple's servers omit `validated` on historical book_offers).
+  if (lg.validated !== true || Number(lg.ledger_index) !== ledger) throw new Error('not a validated reading');
+  const vHash = String(lg.ledger_hash ?? lg.ledger?.ledger_hash ?? '').toUpperCase();
+  for (const r of [amm, asks, bids]) {
+    if (Number(r.ledger_index) !== ledger) throw new Error('not a validated reading');
+    const bound = /^[0-9A-F]{64}$/.test(vHash) && String(r.ledger_hash ?? '').toUpperCase() === vHash;
+    if (r.validated !== true && !bound) throw new Error('not a validated reading');
   }
   const closeMs = Date.parse(String(lg.ledger?.close_time_iso ?? ''));
   if (!Number.isFinite(closeMs)) throw new Error('no close time');
@@ -66,7 +91,7 @@ async function readAt(rpc: Rpc, ledger: number): Promise<Reading> {
 
 /** Full verdict (for logs/tests). Never throws. */
 export async function getXrpPriceVerdict(fetchImpl: typeof fetch = fetch, now = Date.now()): Promise<PriceVerdict> {
-  if (cache && now - cache.at < PRICE_LIMITS.CACHE_MS) return { ok: true, price: cache.price, readings: 0, spanMs: 0, ledgerIndex: 0 };
+  if (cache && now - cache.at < PRICE_LIMITS.CACHE_MS) return { ok: true, price: cache.price, readings: 0, spanMs: 0, ledgerIndex: 0, minDepthUsd: NaN };
   try {
     if (serverXrplNetwork().network !== 'mainnet') return (last = { ok: false, reason: 'RLUSD price is mainnet-only' });
     const rpc = makeRpc(fetchImpl);
@@ -109,28 +134,37 @@ export const __lastVerdict = () => last;
  * per ledger (deterministic history). Any error -> null: the payment is left unmatched, never priced live.
  */
 export const PRICE_AT_LEDGER_ANCHORS = [0, -4, 4, -8, 8] as const;
-const atLedgerCache = new Map<number, { price: number; ledgerIndex: number }>();
+export type AtLedgerPrice = { price: number; ledgerIndex: number; minDepthUsd: number };
+const atLedgerCache = new Map<number, AtLedgerPrice>();
+const atLedgerFail = new Map<number, number>();
 
 export async function getXrpUsdAtLedger(
   ledger: number,
   fetchImpl: typeof fetch = fetch,
-): Promise<{ price: number; ledgerIndex: number } | null> {
+  now = Date.now(),
+): Promise<AtLedgerPrice | null> {
   if (!Number.isSafeInteger(ledger) || ledger <= PRICE_LIMITS.READINGS * PRICE_LIMITS.LEDGER_STEP + 8) return null;
   const hit = atLedgerCache.get(ledger);
   if (hit) return hit;
+  // Failure cache: a ledger that failed is not re-read for AT_LEDGER_FAIL_CACHE_MS (per instance).
+  const failedAt = atLedgerFail.get(ledger);
+  if (failedAt !== undefined && now - failedAt < PRICE_LIMITS.AT_LEDGER_FAIL_CACHE_MS) return null;
   if (serverXrplNetwork().network !== 'mainnet') return null;
   const rpc = makeRpc(fetchImpl);
+  const started = Date.now();
   for (const off of PRICE_AT_LEDGER_ANCHORS) {
+    if (Date.now() - started > PRICE_LIMITS.AT_LEDGER_BUDGET_MS) break;
     const top = ledger + off;
     try {
       const idx = Array.from({ length: PRICE_LIMITS.READINGS }, (_, i) => top - i * PRICE_LIMITS.LEDGER_STEP);
       const readings = await Promise.all(idx.map((l) => readAt(rpc, l)));
-      // No baseline: the live baseline says nothing about a past ledger. Time arg is unused without one.
+      // No baseline: the live baseline says nothing about a past ledger.
       const v = evaluateReadings(readings, null, 0);
       if (v.ok) {
-        const out = { price: v.price, ledgerIndex: top };
+        const out = { price: v.price, ledgerIndex: top, minDepthUsd: v.minDepthUsd };
         if (atLedgerCache.size > 500) atLedgerCache.clear();
         atLedgerCache.set(ledger, out);
+        atLedgerFail.delete(ledger);
         return out;
       }
       console.warn('xrpl price at ledger refused:', v.reason);
@@ -138,6 +172,11 @@ export async function getXrpUsdAtLedger(
       console.warn('xrpl price at ledger error:', (e as Error)?.message);
     }
   }
+  if (atLedgerFail.size > 500) atLedgerFail.clear();
+  atLedgerFail.set(ledger, now);
   return null;
 }
-export const __resetAtLedgerCache = () => atLedgerCache.clear();
+export const __resetAtLedgerCache = () => {
+  atLedgerCache.clear();
+  atLedgerFail.clear();
+};
