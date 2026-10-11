@@ -117,3 +117,18 @@ describe('printed invoice: RLUSD for exchange payments, no XRP QR', () => {
     expect(h).not.toContain('class="qr-section"');
   });
 });
+
+describe('printed invoice RLUSD QR', () => {
+  it('QR labelled as an exact RLUSD payment with the tag; address/tag text kept; preview has none', () => {
+    const inv = { id: 'INV-1', receiver: 'rUM1DNfQdRbNHR7oS5tm7VTpgt5vLc8oJW', destination_tag: 42, items: [] } as any;
+    const h = buildInvoiceHtml({ ...base, invoice: inv, cleanId: 'INV-1', qrDataUrl: 'data:image/png;base64,QQ' });
+    expect(h).toContain('alt="RLUSD payment QR code"');
+    expect(h).toContain('Scan with Xaman to pay exactly 101.00 RLUSD to the address and tag above');
+    expect(h).toContain('the destination tag is 42');
+    expect(h).toContain('data-copy="rUM1DNfQdRbNHR7oS5tm7VTpgt5vLc8oJW"');
+    expect(h).toContain('data-copy="42"');
+    expect(h).not.toContain('api.qrserver.com');
+    const p = buildInvoiceHtml({ ...base, invoice: { ...inv, id: 'PREVIEW-1' }, cleanId: '1', qrDataUrl: 'data:image/png;base64,QQ' });
+    expect(p).not.toContain('class="qr-section"');
+  });
+});

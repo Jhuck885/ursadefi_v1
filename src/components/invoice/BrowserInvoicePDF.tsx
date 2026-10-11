@@ -2,6 +2,8 @@
 import { readDeviceProfileJson } from '@/lib/profile-save';
 import { useWallet } from '@/context/WalletContext';
 import { isPreviewId } from '@/lib/invoice-id';
+import { buildRlusdPayUri } from '@/lib/rlusd-pay-uri';
+import QRCode from 'qrcode';
 import { Invoice } from '@/types';
 import { calcPlatformFee } from '@/lib/constants';
 import { buildInvoiceHtml } from '@/lib/invoice-html';
@@ -90,9 +92,17 @@ export default function BrowserInvoicePDF({
 
     const cleanId = String(invoice.id || '').replace(/^PREVIEW-/, '');
     const xrpFixed = Number(invoice.xrpAmount || 0).toFixed(6);
-    // No XRP payment QR: exchange/tag payments are RLUSD-only, and XRP is paid on the pay page
-    // against a locked server quote. (A pay-link QR would put the pay token in a third-party URL.)
-    const qrDataUrl = '';
+    // QR = RLUSD payment request (official issuer, receiver, destination tag, exact total), generated
+    // locally. Never a third-party QR service, never the pay token. No QR on previews.
+    let qrDataUrl = '';
+    const payUri = isPreviewId(invoice.id) ? null : buildRlusdPayUri(invoice.receiver, invoice.destination_tag, total);
+    if (payUri) {
+      try {
+        qrDataUrl = await QRCode.toDataURL(payUri, { errorCorrectionLevel: 'M', margin: 2, width: 240 });
+      } catch (err) {
+        console.error('QR generation failed', err);
+      }
+    }
 
     // Form previews (PREVIEW-<ms>) are print-only and must never be stored as invoices.
     if (!isPreviewId(invoice.id)) try {

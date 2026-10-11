@@ -108,7 +108,7 @@ export default function ExchangePayBox({
       </div>
       <p className="text-xs text-[var(--text-muted)]">
         {EXCHANGE_RLUSD_NOTE}
-        {amountUsd ? <> Amount: <span className="font-mono">{amountUsd.toFixed(2)} RLUSD</span>.</> : null}
+        {amountUsd ? <> Amount: <span className="font-mono">{amountUsd.toFixed(2)} RLUSD</span><CopyButton value={amountUsd.toFixed(2)} label="amount" />.</> : null}
       </p>
       {token && (
         <button
