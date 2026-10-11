@@ -1,6 +1,7 @@
 'use client';
 
 import { readDeviceProfileJson } from '@/lib/profile-save';
+import { reportExpenseRowHtml, reportInvoiceRowHtml, reportPrintHtml } from '@/lib/report-print-html';
 import { useState, useEffect, useMemo } from 'react';
 import { useWallet } from '@/context/WalletContext';
 import Link from 'next/link';
@@ -452,50 +453,21 @@ export default function ReportsPage() {
         const usd = Number(inv.total || 0).toFixed(2);
         const xrp = Number(inv.xrpAmount || 0).toFixed(4);
         const status = inv.status || 'settled';
-        return (
-          '<tr>' +
-          '<td>' + id + '</td>' +
-          '<td>' + date + '</td>' +
-          '<td>' + to + '</td>' +
-          '<td style="text-align:right">$' + usd + '</td>' +
-          '<td style="text-align:right">' + xrp + '</td>' +
-          '<td>' + status + '</td>' +
-          '</tr>'
-        );
+        return reportInvoiceRowHtml({ id, date, to, usd, xrp, status });
       })
       .join('');
     const expHtml = yearExpenses
       .map((e) =>
-        '<tr><td>' +
-        (e.category || '') +
-        '</td><td>' +
-        (e.date || '') +
-        '</td><td>' +
-        (e.description || '') +
-        '</td><td>' +
-        expenseRegion(e) +
-        '</td><td style="text-align:right">' +
-        Number(e.amount || 0).toFixed(2) +
-        '</td></tr>'
+        reportExpenseRowHtml({
+          category: e.category || '',
+          date: e.date || '',
+          description: e.description || '',
+          region: expenseRegion(e),
+          amount: Number(e.amount || 0).toFixed(2),
+        })
       )
       .join('');
-    const bodyRows = rowsHtml || '<tr><td colspan="6">No settled invoices</td></tr>';
-    const html =
-      '<!DOCTYPE html><html><head><title>Tax Report ' + year + '</title>' +
-      '<style>body{font-family:system-ui;padding:40px}table{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:24px}th,td{padding:8px;border-bottom:1px solid #eee;text-align:left}th{background:#f8f8f8}</style>' +
-      '</head><body>' +
-      '<h1>Income & Expenses - ' + year + '</h1>' +
-      '<p><strong>' + companyName + '</strong><br>EIN: ' + ein + '</p>' +
-      '<h2>Settled income</h2>' +
-      '<table><thead><tr><th>Invoice ID</th><th>Date</th><th>Client</th><th>USD</th><th>XRP</th><th>Status</th></tr></thead>' +
-      '<tbody>' + bodyRows + '</tbody></table>' +
-      '<h2>Expenses (US · Europe · Japan)</h2>' +
-      '<table><thead><tr><th>Category</th><th>Date</th><th>Description</th><th>Region</th><th>Amount</th></tr></thead>' +
-      '<tbody>' +
-      (expHtml || '<tr><td colspan="5">No expenses</td></tr>') +
-      '</tbody></table>' +
-      '<script>window.onload=function(){setTimeout(function(){window.print()},300)}</script>' +
-      '</body></html>';
+    const html = reportPrintHtml({ year, companyName, ein, rowsHtml, expHtml });
     win.document.write(html);
     win.document.close();
   };
