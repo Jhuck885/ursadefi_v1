@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import type { Invoice } from '@/types';
 import { api } from '@/lib/data-client';
+import { idForServerSave, replaceLocalInvoice } from '@/lib/invoice-id';
 
 /** Persistent marker for invoices that only exist in this browser (cloud save failed), with Retry. */
 export default function LocalOnlyBadge({ invoice }: { invoice: Invoice }) {
@@ -11,8 +12,10 @@ export default function LocalOnlyBadge({ invoice }: { invoice: Invoice }) {
   const retry = async () => {
     setBusy(true);
     setMsg(null);
+    // Old local copies may carry an id the server refuses (e.g. PREVIEW-<ms>): give them a real one.
+    const id = idForServerSave(invoice.id);
     const { error } = await api.createInvoice({
-      id: invoice.id,
+      id,
       from_name: invoice.from,
       to_name: invoice.to,
       items: invoice.items,
@@ -22,9 +25,20 @@ export default function LocalOnlyBadge({ invoice }: { invoice: Invoice }) {
       description: invoice.description,
       // receiver is set by the server to your connected wallet
     });
+    if (error) {
+      setBusy(false);
+      setMsg(error);
+      return;
+    }
+    // Replace the local copy with the server row (id, pay_token, destination_tag).
+    const list = await api.listInvoices();
+    const row = (list.data ?? []).find((r: any) => r?.id === id) ?? { id };
+    try {
+      const existing: Invoice[] = JSON.parse(localStorage.getItem('invoices') || '[]');
+      localStorage.setItem('invoices', JSON.stringify(replaceLocalInvoice(existing, invoice.id, row)));
+    } catch {}
     setBusy(false);
-    if (error) setMsg(error);
-    else window.dispatchEvent(new Event('invoices-updated'));
+    window.dispatchEvent(new Event('invoices-updated'));
   };
   return (
     <div className="mt-3 rounded-xl border border-amber-500/50 bg-amber-500/10 p-3 text-xs" data-testid="local-only">
