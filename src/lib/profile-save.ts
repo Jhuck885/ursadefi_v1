@@ -22,28 +22,29 @@ export interface KV {
   readonly length: number;
 }
 
-function keys(s: KV): string[] {
-  const out: string[] = [];
-  for (let i = 0; i < s.length; i++) {
-    const k = s.key(i);
-    if (k) out.push(k);
+/** Owner stored inside a legacy copy (`wallet` or `walletAddress`), or null if none/unreadable. */
+function legacyOwner(raw: string | null): string | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw);
+    const o = v && typeof v === 'object' ? (v.wallet ?? v.walletAddress) : null;
+    return typeof o === 'string' && o.trim() ? o.trim() : null;
+  } catch {
+    return null;
   }
-  return out;
 }
 
 /**
- * One-time migration of the old browser-wide copy. It moves to `wallet` only if no OTHER wallet
- * has a per-wallet profile or pending marker on this device (otherwise we can't tell whose it is),
- * and only if `wallet` has no per-wallet copy yet. In every case the legacy keys are removed.
+ * One-time migration of the old browser-wide copy. It moves to `wallet` only if its JSON names
+ * an owner (`wallet` or `walletAddress`) equal to `wallet`, and `wallet` has no per-wallet copy yet.
+ * Otherwise (no owner stored, or another owner) it is discarded and nothing is set pending: the
+ * server copy is the source of truth. In every case the legacy keys are removed.
  */
 export function migrateLegacyProfile(s: KV, wallet: string): void {
   const legacy = s.getItem(LEGACY_PROFILE_KEY);
   const legacyPending = s.getItem(LEGACY_PENDING_KEY);
   if (legacy === null && legacyPending === null) return;
-  const others = keys(s).some(
-    (k) => (k.startsWith(PROFILE_PREFIX) && k !== profileKey(wallet)) || (k.startsWith(PENDING_PREFIX) && k !== pendingKey(wallet)),
-  );
-  if (!others && legacy !== null && s.getItem(profileKey(wallet)) === null) {
+  if (legacy !== null && legacyOwner(legacy) === wallet && s.getItem(profileKey(wallet)) === null) {
     s.setItem(profileKey(wallet), legacy);
     if (legacyPending === '1') s.setItem(pendingKey(wallet), '1');
   }

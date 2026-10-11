@@ -81,27 +81,40 @@ describe('per-wallet device profile', () => {
     expect(s.getItem(profileKey(B))).toBeNull();
     expect(readDeviceProfileJson(s, B)).toEqual({});
   });
-  it('migrates the old browser-wide copy once, to the current wallet, when no other wallet has keys', () => {
-    const s = store({ [LEGACY_PROFILE_KEY]: '{"companyName":"Old"}', [LEGACY_PENDING_KEY]: '1' });
+  it('migrates the old copy only when its stored owner is the current wallet', () => {
+    const raw = JSON.stringify({ companyName: 'Old', walletAddress: A });
+    const s = store({ [LEGACY_PROFILE_KEY]: raw, [LEGACY_PENDING_KEY]: '1' });
     migrateLegacyProfile(s, A);
-    expect(s.getItem(profileKey(A))).toBe('{"companyName":"Old"}');
+    expect(s.getItem(profileKey(A))).toBe(raw);
     expect(s.getItem(pendingKey(A))).toBe('1');
     expect(s.getItem(LEGACY_PROFILE_KEY)).toBeNull();
     expect(s.getItem(LEGACY_PENDING_KEY)).toBeNull();
-    migrateLegacyProfile(s, B); // nothing left to migrate
-    expect(s.getItem(profileKey(B))).toBeNull();
+    const w = store({ [LEGACY_PROFILE_KEY]: JSON.stringify({ wallet: A }) });
+    migrateLegacyProfile(w, A);
+    expect(w.getItem(profileKey(A))).not.toBeNull();
   });
-  it("discards the old copy when another wallet's marker or profile exists", () => {
-    const s = store({ [LEGACY_PROFILE_KEY]: '{"companyName":"Old"}', [pendingKey(A)]: '1' });
+  it('discards a legacy copy with no owner and never sets it pending for B', () => {
+    const s = store({ [LEGACY_PROFILE_KEY]: '{"companyName":"Old"}', [LEGACY_PENDING_KEY]: '1' });
+    expect(readDeviceProfile(s, B)).toEqual({ raw: null, pending: false });
+    expect(s.getItem(profileKey(B))).toBeNull();
+    expect(s.getItem(pendingKey(B))).toBeNull();
+    expect(s.getItem(LEGACY_PROFILE_KEY)).toBeNull();
+    expect(s.getItem(LEGACY_PENDING_KEY)).toBeNull();
+    const bad = store({ [LEGACY_PROFILE_KEY]: 'not json', [LEGACY_PENDING_KEY]: '1' });
+    migrateLegacyProfile(bad, B);
+    expect(bad.getItem(pendingKey(B))).toBeNull();
+  });
+  it('discards a legacy copy whose owner is a different wallet', () => {
+    const s = store({ [LEGACY_PROFILE_KEY]: JSON.stringify({ companyName: 'A Co', walletAddress: A }), [LEGACY_PENDING_KEY]: '1' });
     migrateLegacyProfile(s, B);
     expect(s.getItem(profileKey(B))).toBeNull();
+    expect(s.getItem(pendingKey(B))).toBeNull();
     expect(s.getItem(LEGACY_PROFILE_KEY)).toBeNull();
-    const t = store({ [LEGACY_PROFILE_KEY]: '{"companyName":"Old"}', [profileKey(A)]: '{}' });
-    migrateLegacyProfile(t, B);
-    expect(t.getItem(profileKey(B))).toBeNull();
+    migrateLegacyProfile(s, A); // already discarded
+    expect(s.getItem(profileKey(A))).toBeNull();
   });
   it("doesn't overwrite an existing per-wallet copy; no wallet reads nothing", () => {
-    const s = store({ [LEGACY_PROFILE_KEY]: '{"companyName":"Old"}', [profileKey(A)]: '{"companyName":"New"}' });
+    const s = store({ [LEGACY_PROFILE_KEY]: JSON.stringify({ companyName: 'Old', wallet: A }), [profileKey(A)]: '{"companyName":"New"}' });
     migrateLegacyProfile(s, A);
     expect(s.getItem(profileKey(A))).toBe('{"companyName":"New"}');
     expect(readDeviceProfile(s, null)).toEqual({ raw: null, pending: false });
