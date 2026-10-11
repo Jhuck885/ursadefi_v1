@@ -45,6 +45,7 @@ export function createFreshDemoWallet(): { address: string; publicKey: string } 
 
 const LOCAL_KEYS = [
   'ursadefi_company_profile',
+  'ursadefi_company_profile_pending',
   'invoices',
   'clients',
   'ursadefi_invoice_reminders',
@@ -55,6 +56,35 @@ const LOCAL_KEYS = [
   'ursadefi_demo_session',
 ] as const;
 
+/** Wallet the key belongs to, for per-wallet profile keys (ursadefi_company_profile[_pending]:<wallet>). */
+function perWalletOwner(k: string): string | null {
+  const m = /^ursadefi_company_profile(?:_pending)?:(.+)$/.exec(k);
+  return m ? m[1] : null;
+}
+
+type DemoStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>;
+
+/**
+ * Remove every local key that could hold identity or invoices, including the per-wallet profile
+ * and pending keys of demo wallets. A real (non-demo) wallet's per-wallet profile is kept, so
+ * trying the demo never wipes a real profile that is still waiting to save.
+ */
+export function clearDemoKeys(s: DemoStore): void {
+  for (const key of LOCAL_KEYS) s.removeItem(key);
+  const toRemove: string[] = [];
+  for (let i = 0; i < s.length; i++) {
+    const k = s.key(i);
+    if (!k) continue;
+    const owner = perWalletOwner(k);
+    if (owner !== null) {
+      if (isDemoWallet(owner)) toRemove.push(k);
+      continue;
+    }
+    if (k.startsWith('ursadefi_') || k.startsWith('demo_')) toRemove.push(k);
+  }
+  toRemove.forEach((k) => s.removeItem(k));
+}
+
 /**
  * Hard sandbox reset — empties every local key that could hold identity or invoices.
  * Safe to call on every Try Demo click.
@@ -62,19 +92,7 @@ const LOCAL_KEYS = [
 export function resetDemoLocalState(): void {
   if (typeof window === 'undefined') return;
   try {
-    for (const key of LOCAL_KEYS) {
-      localStorage.removeItem(key);
-    }
-    // Sweep any leftover ursadefi_* keys
-    const toRemove: string[] = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && (k.startsWith('ursadefi_') || k.startsWith('demo_'))) {
-        toRemove.push(k);
-      }
-    }
-    toRemove.forEach((k) => localStorage.removeItem(k));
-
+    clearDemoKeys(localStorage);
     try {
       sessionStorage.removeItem('ursadefi_demo_session');
     } catch {}

@@ -107,3 +107,24 @@ describe('per-wallet device profile', () => {
     expect(readDeviceProfile(s, null)).toEqual({ raw: null, pending: false });
   });
 });
+
+import { clearDemoKeys, LEGACY_DEMO_WALLET_ADDRESS } from '../demo';
+
+describe('demo reset and per-wallet keys', () => {
+  it("clears demo wallets' per-wallet keys and the old shared keys, keeps a real wallet's", () => {
+    const D = 'demo_abc123';
+    const s = store({
+      [profileKey(D)]: '{"companyName":"Demo"}',
+      [pendingKey(D)]: '1',
+      [profileKey(LEGACY_DEMO_WALLET_ADDRESS)]: '{}',
+      [profileKey(A)]: '{"companyName":"Real"}',
+      [pendingKey(A)]: '1',
+      [LEGACY_PROFILE_KEY]: '{}',
+      [LEGACY_PENDING_KEY]: '1',
+      invoices: '[]',
+      ursadefi_other: 'x',
+    });
+    clearDemoKeys(s as any);
+    expect(Array.from(s.m.keys()).sort()).toEqual([pendingKey(A), profileKey(A)].sort());
+  });
+});
