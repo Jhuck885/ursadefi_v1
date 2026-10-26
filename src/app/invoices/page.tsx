@@ -346,15 +346,18 @@ export default function InvoicesPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to create fee payment');
-      if (!data.next || !data.uuid) throw new Error('No Xaman link returned');
+      if (!data.uuid || (!data.next && !data.signed)) throw new Error('No Xaman link returned');
 
+      // The server may hand back the request already open (or signed) for this invoice.
       setFeeUuid(data.uuid);
       setFeeMsg(
-        data.asset === 'XRP' && data.feeXrp
+        data.signed
+          ? data.message || 'Checking the signed fee payment…'
+          : data.asset === 'XRP' && data.feeXrp
           ? `Approve ${data.feeXrp} XRP ($${data.feeUsd?.toFixed(2) || feeUsd.toFixed(2)}) in Xaman…`
-          : `Approve $${data.feeUsd?.toFixed(2) || feeUsd.toFixed(2)} RLUSD in Xaman…`
+          : `Approve $${data.feeUsd?.toFixed(2) || feeUsd.toFixed(2)} ${data.asset || 'RLUSD'} in Xaman…`
       );
-      window.open(data.next, '_blank');
+      if (data.next) window.open(data.next, '_blank');
       await pollFeeUntilSettled(data.uuid, invoice);
     } catch (e: any) {
       setFeeMsg(e.message || 'Fee payment failed');

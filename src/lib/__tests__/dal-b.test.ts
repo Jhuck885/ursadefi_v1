@@ -4,7 +4,8 @@ const TOK = 'a'.repeat(64);
 process.env.XUMM_API_KEY = 'test-key';
 process.env.XUMM_API_SECRET = 'test-secret';
 let ledgerTx: any = null;
-vi.mock('../xrpl-tx', () => ({ fetchLedgerTx: async () => ledgerTx, fetchTaggedPayments: async () => [] }));
+let sentPayments: any[] | null = [];
+vi.mock('../xrpl-tx', () => ({ fetchLedgerTx: async () => ledgerTx, fetchTaggedPayments: async () => [], fetchSentPayments: async () => sentPayments }));
 
 let sessionWallet: string | null = null;
 let originOk = true;

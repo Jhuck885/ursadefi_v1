@@ -243,6 +243,25 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
     return newInvoice;
   };
 
+  /** Record the auto-opened fee once it is signed (resolve-fee verifies it on the ledger). */
+  const watchFeePayload = async (uuid: string, invoiceId: string) => {
+    const deadline = Date.now() + 12 * 60_000; // payload expires after 10 min
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 4000));
+      try {
+        const res = await fetch('/api/xaman/resolve-fee', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ uuid, invoiceId }),
+        });
+        const d = await res.json().catch(() => ({}));
+        if (d.settled || d.expired || d.reason === 'declined' || res.status === 422 || res.status === 409 || res.status === 404) return;
+      } catch {
+        // network blip: keep watching until the deadline
+      }
+    }
+  };
+
   const triggerPlatformFeePayment = async (invoice: Invoice) => {
     if (demo) return; // no real Xaman fee in demo
     try {
@@ -265,6 +284,7 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
         info(`Approve platform fee of $${data.feeUsd?.toFixed(2) || '0.00'} in Xaman`);
         window.open(data.next, '_blank');
       }
+      if (data.uuid) void watchFeePayload(data.uuid, String(invoice.id));
     } catch (err) {
       console.warn('Auto fee payment error:', err);
       warning('Mint succeeded. Please pay the platform fee manually if prompted.');
