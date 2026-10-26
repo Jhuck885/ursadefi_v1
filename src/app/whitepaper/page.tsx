@@ -45,6 +45,9 @@ export default function WhitepaperPage() {
         <p className="mt-4 text-[13px] leading-5 text-[var(--text-3)]">
           {wp.byline} · <time dateTime={WHITEPAPER.published} className="tabular-nums">{WHITEPAPER.published}</time> · {WHITEPAPER.revision}
         </p>
+        <p className="mt-3">
+          <span className="badge badge-draft inline-block font-semibold">Draft for review</span>
+        </p>
 
         <div className="mt-6 min-[1101px]:hidden">
           <a href={WHITEPAPER.pdf} download={PDF_NAME} className="btn btn-primary w-full">
@@ -87,12 +90,14 @@ export default function WhitepaperPage() {
           <section className={railCard}>
             <h2 className={railHeading}>Details</h2>
             <dl>
-              <dt className="text-[13px] leading-5 text-[var(--text-3)]">Published</dt>
+              <dt className="text-[13px] leading-5 text-[var(--text-3)]">Date</dt>
               <dd className="mb-3 text-sm leading-5 tabular-nums text-[var(--text)]">
-                <time dateTime={WHITEPAPER.published}>{WHITEPAPER.published}</time>
+                <time dateTime={WHITEPAPER.published}>{WHITEPAPER.published}</time> · {WHITEPAPER.revision}
               </dd>
               <dt className="text-[13px] leading-5 text-[var(--text-3)]">Author</dt>
               <dd className="mb-3 text-sm leading-5 text-[var(--text)]">{wp.byline.replace(/^By\s+/, '')}</dd>
+              <dt className="text-[13px] leading-5 text-[var(--text-3)]">Status</dt>
+              <dd className="mb-3 text-sm leading-5 text-[var(--text)]">Draft for review, not yet published</dd>
               <dt className="text-[13px] leading-5 text-[var(--text-3)]">Blog post</dt>
               <dd className="text-sm leading-5 text-[var(--text-2)]">Not on the blog yet</dd>
             </dl>
