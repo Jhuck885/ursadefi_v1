@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, createContext, useContext } from 'react';
 import Link from 'next/link';
 import { Invoice } from '@/types';
 import { api } from '@/lib/data-client';
@@ -9,7 +9,11 @@ import { useWallet } from '@/context/WalletContext';
 import { isDemoWallet } from '@/lib/demo';
 
 type Quote = { usd: number; change24h: number | null; eur: number | null; jpy: number | null } | null;
-type Quotes = { xrp: Quote; btc: Quote; stale?: boolean; asOf?: number } | null;
+export type Quotes = { xrp: Quote; btc: Quote; stale?: boolean; asOf?: number } | null;
+
+/** View-only /demo preview: fixed quotes and outstanding list; no fetches. */
+export type DemoSidebarData = { quotes: Quotes; mstr: { price: number; changePct: number }; outstanding: Invoice[] };
+const DemoSidebarContext = createContext<DemoSidebarData | null>(null);
 
 /** One shared poll of our own /api/quotes/crypto (server-side CoinGecko, cached) for all cards. */
 let shared: { at: number; p: Promise<Quotes> } | null = null;
@@ -23,15 +27,17 @@ function loadQuotes(): Promise<Quotes> {
 }
 
 function useQuotes() {
-  const [q, setQ] = useState<Quotes>(null);
-  const [loading, setLoading] = useState(true);
+  const demo = useContext(DemoSidebarContext);
+  const [q, setQ] = useState<Quotes>(demo?.quotes ?? null);
+  const [loading, setLoading] = useState(!demo);
   useEffect(() => {
+    if (demo) return;
     let live = true;
     const run = () => loadQuotes().then((v) => { if (live) { if (v) setQ(v); setLoading(false); } });
     run();
     const id = setInterval(run, 60000);
     return () => { live = false; clearInterval(id); };
-  }, []);
+  }, [demo]);
   return { q, loading };
 }
 
@@ -76,11 +82,13 @@ const PriceCard = ({ coin, label }: { coin: 'xrp' | 'btc'; label: string }) => {
 
 /** MicroStrategy / Strategy (NASDAQ: MSTR) — BTC proxy equity */
 const MSTRPriceCard = () => {
-  const [price, setPrice] = useState<number | null>(null);
-  const [change, setChange] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
+  const demo = useContext(DemoSidebarContext);
+  const [price, setPrice] = useState<number | null>(demo?.mstr.price ?? null);
+  const [change, setChange] = useState<number | null>(demo?.mstr.changePct ?? null);
+  const [loading, setLoading] = useState(!demo);
 
   useEffect(() => {
+    if (demo) return;
     const fetchPrice = async () => {
       try {
         const res = await fetch('/api/quotes/mstr');
@@ -104,7 +112,7 @@ const MSTRPriceCard = () => {
     fetchPrice();
     const interval = setInterval(fetchPrice, 60000);
     return () => clearInterval(interval);
-  }, []);
+  }, [demo]);
 
   if (loading) {
     return (
@@ -221,8 +229,14 @@ const OutstandingCard = () => {
   const [loading, setLoading] = useState(true);
   const { wallet, isConnected } = useWallet();
   const demo = isDemoWallet(wallet?.address);
+  const demoData = useContext(DemoSidebarContext);
 
   const loadOutstanding = async () => {
+    if (demoData) {
+      setOutstanding(demoData.outstanding);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
 
     let local: Invoice[] = [];
@@ -297,7 +311,7 @@ const OutstandingCard = () => {
     const handler = () => loadOutstanding();
     window.addEventListener('invoices-updated', handler);
     return () => window.removeEventListener('invoices-updated', handler);
-  }, [wallet?.address, isConnected, demo]);
+  }, [wallet?.address, isConnected, demo, demoData]);
 
   const totalOutstanding = outstanding.reduce((sum, i) => sum + (Number(i.total) || 0), 0);
 
@@ -374,8 +388,9 @@ const OutstandingCard = () => {
   );
 };
 
-export default function RightSidebar() {
+export default function RightSidebar({ demo }: { demo?: DemoSidebarData } = {}) {
   return (
+    <DemoSidebarContext.Provider value={demo ?? null}>
     <div className="p-6 h-full overflow-y-auto text-[var(--text-primary)]">
       <XRPPriceCard />
       <BTCPriceCard />
@@ -394,5 +409,6 @@ export default function RightSidebar() {
       <h3 className="text-lg font-bold mb-4">Quick Actions</h3>
       <CreateInvoiceButton variant="full" />
     </div>
+    </DemoSidebarContext.Provider>
   );
 }

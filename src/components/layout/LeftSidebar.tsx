@@ -17,10 +17,14 @@ const navItems = [
   { name: 'Profile', href: '/profile', icon: User },
 ];
 
-export default function LeftSidebar() {
-  const { wallet, disconnect, isConnected } = useWallet();
+export default function LeftSidebar({ demoAddress }: { demoAddress?: string } = {}) {
+  const ctx = useWallet();
+  // View-only /demo preview: show a fake connected address; never load a profile.
+  const wallet = demoAddress ? { address: demoAddress } : ctx.wallet;
+  const isConnected = demoAddress ? true : ctx.isConnected;
+  const disconnect = ctx.disconnect;
   const pathname = usePathname();
-  const avatar = useAvatar(isConnected ? wallet?.address : null);
+  const avatar = useAvatar(!demoAddress && isConnected ? wallet?.address : null);
 
   const shortAddress = wallet?.address
     ? `${wallet.address.slice(0, 6)}...${wallet.address.slice(-4)}`
