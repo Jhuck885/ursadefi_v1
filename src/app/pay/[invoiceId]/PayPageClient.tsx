@@ -7,7 +7,7 @@ import type { Invoice } from '@/types';
 import { readAndStripPayToken, qtyText } from '@/lib/pay-link';
 import { AlertCircle, CheckCircle2, Lock } from 'lucide-react';
 import { fmtUsd } from '@/lib/format-display';
-import PayStatusChip from './PayStatusChip';
+import PayStatusChip, { PayClosedNote } from './PayStatusChip';
 import BrandMark from '@/components/layout/BrandMark';
 
 type View = {
@@ -145,7 +145,7 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
           {view.payable && !paid && invoiceForButton ? (
             <PayInvoiceButton invoice={invoiceForButton} onPaid={() => setPaid(true)} primary />
           ) : (
-            !paid && <p className="text-sm text-[var(--text-2)]">This invoice is not open for payment.</p>
+            !paid && <PayClosedNote status={view.status} />
           )}
           {view.payable && !paid && (
             <ExchangePayBox

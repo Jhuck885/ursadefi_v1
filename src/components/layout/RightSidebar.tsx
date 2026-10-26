@@ -7,7 +7,7 @@ import { api } from '@/lib/data-client';
 import CreateInvoiceButton from '@/components/layout/CreateInvoiceButton';
 import { useWallet } from '@/context/WalletContext';
 import { isDemoWallet } from '@/lib/demo';
-import { fmtUsd, fmtApprox } from '@/lib/format-display';
+import { fmtUsd, fmtUsdPrice, fmtApprox } from '@/lib/format-display';
 
 type Quote = { usd: number; change24h: number | null; eur: number | null; jpy: number | null } | null;
 type Quotes = { xrp: Quote; btc: Quote; stale?: boolean; asOf?: number } | null;
@@ -111,7 +111,7 @@ function RailAlert({ state }: { state: 'live' | 'loading' | 'stale' | 'error' })
       <div role="alert" className="alert alert--danger mb-3">
         <span>Prices unavailable.</span>
         {/* Plain reload of this page; no new fetch logic. */}
-        <a href="" className="ui-link font-semibold text-[var(--danger)]">Retry</a>
+        <a href="" className="ui-link font-semibold !text-[var(--danger)]">Retry</a>
       </div>
     );
   }
@@ -136,7 +136,7 @@ const PriceCard = ({ coin, label, withAlert = false }: { coin: 'xrp' | 'btc'; la
           <PriceSkeleton />
         ) : (
           <div className={`price-value rail-price rounded-[var(--r-sm)] ${state === 'stale' ? 'rail-price--stale' : ''} ${tint}`}>
-            {price != null ? fmtUsd(price) : '—'}
+            {price != null ? fmtUsdPrice(price) : '—'}
             {price != null && change !== null && <Change value={change} />}
           </div>
         )}
@@ -189,7 +189,7 @@ const MSTRPriceCard = () => {
         <PriceSkeleton />
       ) : (
         <div className={`price-value rail-price rounded-[var(--r-sm)] ${tint}`}>
-          {price != null ? fmtUsd(price) : '—'}
+          {price != null ? fmtUsdPrice(price) : '—'}
           {price != null && change !== null && <Change value={change} />}
         </div>
       )}

@@ -244,6 +244,8 @@ summary:focus-visible,
   opacity: .4;
   cursor: not-allowed;
 }
+/* Working state (aria-busy), not unavailable: keep the label at full contrast, dim only the border. */
+.btn-secondary[aria-busy='true']:disabled { opacity: 1; cursor: progress; border-color: var(--border); }
 
 /* Share to X button */
 .btn-share-x {
@@ -657,9 +659,13 @@ input::placeholder, textarea::placeholder { color: var(--text-3); opacity: 1; }
 @media (min-width: 701px) {
   .tabbar, .fab { display: none; }
 }
+/* Reserve room once, under the footer (the last thing on every signed-in page): tab bar 64px + FAB 56px
+   + 16px gap = 136px to the FAB top, + 24px (the footer's own py-6) = 160px, plus the safe area. */
 @media (max-width: 700px) {
-  .g-main { padding-bottom: 136px; }
+  body:has(.tabbar) .site-footer { padding-bottom: calc(160px + env(safe-area-inset-bottom)); }
 }
+/* Tab focus ring drawn inside the tab so the screen edge can't clip it. */
+.tabbar .tab-item:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); border-radius: 8px; }
 
 /* Rail (§5.2): state line, alerts, skeletons. */
 .rail-title { font-size: 13px; line-height: 20px; font-weight: 500; color: var(--text-2); }

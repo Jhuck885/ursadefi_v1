@@ -3,6 +3,8 @@
  * Pure presentation: never used for money maths, validation or anything sent to the server.
  */
 
+import { statusLabel } from './invoice-status';
+
 /** USD: `$` + thousands separator + 2 decimals ($1,500.00). Non-numbers render as an em dash. */
 export function fmtUsd(n: unknown): string {
   const v = typeof n === 'string' ? Number(n) : n;
@@ -26,13 +28,18 @@ export function fmtApprox(n: unknown): string {
   return v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+/** USD market price (rail): under $1.00 shows 4 decimals ($0.5123); $1 and up uses fmtUsd (2 decimals). */
+export function fmtUsdPrice(n: unknown): string {
+  const v = typeof n === 'string' ? Number(n) : n;
+  if (typeof v === 'number' && Number.isFinite(v) && v > 0 && v < 1) return `$${v.toFixed(4)}`;
+  return fmtUsd(v);
+}
+
 /** Middle-truncated wallet address: first 6 … last 4. */
 export function shortAddress(a?: string | null): string {
   if (!a) return '';
   return a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a;
 }
-
-import { statusLabel } from './invoice-status';
 
 export type ChipTone = 'neutral' | 'info' | 'danger' | 'warning' | 'success' | 'accent';
 
@@ -50,9 +57,14 @@ export function statusChip(status?: string | null): { label: string; tone: ChipT
   return { label: sentenceCase(statusLabel(s)), tone: OWNER_TONE[s] ?? 'neutral' };
 }
 
-/** Payer-side chip (/pay): once the client has paid, the platform fee is the owner's concern, so show "Paid". */
+/** Statuses the payer sees as paid: the client's money has arrived (the fee and NFT steps are the owner's). */
+const PAYER_PAID = new Set(['paid_fee_due', 'paid', 'activated', 'settled', 'minted', 'burned']);
+export function isPayerPaid(status?: string | null): boolean {
+  return PAYER_PAID.has(String(status || '').toLowerCase());
+}
+
+/** Payer-side chip (/pay): once the client has paid, show "Paid". */
 export function payerStatusChip(status?: string | null): { label: string; tone: ChipTone } {
-  const s = String(status || 'draft').toLowerCase();
-  if (s === 'paid_fee_due' || s === 'paid' || s === 'activated' || s === 'settled') return { label: 'Paid', tone: 'success' };
-  return statusChip(s);
+  if (isPayerPaid(status)) return { label: 'Paid', tone: 'success' };
+  return statusChip(status);
 }

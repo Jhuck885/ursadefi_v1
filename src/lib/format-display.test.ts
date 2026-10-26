@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fmtUsd, fmtApprox, shortAddress, statusChip, payerStatusChip } from './format-display';
+import { fmtUsd, fmtApprox, shortAddress, statusChip, payerStatusChip, fmtUsdPrice } from './format-display';
 
 describe('display formatting (rev2 §0.1/§0.2)', () => {
   it('formats USD with separators and 2 decimals', () => {
@@ -39,8 +39,17 @@ describe('display formatting (rev2 §0.1/§0.2)', () => {
     expect(statusChip(undefined)).toEqual({ label: 'Draft', tone: 'neutral' });
   });
   it('shows Paid (success) to the payer once the client has paid', () => {
-    for (const s of ['paid_fee_due', 'paid', 'activated', 'settled']) expect(payerStatusChip(s)).toEqual({ label: 'Paid', tone: 'success' });
+    for (const s of ['paid_fee_due', 'paid', 'activated', 'settled', 'minted', 'burned']) expect(payerStatusChip(s)).toEqual({ label: 'Paid', tone: 'success' });
     expect(payerStatusChip('sent')).toEqual({ label: 'Sent', tone: 'info' });
     expect(payerStatusChip('overdue')).toEqual({ label: 'Overdue', tone: 'danger' });
+  });
+  it('shows sub-$1 prices with 4 decimals and $1+ with 2', () => {
+    expect(fmtUsdPrice(0.5123)).toBe('$0.5123');
+    expect(fmtUsdPrice(0.99994)).toBe('$0.9999');
+    expect(fmtUsdPrice(1)).toBe('$1.00');
+    expect(fmtUsdPrice(2.5)).toBe('$2.50');
+    expect(fmtUsdPrice(100000)).toBe('$100,000.00');
+    expect(fmtUsdPrice(0)).toBe('$0.00');
+    expect(fmtUsdPrice(null)).toBe('—');
   });
 });
