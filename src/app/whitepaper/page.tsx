@@ -46,7 +46,7 @@ export default function WhitepaperPage() {
           {wp.byline} · <time dateTime={WHITEPAPER.published} className="tabular-nums">{WHITEPAPER.published}</time> · {WHITEPAPER.revision}
         </p>
         <p className="mt-3">
-          <span className="badge badge-draft inline-block font-semibold">Draft for review</span>
+          <span className="badge badge-draft inline-block !font-semibold">Draft for review</span>
         </p>
 
         <div className="mt-6 min-[1101px]:hidden">
