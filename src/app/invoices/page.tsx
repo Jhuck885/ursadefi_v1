@@ -4,12 +4,13 @@ import { useState, useEffect, useRef } from 'react';
 import { useWallet } from '@/context/WalletContext';
 import Link from 'next/link';
 import LeftSidebar from '@/components/layout/LeftSidebar';
+import MobileTabBar from '@/components/layout/MobileTabBar';
 import BrowserInvoicePDF from '@/components/invoice/BrowserInvoicePDF';
 import ExchangePayBox from '@/components/invoice/ExchangePayBox';
 import LocalOnlyBadge from '@/components/invoice/LocalOnlyBadge';
 import { Invoice } from '@/types';
 import {
-  FileText, Search, Plus, Trash2, Home, Users, User,
+  FileText, Search, Plus, Trash2,
   CheckCircle2, Bell, X, CalendarPlus, DollarSign, Wallet,
 } from 'lucide-react';
 import { api } from '@/lib/data-client';
@@ -425,11 +426,11 @@ export default function InvoicesPage() {
 
   return (
     <div className="flex min-h-screen text-[var(--text-primary)]">
-      <div className="w-64 border-r border-[var(--border-color)] hidden md:block flex-shrink-0">
+      <div className="w-64 border-r border-[var(--border-color)] hidden min-[701px]:block flex-shrink-0">
         <LeftSidebar />
       </div>
 
-      <div className="flex-1 overflow-y-auto pb-20 md:pb-0">
+      <div className="g-main flex-1 overflow-y-auto">
         <div className="max-w-5xl mx-auto px-6 py-8">
           <div className="flex items-center justify-between mb-8">
             <div>
@@ -702,14 +703,7 @@ export default function InvoicesPage() {
         </div>
       )}
 
-      <div className="fixed bottom-0 left-0 right-0 bg-[var(--bg-primary)] border-t border-[var(--border-color)] md:hidden z-10 safe-bottom">
-        <div className="flex justify-around py-2 text-xs">
-          <Link href="/dashboard" className="flex flex-col items-center gap-1"><Home className="w-5 h-5" /><span>Dashboard</span></Link>
-          <Link href="/invoices" className="flex flex-col items-center gap-1"><FileText className="w-5 h-5" /><span>Invoices</span></Link>
-          <Link href="/clients" className="flex flex-col items-center gap-1"><Users className="w-5 h-5" /><span>Clients</span></Link>
-          <Link href="/profile" className="flex flex-col items-center gap-1"><User className="w-5 h-5" /><span>Profile</span></Link>
-        </div>
-      </div>
+      <MobileTabBar />
     </div>
   );
 }

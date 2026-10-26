@@ -11,14 +11,14 @@ export default function DashboardPage() {
 
   if (!isReady) {
     return (
-      <div className="flex h-[calc(100vh-4rem)] items-center justify-center text-[var(--text-2)]">
+      <div className="flex min-h-[50vh] items-center justify-center text-[var(--text-2)]">
         Loading wallet...
       </div>
     );
   }
 
   return (
-    <div className="max-w-2xl mx-auto px-4 pt-2 pb-20">
+    <div className="max-w-2xl mx-auto pt-2">
       {!wallet && (
         <div
           role="status"
@@ -33,10 +33,7 @@ export default function DashboardPage() {
 
       <div className="mb-6 flex items-center justify-between gap-4">
         <h1 className="ui-h2">Activity</h1>
-        {/* Visible on tablet / when right sidebar is hidden */}
-        <div className="lg:hidden">
-          <CreateInvoiceButton variant="inline" />
-        </div>
+        <CreateInvoiceButton variant="inline" />
       </div>
 
       <InvoiceFeed />

@@ -5,7 +5,8 @@ import PayInvoiceButton from '@/components/invoice/PayInvoiceButton';
 import ExchangePayBox from '@/components/invoice/ExchangePayBox';
 import type { Invoice } from '@/types';
 import { readAndStripPayToken, qtyText } from '@/lib/pay-link';
-import { AlertCircle, Lock } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Lock } from 'lucide-react';
+import { fmtUsd, statusChip } from '@/lib/format-display';
 import BrandMark from '@/components/layout/BrandMark';
 
 type View = {
@@ -26,7 +27,8 @@ type View = {
   issuerLogo?: string | null;
 };
 
-const usd = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? '—' : `$${n.toFixed(2)}`);
+// Display only (§0.1): $ + thousands separators + 2 decimals.
+const usd = (n: number | null | undefined) => fmtUsd(n);
 
 
 // In-memory only (never storage): survives a remount/effect re-run after the fragment was stripped.
@@ -102,49 +104,56 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
           {err}
         </div>
       )}
-      {!err && !view && <div className="text-sm text-[var(--text-2)]">Loading…</div>}
+      {!err && !view && <div className="text-sm text-[var(--text-2)]" role="status">Loading…</div>}
 
       {view && (
-        <div className="rounded-2xl border border-[var(--border-color)] p-5 space-y-4">
+        <div className="g-card space-y-4 text-[15px] leading-[22px]">
           <div className="pb-1">
             {view.issuerLogo && /^data:image\/(png|jpe?g|gif|webp);base64,/.test(view.issuerLogo) ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={view.issuerLogo} alt={`${view.payee || 'Issuer'} logo`} className="block h-auto w-auto max-h-16 max-w-[220px] object-contain" />
             ) : (
-              <div className="text-lg font-bold">{view.payee || 'UrsaDeFi user'}</div>
+              <div className="text-lg font-semibold leading-7 text-[var(--text)]">{view.payee || 'UrsaDeFi user'}</div>
             )}
           </div>
-          <div className="flex justify-between text-sm">
-            <span className="text-[var(--text-secondary)]">From</span>
-            <span>{view.payee || 'UrsaDeFi user'}</span>
+          <div className="flex justify-between gap-4 text-sm leading-5">
+            <span className="text-[var(--text-2)]">From</span>
+            <span className="text-right text-[var(--text)]">{view.payee || 'UrsaDeFi user'}</span>
           </div>
           {view.dueDate && (
-            <div className="flex justify-between text-sm">
-              <span className="text-[var(--text-secondary)]">Due</span>
-              <span>{view.dueDate}</span>
+            <div className="flex justify-between gap-4 text-sm leading-5">
+              <span className="text-[var(--text-2)]">Due</span>
+              <span className="text-right tabular-nums text-[var(--text)]">{view.dueDate}</span>
             </div>
           )}
-          {view.description && <p className="text-sm text-[var(--text-secondary)] whitespace-pre-wrap">{view.description}</p>}
-          <table className="w-full text-sm">
+          {view.description && <p className="text-sm leading-5 text-[var(--text-2)] whitespace-pre-wrap">{view.description}</p>}
+          <table className="w-full text-sm leading-5 tabular-nums">
             <tbody>
               {view.items.map((i, k) => (
-                <tr key={k} className="border-t border-[var(--border-color)]">
-                  <td className="py-2">{i.desc || 'Item'}</td>
-                  <td className="py-2 text-right">{qtyText(i.qty)} × {usd(i.price)}</td>
+                <tr key={k} className="border-t border-[var(--border)]">
+                  <td className="py-2 pr-3">{i.desc || 'Item'}</td>
+                  <td className="py-2 text-right whitespace-nowrap">{qtyText(i.qty)} × {usd(i.price)}</td>
                 </tr>
               ))}
-              <tr className="border-t border-[var(--border-color)]"><td className="py-2">Subtotal</td><td className="py-2 text-right">{usd(view.subtotal)}</td></tr>
-              <tr><td className="py-1 text-[var(--text-secondary)]">Platform fee (1%)</td><td className="py-1 text-right">{usd(view.fee)}</td></tr>
-              <tr className="font-semibold"><td className="py-2">Total ({view.currency})</td><td className="py-2 text-right">{usd(view.total)}</td></tr>
+              <tr className="border-t border-[var(--border)]"><td className="py-2 text-[var(--text-2)]">Subtotal</td><td className="py-2 text-right">{usd(view.subtotal)}</td></tr>
+              <tr><td className="py-1 text-[var(--text-2)]">Platform fee (1%)</td><td className="py-1 text-right">{usd(view.fee)}</td></tr>
+              <tr className="border-t border-[var(--border)] text-base font-semibold"><td className="py-2">Total ({view.currency})</td><td className="py-2 text-right">{usd(view.total)}</td></tr>
             </tbody>
           </table>
-          <div className="text-sm">
-            Status: <span className="font-medium">{paid ? 'Paid' : view.status.replace(/_/g, ' ')}</span>
-          </div>
+          {(() => {
+            // Display only (§0.2): "Status" + sentence-case chip.
+            const chip = paid ? { label: 'Paid', tone: 'success' as const } : statusChip(view.status);
+            return (
+              <div className="flex items-center gap-2 text-sm leading-5">
+                <span className="text-[var(--text-2)]">Status</span>
+                <span className={`chip chip--${chip.tone}`}>{chip.label}</span>
+              </div>
+            );
+          })()}
           {view.payable && !paid && invoiceForButton ? (
-            <PayInvoiceButton invoice={invoiceForButton} onPaid={() => setPaid(true)} />
+            <PayInvoiceButton invoice={invoiceForButton} onPaid={() => setPaid(true)} primary />
           ) : (
-            !paid && <p className="text-sm text-[var(--text-muted)]">This invoice is not open for payment.</p>
+            !paid && <p className="text-sm text-[var(--text-2)]">This invoice is not open for payment.</p>
           )}
           {view.payable && !paid && (
             <ExchangePayBox
@@ -156,7 +165,12 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
               onPaid={() => setPaid(true)}
             />
           )}
-          {paid && <p className="text-sm text-green-500">Payment verified on the XRP Ledger. Thank you!</p>}
+          {paid && (
+            <div role="status" className="status-box flex items-start gap-2">
+              <CheckCircle2 className="mt-[3px] h-4 w-4 flex-none" aria-hidden="true" />
+              Payment verified on the XRP Ledger. Thank you!
+            </div>
+          )}
         </div>
       )}
 

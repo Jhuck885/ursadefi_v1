@@ -5,30 +5,24 @@ import '../globals.css';
 import LeftSidebar from '@/components/layout/LeftSidebar';
 import RightSidebar from '@/components/layout/RightSidebar';
 import CreateInvoiceButton from '@/components/layout/CreateInvoiceButton';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { Home, FileText, Users, User } from 'lucide-react';
+import MobileTabBar from '@/components/layout/MobileTabBar';
 
 export default function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const pathname = usePathname();
-
-  const isActive = (href: string) => pathname === href || (href === '/dashboard' && pathname.startsWith('/dashboard'));
-
   return (
     <div className="flex min-h-screen flex-col">
       <div className="flex flex-1">
         {/* Left Sidebar — desktop only */}
-        <aside className="w-64 bg-[var(--bg)] border-r border-[var(--border)] overflow-y-auto hidden md:block flex-shrink-0">
+        <aside className="w-64 bg-[var(--bg)] border-r border-[var(--border)] overflow-y-auto hidden min-[701px]:block flex-shrink-0">
           <LeftSidebar />
         </aside>
 
         {/* Center Feed */}
         <main className="flex-1 overflow-y-auto">
-          <div className="max-w-2xl mx-auto p-4 pt-8 pb-24 md:pb-0">
+          <div className="g-main max-w-2xl mx-auto p-4 pt-8 pb-8">
             {children}
           </div>
         </main>
@@ -42,43 +36,8 @@ export default function DashboardLayout({
       {/* Mobile floating Create button */}
       <CreateInvoiceButton variant="fab" />
 
-      {/* Mobile bottom nav */}
-      <div className="fixed bottom-0 left-0 right-0 bg-[var(--bg)] border-t border-[var(--border)] md:hidden z-10 safe-bottom">
-        <div className="flex justify-around py-2 text-xs">
-          <Link
-            href="/dashboard"
-            className="tab-item flex flex-col items-center gap-1 px-2"
-            aria-current={isActive('/dashboard') ? 'page' : undefined}
-          >
-            <Home className="w-5 h-5" />
-            <span>Dashboard</span>
-          </Link>
-          <Link
-            href="/invoices"
-            className="tab-item flex flex-col items-center gap-1 px-2"
-            aria-current={isActive('/invoices') ? 'page' : undefined}
-          >
-            <FileText className="w-5 h-5" />
-            <span>Invoices</span>
-          </Link>
-          <Link
-            href="/clients"
-            className="tab-item flex flex-col items-center gap-1 px-2"
-            aria-current={isActive('/clients') ? 'page' : undefined}
-          >
-            <Users className="w-5 h-5" />
-            <span>Clients</span>
-          </Link>
-          <Link
-            href="/profile"
-            className="tab-item flex flex-col items-center gap-1 px-2"
-            aria-current={isActive('/profile') ? 'page' : undefined}
-          >
-            <User className="w-5 h-5" />
-            <span>Profile</span>
-          </Link>
-        </div>
-      </div>
+      {/* Mobile tab bar */}
+      <MobileTabBar />
     </div>
   );
 }

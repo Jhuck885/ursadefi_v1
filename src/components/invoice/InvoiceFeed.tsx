@@ -110,14 +110,14 @@ export default function InvoiceFeed() {
 
   if (loading) {
     return (
-      <div className="max-w-2xl mx-auto pt-8 px-4">
-        <div className="py-10 text-center text-[var(--text-2)]">Loading your invoices...</div>
+      <div className="max-w-2xl mx-auto" aria-busy="true">
+        <div className="py-10 text-center text-[var(--text-2)]" role="status">Loading your invoices…</div>
       </div>
     );
   }
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6 pt-8 overflow-y-auto h-[calc(100vh-4rem)] px-4">
+    <div className="max-w-2xl mx-auto space-y-4">
       {invoices.length === 0 && (
         <div className="ui-empty max-w-none">
           <div className="ui-empty__icon" aria-hidden="true">

@@ -1,0 +1,30 @@
+import { describe, it, expect } from 'vitest';
+import { fmtUsd, fmtApprox, shortAddress, statusChip } from './format-display';
+
+describe('display formatting (rev2 §0.1/§0.2)', () => {
+  it('formats USD with separators and 2 decimals', () => {
+    expect(fmtUsd(1500)).toBe('$1,500.00');
+    expect(fmtUsd(656.5)).toBe('$656.50');
+    expect(fmtUsd(100000)).toBe('$100,000.00');
+    expect(fmtUsd('2424')).toBe('$2,424.00');
+    expect(fmtUsd(null)).toBe('—');
+  });
+  it('formats approximate crypto, never 0.00 for small values', () => {
+    expect(fmtApprox(606)).toBe('606.00');
+    expect(fmtApprox(40)).toBe('40.00');
+    expect(fmtApprox(0.001)).toBe('0.0010');
+    expect(fmtApprox(0.00456)).toBe('0.0046');
+    expect(fmtApprox(undefined)).toBe('—');
+  });
+  it('truncates addresses in the middle', () => {
+    expect(shortAddress('rEXAMPLE0WALLET0ADDRESS0000000000')).toBe('rEXAMP…0000');
+  });
+  it('uses sentence-case chips', () => {
+    expect(statusChip('draft')).toEqual({ label: 'Draft', tone: 'neutral' });
+    expect(statusChip('sent')).toEqual({ label: 'Sent', tone: 'info' });
+    expect(statusChip('overdue').tone).toBe('danger');
+    expect(statusChip('paid_fee_due')).toEqual({ label: 'Fee due', tone: 'warning' });
+    expect(statusChip('settled')).toEqual({ label: 'Settled', tone: 'success' });
+    expect(statusChip('weird_state').label).toBe('Weird state');
+  });
+});

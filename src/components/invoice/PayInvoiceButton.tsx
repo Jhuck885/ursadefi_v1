@@ -11,9 +11,11 @@ interface Props {
   invoice: Invoice;
   /** Called once the server has verified the payment (status -> paid_fee_due). */
   onPaid?: () => void;
+  /** Presentation only: the pay page shows Pay as its single primary action. */
+  primary?: boolean;
 }
 
-export default function PayInvoiceButton({ invoice, onPaid }: Props) {
+export default function PayInvoiceButton({ invoice, onPaid, primary = false }: Props) {
   const { wallet } = useWallet();
   const demo = isDemoWallet(wallet?.address);
   const { success, error, warning, info } = useToast();
@@ -127,7 +129,8 @@ export default function PayInvoiceButton({ invoice, onPaid }: Props) {
       <select
         value={assetId}
         onChange={(e) => setAssetId(e.target.value as AssetId)}
-        className="text-xs bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-full px-3 py-1.5"
+        aria-label="Settlement currency"
+        className="ui-field ui-field--sm !w-auto !rounded-full pr-8 font-semibold"
       >
         {SETTLEMENT_ASSETS.map((id) => (
           <option key={id} value={id}>
@@ -139,7 +142,7 @@ export default function PayInvoiceButton({ invoice, onPaid }: Props) {
         type="button"
         onClick={pay}
         disabled={busy}
-        className="btn-secondary text-xs px-3.5 py-1.5 disabled:opacity-50"
+        className={`btn btn-sm ${primary ? 'btn-primary' : 'btn-secondary'}`}
       >
         {busy ? 'Opening…' : `Pay ${getAsset(assetId).symbol}`}
       </button>
@@ -148,7 +151,7 @@ export default function PayInvoiceButton({ invoice, onPaid }: Props) {
           type="button"
           onClick={enableTrustline}
           disabled={busy}
-          className="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] underline"
+          className="ui-link text-[13px] leading-5 font-medium"
         >
           Enable {getAsset(assetId).symbol} on my wallet
         </button>

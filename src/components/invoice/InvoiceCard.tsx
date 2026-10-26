@@ -12,7 +12,8 @@ import { useToast } from '@/components/ui/Toast';
 import { useWallet } from '@/context/WalletContext';
 import { isDemoWallet } from '@/lib/demo';
 import { MIN_MINT_USD } from '@/lib/constants';
-import { isSettled, isPaidFeeDue, statusLabel } from '@/lib/invoice-status';
+import { isSettled, isPaidFeeDue } from '@/lib/invoice-status';
+import { fmtUsd, statusChip } from '@/lib/format-display';
 
 interface Props {
   invoice: Invoice;
@@ -313,11 +314,17 @@ export default function InvoiceCard({ invoice }: Props) {
   };
 
   const getStatusBadge = () => {
-    if (localNftId || mintSigned) return <div className="badge badge-minted">Minted</div>;
-    if (localStatus === 'burned') return <div className="badge badge-draft">Burned</div>;
-    if (settled) return <div className="badge badge-paid">Settled</div>;
-    if (feeDue) return <div className="badge badge-draft">Fee due</div>;
-    return <div className="badge badge-draft">{statusLabel(localStatus)}</div>;
+    const chip =
+      localNftId || mintSigned
+        ? statusChip('minted')
+        : localStatus === 'burned'
+          ? statusChip('burned')
+          : settled
+            ? statusChip('settled')
+            : feeDue
+              ? statusChip('paid_fee_due')
+              : statusChip(localStatus);
+    return <span className={`chip chip--${chip.tone}`}>{chip.label}</span>;
   };
 
   const canMint = Number(invoice.total) >= MIN_MINT_USD;
@@ -325,41 +332,41 @@ export default function InvoiceCard({ invoice }: Props) {
   const showMintLocked = !settled && !localNftId && !mintSigned && localStatus !== 'burned';
 
   return (
-    <div className="border border-[var(--card-border)] rounded-3xl p-5 bg-[var(--card-bg)] hover:border-[var(--brand-primary)]/40 transition-all group relative" data-card>
+    <div className="g-card group relative" data-card>
       {showBurnConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
-          <div className="bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-2xl p-6 max-w-sm w-full shadow-xl">
-            <h3 className="text-lg font-semibold text-[var(--text-primary)] mb-2">Burn this NFT?</h3>
-            <p className="text-sm text-[var(--text-secondary)] mb-6 leading-relaxed">
+          <div className="bg-[var(--bg)] border border-[var(--border)] rounded-[var(--r-lg)] p-6 max-w-sm w-full" role="alertdialog" aria-modal="true">
+            <h3 className="ui-h3 mb-2">Burn this NFT?</h3>
+            <p className="text-sm text-[var(--text-2)] mb-6 leading-relaxed">
               This will permanently destroy the on-chain NFT for this invoice. This action{' '}
-              <strong className="text-[var(--text-primary)]">cannot be undone</strong>.
+              <strong className="text-[var(--text)]">cannot be undone</strong>.
             </p>
             <div className="flex gap-3">
-              <button onClick={() => setShowBurnConfirm(false)} className="flex-1 py-2.5 rounded-full border border-[var(--border-color)] text-sm hover:bg-[var(--bg-primary)] transition">Cancel</button>
-              <button onClick={handleBurn} className="flex-1 py-2.5 rounded-full bg-red-600 hover:bg-red-500 text-white text-sm font-medium transition">Yes, Burn NFT</button>
+              <button onClick={() => setShowBurnConfirm(false)} className="btn btn-sm btn-secondary flex-1">Cancel</button>
+              <button onClick={handleBurn} className="btn btn-sm btn-destructive flex-1">Yes, Burn NFT</button>
             </div>
           </div>
         </div>
       )}
 
-      <div className="flex justify-between items-start mb-3">
-        <div>
-          <div className="font-mono text-[10px] text-[var(--text-muted)] tracking-[1px]">#{invoice.id}</div>
-          <div className="text-3xl font-semibold tracking-[-1.5px] mt-1 text-[var(--text-primary)]">${invoice.total}</div>
-          <div className="text-sm text-[var(--text-secondary)] mt-0.5">
-            To: <span className="font-medium text-[var(--text-primary)]">{invoice.to || (invoice as any).clientName}</span>
+      <div className="flex justify-between items-start gap-3 mb-1">
+        <div className="min-w-0">
+          <div className="g-id">#{invoice.id}</div>
+          <div className="g-amount mt-1">{fmtUsd(invoice.total)}</div>
+          <div className="text-[15px] leading-6 text-[var(--text-2)] mt-1">
+            To: <span className="font-semibold text-[var(--text)]">{invoice.to || (invoice as any).clientName}</span>
           </div>
         </div>
-        <div className="mt-1">{getStatusBadge()}</div>
+        <div className="flex-none">{getStatusBadge()}</div>
       </div>
 
       {invoice.description && (
-        <div className="text-sm text-[var(--text-secondary)] mb-4 line-clamp-2 pr-2">{invoice.description}</div>
+        <div className="text-[15px] leading-6 text-[var(--text-2)] mb-4 line-clamp-2 pr-2">{invoice.description}</div>
       )}
 
       {!settled && (localStatus || 'draft') === 'draft' && (
         <div className="mb-4">
-          <button type="button" onClick={handleMarkSent} className="btn-secondary text-xs px-3.5 py-1.5">
+          <button type="button" onClick={handleMarkSent} className="btn btn-sm btn-accent-outline">
             Mark as sent (enable payment)
           </button>
         </div>
@@ -372,44 +379,43 @@ export default function InvoiceCard({ invoice }: Props) {
       )}
 
       {localNftId && (
-        <div className="mb-3 p-2 bg-[var(--bg-tertiary)] rounded-xl text-xs font-mono break-all">
+        <div className="mb-3 p-2 bg-[var(--surface)] rounded-[var(--r-sm)] text-xs font-mono break-all text-[var(--text-2)]">
           NFT: {localNftId.slice(0, 22)}...
-          <button onClick={handleViewExplorer} className="ml-2 text-[var(--brand-primary)] underline hover:no-underline">View on Bithomp</button>
+          <button onClick={handleViewExplorer} className="ml-2 ui-link font-sans">View on Bithomp</button>
         </div>
       )}
 
-      {statusMsg && <div className="mb-3 text-xs text-[var(--brand-primary)] animate-pulse">{statusMsg}</div>}
+      {statusMsg && <div className="mb-3 text-xs text-[var(--accent)]" role="status">{statusMsg}</div>}
 
-      <div className="flex items-center gap-2 pt-3 border-t border-[var(--border-color)] mt-1 flex-wrap">
-        <div className="flex-1">
-          <BrowserInvoicePDF invoice={invoice} compact />
-        </div>
+      <div className="flex items-center gap-2 pt-4 border-t border-[var(--border)] mt-1 flex-wrap">
+        <BrowserInvoicePDF invoice={invoice} compact />
+        <span className="flex-1" aria-hidden="true" />
         {feeDue && (
-          <Link href="/invoices" className="btn-secondary text-xs px-3.5 py-1.5 bg-amber-600/15 text-amber-500 border-amber-500/30">Pay fee to unlock</Link>
+          <Link href="/invoices" className="btn btn-sm btn-primary">Pay fee to unlock</Link>
         )}
         {showMintButton ? (
           <>
-            <button onClick={handleMint} disabled={isMinting || !canMint} className="btn-secondary text-xs px-3.5 py-1.5 disabled:opacity-50" title={!canMint ? `Minimum $${MIN_MINT_USD} to mint` : undefined}>
+            <button onClick={handleMint} disabled={isMinting || !canMint} className="btn btn-sm btn-accent-outline" title={!canMint ? `Minimum $${MIN_MINT_USD} to mint` : undefined}>
               {isMinting ? 'Minting...' : 'Mint as XRPL NFT'}
             </button>
             {lastMintUuid && (
-              <button onClick={handleManualCheck} className="btn-secondary text-xs px-3.5 py-1.5 border-[var(--brand-primary)]/40 text-[var(--brand-primary)]">Check Status</button>
+              <button onClick={handleManualCheck} className="btn btn-sm btn-accent-outline">Check Status</button>
             )}
           </>
         ) : showMintLocked ? (
-          <button onClick={() => info(feeDue ? 'Pay the platform fee on Invoices to settle — then mint unlocks.' : 'Mark Paid on Invoices, pay the 1% fee, then mint.')} className="btn-secondary text-xs px-3.5 py-1.5 opacity-70">Mint (settle first)</button>
+          <button onClick={() => info(feeDue ? 'Pay the platform fee on Invoices to settle — then mint unlocks.' : 'Mark Paid on Invoices, pay the 1% fee, then mint.')} aria-disabled="true" className="btn btn-sm btn-locked">Mint (settle first)</button>
         ) : localNftId || mintSigned ? (
-          <button onClick={confirmBurn} disabled={isBurning || !localNftId} className="btn-secondary text-xs px-3.5 py-1.5 bg-red-600/10 hover:bg-red-600/20 text-red-400 border-red-500/30 disabled:opacity-50">
+          <button onClick={confirmBurn} disabled={isBurning || !localNftId} className="btn btn-sm btn-secondary text-[var(--danger)] border-[var(--danger-border)]">
             {isBurning ? 'Burning...' : localNftId ? 'Burn NFT' : 'Minted'}
           </button>
         ) : null}
         {canCopyPayLink && (
-          <button onClick={handleCopyPayLink} className="btn-secondary text-xs px-3.5 py-1.5" title="Copy the private payment link for your client">
+          <button onClick={handleCopyPayLink} className="btn btn-sm btn-ghost" title="Copy the private payment link for your client">
             Copy pay link
           </button>
         )}
-        <button onClick={handleShareToX} className="btn-share-x text-xs px-3.5 py-1.5">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" className="shrink-0"><path d="M18.244 2.25l-7.451 8.502L4.5 2.25H1.5l7.5 8.5L1.5 21.75h3l6.75-7.5 6.75 7.5h3l-7.5-8.5 7.5-8.5z" /></svg>
+        <button onClick={handleShareToX} className="btn btn-sm btn-share-x">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" className="shrink-0" aria-hidden="true"><path d="M18.244 2.25l-7.451 8.502L4.5 2.25H1.5l7.5 8.5L1.5 21.75h3l6.75-7.5 6.75 7.5h3l-7.5-8.5 7.5-8.5z" /></svg>
           Share to X
         </button>
       </div>
