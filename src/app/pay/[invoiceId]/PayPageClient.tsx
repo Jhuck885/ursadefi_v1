@@ -6,7 +6,8 @@ import ExchangePayBox from '@/components/invoice/ExchangePayBox';
 import type { Invoice } from '@/types';
 import { readAndStripPayToken, qtyText } from '@/lib/pay-link';
 import { AlertCircle, CheckCircle2, Lock } from 'lucide-react';
-import { fmtUsd, statusChip } from '@/lib/format-display';
+import { fmtUsd } from '@/lib/format-display';
+import PayStatusChip from './PayStatusChip';
 import BrandMark from '@/components/layout/BrandMark';
 
 type View = {
@@ -140,16 +141,7 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
               <tr className="border-t border-[var(--border)] text-base font-semibold"><td className="py-2">Total ({view.currency})</td><td className="py-2 text-right">{usd(view.total)}</td></tr>
             </tbody>
           </table>
-          {(() => {
-            // Display only (§0.2): "Status" + sentence-case chip.
-            const chip = paid ? { label: 'Paid', tone: 'success' as const } : statusChip(view.status);
-            return (
-              <div className="flex items-center gap-2 text-sm leading-5">
-                <span className="text-[var(--text-2)]">Status</span>
-                <span className={`chip chip--${chip.tone}`}>{chip.label}</span>
-              </div>
-            );
-          })()}
+          <PayStatusChip status={view.status} paid={paid} />
           {view.payable && !paid && invoiceForButton ? (
             <PayInvoiceButton invoice={invoiceForButton} onPaid={() => setPaid(true)} primary />
           ) : (

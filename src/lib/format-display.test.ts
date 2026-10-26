@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fmtUsd, fmtApprox, shortAddress, statusChip } from './format-display';
+import { fmtUsd, fmtApprox, shortAddress, statusChip, payerStatusChip } from './format-display';
 
 describe('display formatting (rev2 §0.1/§0.2)', () => {
   it('formats USD with separators and 2 decimals', () => {
@@ -26,5 +26,21 @@ describe('display formatting (rev2 §0.1/§0.2)', () => {
     expect(statusChip('paid_fee_due')).toEqual({ label: 'Fee due', tone: 'warning' });
     expect(statusChip('settled')).toEqual({ label: 'Settled', tone: 'success' });
     expect(statusChip('weird_state').label).toBe('Weird state');
+  });
+  it('keeps owner-side chips exactly as before (labels now built from statusLabel)', () => {
+    // Frozen copy of the 4fc5fcf owner mapping.
+    const before: Record<string, [string, string]> = {
+      draft: ['Draft', 'neutral'], sent: ['Sent', 'info'], overdue: ['Overdue', 'danger'],
+      paid_fee_due: ['Fee due', 'warning'], paid: ['Fee due', 'warning'], activated: ['Fee due', 'warning'],
+      settled: ['Settled', 'success'], minted: ['Minted', 'accent'], burned: ['Burned', 'neutral'],
+      weird_state: ['Weird state', 'neutral'], SENT: ['Sent', 'info'], '': ['Draft', 'neutral'],
+    };
+    for (const [s, [label, tone]] of Object.entries(before)) expect(statusChip(s)).toEqual({ label, tone });
+    expect(statusChip(undefined)).toEqual({ label: 'Draft', tone: 'neutral' });
+  });
+  it('shows Paid (success) to the payer once the client has paid', () => {
+    for (const s of ['paid_fee_due', 'paid', 'activated', 'settled']) expect(payerStatusChip(s)).toEqual({ label: 'Paid', tone: 'success' });
+    expect(payerStatusChip('sent')).toEqual({ label: 'Sent', tone: 'info' });
+    expect(payerStatusChip('overdue')).toEqual({ label: 'Overdue', tone: 'danger' });
   });
 });

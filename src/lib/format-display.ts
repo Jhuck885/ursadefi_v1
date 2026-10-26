@@ -32,18 +32,27 @@ export function shortAddress(a?: string | null): string {
   return a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a;
 }
 
+import { statusLabel } from './invoice-status';
+
 export type ChipTone = 'neutral' | 'info' | 'danger' | 'warning' | 'success' | 'accent';
 
-/** Sentence-case status label and chip tone for a raw invoice status (§0.2). */
+/** Owner-side chip tone per raw status (§0.2). Labels come from invoice-status.statusLabel. */
+const OWNER_TONE: Record<string, ChipTone> = {
+  minted: 'accent', burned: 'neutral', settled: 'success', paid_fee_due: 'warning', paid: 'warning', activated: 'warning',
+  sent: 'info', overdue: 'danger', draft: 'neutral',
+};
+
+const sentenceCase = (t: string) => { const w = t.replace(/_/g, ' '); return w.charAt(0).toUpperCase() + w.slice(1); };
+
+/** Owner-side chip: statusLabel() sentence-cased, plus a tone. */
 export function statusChip(status?: string | null): { label: string; tone: ChipTone } {
   const s = String(status || 'draft').toLowerCase();
-  if (s === 'minted') return { label: 'Minted', tone: 'accent' };
-  if (s === 'burned') return { label: 'Burned', tone: 'neutral' };
-  if (s === 'settled') return { label: 'Settled', tone: 'success' };
-  if (s === 'paid_fee_due' || s === 'paid' || s === 'activated') return { label: 'Fee due', tone: 'warning' };
-  if (s === 'sent') return { label: 'Sent', tone: 'info' };
-  if (s === 'overdue') return { label: 'Overdue', tone: 'danger' };
-  if (s === 'draft') return { label: 'Draft', tone: 'neutral' };
-  const words = s.replace(/_/g, ' ');
-  return { label: words.charAt(0).toUpperCase() + words.slice(1), tone: 'neutral' };
+  return { label: sentenceCase(statusLabel(s)), tone: OWNER_TONE[s] ?? 'neutral' };
+}
+
+/** Payer-side chip (/pay): once the client has paid, the platform fee is the owner's concern, so show "Paid". */
+export function payerStatusChip(status?: string | null): { label: string; tone: ChipTone } {
+  const s = String(status || 'draft').toLowerCase();
+  if (s === 'paid_fee_due' || s === 'paid' || s === 'activated' || s === 'settled') return { label: 'Paid', tone: 'success' };
+  return statusChip(s);
 }

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { CheckCircle2, AlertTriangle } from 'lucide-react';
 import CopyButton from '@/components/ui/CopyButton';
-import { XAMAN_NO_TAG_NOTE, EXCHANGE_NO_TAG_NOTE, EXCHANGE_STEPS, EXCHANGE_STEPS_TITLE, EXCHANGE_TAG_HINT, EXCHANGE_TAG_LABEL, EXCHANGE_XRP_NOTE, STAY_SAFE_TITLE, STAY_SAFE_TIPS } from '@/lib/exchange-copy';
+import { XAMAN_NO_TAG_NOTE_SCREEN, EXCHANGE_NO_TAG_NOTE, EXCHANGE_STEPS, EXCHANGE_STEPS_TITLE, EXCHANGE_TAG_HINT, EXCHANGE_TAG_LABEL, EXCHANGE_XRP_NOTE, STAY_SAFE_TITLE, STAY_SAFE_TIPS } from '@/lib/exchange-copy';
 
 /**
  * Receiving address + DestinationTag for exchange payers, and "Check for payment", which asks the
@@ -57,9 +57,9 @@ export default function ExchangePayBox({
   };
 
   // Display only: bold the note's first sentence; the text itself is unchanged.
-  const firstStop = XAMAN_NO_TAG_NOTE.indexOf('? ');
-  const noteHead = firstStop > 0 ? XAMAN_NO_TAG_NOTE.slice(0, firstStop + 1) : XAMAN_NO_TAG_NOTE;
-  const noteTail = firstStop > 0 ? XAMAN_NO_TAG_NOTE.slice(firstStop + 1) : '';
+  const firstStop = XAMAN_NO_TAG_NOTE_SCREEN.indexOf('? ');
+  const noteHead = firstStop > 0 ? XAMAN_NO_TAG_NOTE_SCREEN.slice(0, firstStop + 1) : XAMAN_NO_TAG_NOTE_SCREEN;
+  const noteTail = firstStop > 0 ? XAMAN_NO_TAG_NOTE_SCREEN.slice(firstStop + 1) : '';
 
   return (
     <div className="rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--surface)] p-4 text-sm leading-[22px] space-y-4" data-testid="exchange-pay">
