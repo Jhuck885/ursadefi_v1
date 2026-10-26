@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { ArrowLeft } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import Markdown from '@/components/blog/Markdown';
 import HeaderBanner from '@/components/blog/HeaderBanner';
@@ -49,34 +50,37 @@ export default async function BlogPost({ params }: Props) {
   if (!post) notFound();
   const pdf = pdfPath(post.slug);
   return (
-    <main className="max-w-3xl mx-auto px-4 py-12 text-[var(--text-secondary)]">
+    <main className="mx-auto max-w-[728px] px-4 pb-24 pt-12 text-[var(--text-2)] min-[601px]:px-6">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(articleJsonLd(post.slug)) }} />
-      <p className="text-sm mb-6">
-        <Link href="/blog" className="underline">Blog</Link>
+      <p className="mb-6 text-sm font-medium">
+        <Link href="/blog" className="inline-flex items-center gap-1.5 rounded-[var(--r-sm)] text-[var(--text-2)] transition-colors hover:text-[var(--text)]">
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          Blog
+        </Link>
       </p>
       <article>
         <HeaderBanner name={post.slug} title={post.title} />
-        <h1 className="text-4xl font-bold tracking-tight text-[var(--text-primary)] mb-3">{post.title}</h1>
-        <p className="text-lg italic mb-4">{post.summary}</p>
-        <p className="text-sm mb-6">
+        <h1 className="mb-3 text-[32px] font-semibold leading-9 tracking-[-0.022em] text-[var(--text)] min-[601px]:text-[40px] min-[601px]:leading-[46px]">{post.title}</h1>
+        <p className="mb-4 text-[17px] leading-7 text-[var(--text-2)] min-[601px]:text-[19px] min-[601px]:leading-[30px]">{post.summary}</p>
+        <p className="mb-6 text-sm text-[var(--text-3)]">
           By {AUTHOR.name} (
-          <a href={AUTHOR.url} target="_blank" rel="noopener noreferrer" className="underline text-[var(--brand-primary)]">
+          <a href={AUTHOR.url} target="_blank" rel="noopener noreferrer" className="ui-link">
             {AUTHOR.handle}
           </a>
-          ) · <time dateTime={post.date}>{post.date}</time>
+          ) · <time dateTime={post.date} className="tabular-nums">{post.date}</time>
         </p>
-        <p className="flex flex-wrap gap-3 mb-8 text-sm">
-          <a href={pdf} target="_blank" rel="noopener" className="px-4 py-2 rounded-xl border border-[var(--border-color)] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]">
+        <p className="mb-10 flex flex-wrap gap-3">
+          <a href={pdf} target="_blank" rel="noopener" className="btn btn-sm btn-secondary">
             Download PDF
           </a>
-          <a href={pdf} download={`${post.slug}.pdf`} className="px-4 py-2 underline">
+          <a href={pdf} download={`${post.slug}.pdf`} className="btn btn-sm btn-ghost">
             Save PDF file
           </a>
         </p>
         <Markdown blocks={getPostBody(post.slug)} />
       </article>
       <p className="mt-12 text-sm">
-        <Link href="/blog" className="underline">Back to all posts</Link>
+        <Link href="/blog" className="ui-link">Back to all posts</Link>
       </p>
     </main>
   );

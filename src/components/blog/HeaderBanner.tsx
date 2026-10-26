@@ -4,7 +4,7 @@
  */
 export default function HeaderBanner({ name, title }: { name: string; title: string }) {
   const base = `/blog/header/${name}`;
-  const cls = 'w-full h-auto rounded-2xl border border-[var(--border-color)]';
+  const cls = 'w-full h-auto rounded-[var(--r-lg)] border border-[var(--border)]';
   return (
     <div className="aspect-[8/3] mb-8" data-testid="blog-header">
       {/* eslint-disable-next-line @next/next/no-img-element */}

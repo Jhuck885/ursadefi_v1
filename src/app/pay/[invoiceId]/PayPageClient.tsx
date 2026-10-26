@@ -5,6 +5,8 @@ import PayInvoiceButton from '@/components/invoice/PayInvoiceButton';
 import ExchangePayBox from '@/components/invoice/ExchangePayBox';
 import type { Invoice } from '@/types';
 import { readAndStripPayToken, qtyText } from '@/lib/pay-link';
+import { AlertCircle, Lock } from 'lucide-react';
+import BrandMark from '@/components/layout/BrandMark';
 
 type View = {
   id: string;
@@ -83,15 +85,24 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
       : null;
 
   return (
-    <main className="max-w-xl mx-auto px-4 py-10">
-      <h1 className="text-2xl font-semibold mb-1">Pay invoice</h1>
-      <p className="text-xs text-[var(--text-muted)] mb-2 break-all">{invoiceId}</p>
-      <p className="text-xs text-[var(--text-muted)] mb-6">
+    <main className="mx-auto max-w-[560px] px-4 pb-24 pt-12 min-[601px]:px-6 min-[601px]:pb-[120px] min-[601px]:pt-[72px]">
+      <h1 className="mb-1 text-[32px] font-semibold leading-10 tracking-[-0.022em]">Pay invoice</h1>
+      <p className="mb-4 break-all font-mono text-[13px] leading-5 text-[var(--text-3)]">{invoiceId}</p>
+      <p className="mb-6 flex items-start gap-2 text-sm leading-5 text-[var(--text-2)]">
+        <Lock className="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" />
         This link is private. Don&apos;t share or post it: anyone with it can view and pay this invoice.
       </p>
 
-      {err && <div className="rounded-xl border border-red-900/50 p-4 text-sm text-red-400">{err}</div>}
-      {!err && !view && <div className="text-sm text-[var(--text-muted)]">Loading…</div>}
+      {err && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-[var(--r-md)] border border-[var(--danger-border)] bg-[var(--danger-soft)] px-4 py-3.5 text-sm font-medium leading-5 text-[var(--danger)]"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" />
+          {err}
+        </div>
+      )}
+      {!err && !view && <div className="text-sm text-[var(--text-2)]">Loading…</div>}
 
       {view && (
         <div className="rounded-2xl border border-[var(--border-color)] p-5 space-y-4">
@@ -149,9 +160,17 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
         </div>
       )}
 
-      <p className="text-center text-xs text-[var(--text-muted)] mt-10">
+      <p className="mt-12 text-center text-[13px] leading-5 text-[var(--text-3)]">
         {/* Plain link to the homepage: never carries the token; no referrer is sent. */}
-        <a href="https://www.ursadefi.com/" rel="noopener noreferrer" referrerPolicy="no-referrer" className="underline">
+        <a
+          href="https://www.ursadefi.com/"
+          rel="noopener noreferrer"
+          referrerPolicy="no-referrer"
+          className="inline-flex items-center gap-2 rounded-[var(--r-sm)] text-[var(--text-3)] transition-colors hover:text-[var(--text)]"
+        >
+          <span aria-hidden="true" className="inline-flex">
+            <BrandMark className="h-4 w-4" style={{ backgroundColor: 'currentColor' }} />
+          </span>
           Invoiced with UrsaDeFi
         </a>
       </p>

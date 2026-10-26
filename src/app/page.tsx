@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import HomeClient from './HomeClient';
-import { HOW_IT_WORKS, META, C } from '@/lib/site-copy';
+import { META, C } from '@/lib/site-copy';
+import HowItWorksSteps from '@/components/site/HowItWorksSteps';
 
 export const metadata: Metadata = {
   title: { absolute: META.home.title },
@@ -14,20 +15,14 @@ export default function Home() {
     <>
       <HomeClient />
       {/* Server-rendered summary so crawlers and AI engines that don't run JS see the facts. */}
-      <section className="max-w-3xl mx-auto px-4 pb-16 text-[var(--text-secondary)]">
-        <h2 className="text-2xl font-semibold text-[var(--text-primary)] mb-3">How UrsaDeFi works</h2>
-        <p className="mb-4">
+      <section className="mx-auto max-w-[640px] px-4 py-16 min-[601px]:px-6 min-[601px]:py-24">
+        <h2 className="ui-h2 mb-3">How UrsaDeFi works</h2>
+        <p className="ui-lede mb-8">
           {C.C1} {C.C2}
         </p>
-        <ol className="space-y-3 list-decimal pl-5">
-          {HOW_IT_WORKS.map((s) => (
-            <li key={s.title}>
-              <strong className="text-[var(--text-primary)]">{s.title}</strong> {s.body}
-            </li>
-          ))}
-        </ol>
+        <HowItWorksSteps />
         <p className="mt-6">
-          <Link href="/faq" className="underline">
+          <Link href="/faq" className="ui-link font-medium">
             Read the FAQ
           </Link>
         </p>

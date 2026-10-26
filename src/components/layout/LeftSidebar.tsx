@@ -29,48 +29,46 @@ export default function LeftSidebar() {
   const isActive = (href: string) => pathname === href;
 
   return (
-    <div className="flex flex-col h-full w-full text-[var(--text-primary)]">
-      <div className="p-6 border-b border-[var(--border-color)]">
+    <div className="flex flex-col h-full w-full text-[var(--text)]">
+      <div className="p-6 border-b border-[var(--border)]">
         <WalletBox avatar={avatar} shortAddress={isConnected ? shortAddress : null} />
       </div>
 
-      <nav className="flex-1 p-4 space-y-1">
+      <nav className="flex-1 space-y-1 px-3 py-4" aria-label="App">
         {navItems.map((item) => {
           const active = isActive(item.href);
           return (
             <Link
               key={item.name}
               href={item.href}
-              className={`flex items-center gap-4 px-4 py-3 rounded-full transition text-lg ${
-                active
-                  ? 'bg-[var(--bg-secondary)] font-semibold text-[var(--brand-primary)]'
-                  : 'hover:bg-[var(--bg-secondary)]'
-              }`}
+              className="side-item"
+              aria-current={active ? 'page' : undefined}
             >
-              <item.icon className={`w-6 h-6 ${active ? 'text-[var(--brand-primary)]' : ''}`} />
+              <item.icon className="h-5 w-5 flex-none" aria-hidden="true" />
               <span>{item.name}</span>
             </Link>
           );
         })}
       </nav>
 
-      <div className="p-4 border-t border-[var(--border-color)] space-y-2">
+      <div className="space-y-2 border-t border-[var(--border)] px-3 py-4">
         {isConnected ? (
           <button
             onClick={disconnect}
-            className="flex w-full items-center gap-3 px-4 py-3 rounded-full hover:bg-red-950/30 text-red-400 text-sm transition border border-transparent hover:border-red-900"
+            className="flex w-full items-center gap-3 rounded-[var(--r-sm)] border border-transparent px-3 py-2.5 text-sm font-medium text-[var(--danger)] transition-colors hover:border-[var(--danger-border)] hover:bg-[var(--danger-soft)]"
           >
             <LogOut className="w-5 h-5" />
             <span>Disconnect Wallet</span>
           </button>
         ) : (
           <div className="space-y-3 px-1">
-            <div className="text-sm text-[var(--text-secondary)] px-3">
+            <div className="flex items-center gap-2 px-3 text-[13px] leading-5 text-[var(--text-2)]">
+              <span className="h-2 w-2 rounded-full border border-[var(--border-strong)]" aria-hidden="true" />
               Wallet disconnected
             </div>
             <Link
               href="/"
-              className="flex w-full items-center justify-center gap-2 px-4 py-3 rounded-full btn-primary text-sm font-medium transition"
+              className="btn btn-sm btn-primary w-full"
             >
               Connect Wallet
             </Link>

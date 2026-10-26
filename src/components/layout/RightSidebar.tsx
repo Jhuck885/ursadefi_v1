@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { Invoice } from '@/types';
 import { api } from '@/lib/data-client';
@@ -35,39 +35,60 @@ function useQuotes() {
   return { q, loading };
 }
 
+/** Sign (real minus), arrow and status colour, so colour is never the only signal. */
+function Change({ value }: { value: number }) {
+  const up = value > 0;
+  const down = value < 0;
+  const cls = up ? 'text-[var(--success)]' : down ? 'text-[var(--danger)]' : 'text-[var(--text-3)]';
+  return (
+    <span className={`ml-2 text-[13px] font-medium leading-5 tabular-nums ${cls}`}>
+      {up ? '↑ +' : down ? '↓ −' : ''}
+      {Math.abs(value).toFixed(2)}%
+    </span>
+  );
+}
+
+/** 240ms status-soft tint when a live price moves, then it fades. No number roll. */
+function usePriceTint(price: number | null) {
+  const prev = useRef<number | null>(null);
+  const [tint, setTint] = useState<'' | 'up' | 'down'>('');
+  useEffect(() => {
+    const before = prev.current;
+    prev.current = price;
+    if (before == null || price == null || before === price) return;
+    setTint(price > before ? 'up' : 'down');
+    const id = setTimeout(() => setTint(''), 240);
+    return () => clearTimeout(id);
+  }, [price]);
+  return tint ? `price-tint-${tint}` : '';
+}
+
 const PriceCard = ({ coin, label }: { coin: 'xrp' | 'btc'; label: string }) => {
   const { q, loading } = useQuotes();
   const price = q?.[coin]?.usd ?? null;
   const change = q?.[coin]?.change24h ?? null;
   const coinId = coin === 'btc' ? 'bitcoin' : 'ripple';
   const delayed = !!q?.stale && price != null;
+  const tint = usePriceTint(price);
 
   if (loading) {
     return (
-      <div className="mb-4 p-4 bg-[var(--bg-secondary)] rounded-xl border border-[var(--border-color)]">
-        <div className="text-sm text-[var(--text-secondary)]">{label} Price (Live)</div>
-        <div className="text-[var(--text-secondary)] text-sm">Loading...</div>
+      <div className="mb-3 rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--bg)] px-4 py-3.5">
+        <div className="text-[13px] font-medium leading-5 text-[var(--text-2)]">{label} Price (Live)</div>
+        <div className="text-[13px] leading-5 text-[var(--text-3)]">Loading...</div>
       </div>
     );
   }
 
-  const isUp = change !== null && change > 0;
-  const arrow = isUp ? '↑' : '↓';
-  const color = isUp ? 'text-green-500' : 'text-red-500';
-
   return (
-    <div className="mb-4 p-4 bg-[var(--bg-secondary)] rounded-xl border border-[var(--border-color)]">
-      <div className="text-sm text-[var(--text-secondary)] mb-1">{label} Price (Live)</div>
-      <div className="text-2xl font-bold text-[var(--text-primary)]">
+    <div className="mb-3 rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--bg)] px-4 py-3.5">
+      <div className="text-[13px] font-medium leading-5 text-[var(--text-2)]">{label} Price (Live)</div>
+      <div className={`price-value rounded-[var(--r-sm)] text-[22px] font-semibold leading-7 tabular-nums text-[var(--text)] ${tint}`}>
         {price != null ? `$${price.toFixed(coinId === 'bitcoin' ? 0 : 4)}` : '$—.--'}
-        {change !== null && (
-          <span className={`ml-2 text-lg ${color}`}>
-            {arrow} {Math.abs(change).toFixed(2)}%
-          </span>
-        )}
+        {change !== null && <Change value={change} />}
       </div>
-      <div className="text-xs text-[var(--text-secondary)] mt-1">
-        {delayed ? <span className="text-amber-500" title="Live price temporarily unavailable; showing the last price">Delayed · </span> : null}
+      <div className="text-xs leading-4 text-[var(--text-3)]">
+        {delayed ? <span className="text-[var(--warning)]" title="Live price temporarily unavailable; showing the last price">Delayed · </span> : null}
         Powered by CoinGecko
       </div>
     </div>
@@ -79,6 +100,7 @@ const MSTRPriceCard = () => {
   const [price, setPrice] = useState<number | null>(null);
   const [change, setChange] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const tint = usePriceTint(price);
 
   useEffect(() => {
     const fetchPrice = async () => {
@@ -108,29 +130,21 @@ const MSTRPriceCard = () => {
 
   if (loading) {
     return (
-      <div className="mb-4 p-4 bg-[var(--bg-secondary)] rounded-xl border border-[var(--border-color)]">
-        <div className="text-sm text-[var(--text-secondary)]">MicroStrategy (MSTR)</div>
-        <div className="text-[var(--text-secondary)] text-sm">Loading...</div>
+      <div className="mb-3 rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--bg)] px-4 py-3.5">
+        <div className="text-[13px] font-medium leading-5 text-[var(--text-2)]">MicroStrategy (MSTR)</div>
+        <div className="text-[13px] leading-5 text-[var(--text-3)]">Loading...</div>
       </div>
     );
   }
 
-  const isUp = change !== null && change > 0;
-  const arrow = isUp ? '↑' : '↓';
-  const color = isUp ? 'text-green-500' : change !== null ? 'text-red-500' : 'text-[var(--text-muted)]';
-
   return (
-    <div className="mb-4 p-4 bg-[var(--bg-secondary)] rounded-xl border border-[var(--border-color)]">
-      <div className="text-sm text-[var(--text-secondary)] mb-1">MicroStrategy (MSTR)</div>
-      <div className="text-2xl font-bold text-[var(--text-primary)]">
+    <div className="mb-3 rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--bg)] px-4 py-3.5">
+      <div className="text-[13px] font-medium leading-5 text-[var(--text-2)]">MicroStrategy (MSTR)</div>
+      <div className={`price-value rounded-[var(--r-sm)] text-[22px] font-semibold leading-7 tabular-nums text-[var(--text)] ${tint}`}>
         ${price != null ? price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—.--'}
-        {change !== null && (
-          <span className={`ml-2 text-lg ${color}`}>
-            {arrow} {Math.abs(change).toFixed(2)}%
-          </span>
-        )}
+        {change !== null && <Change value={change} />}
       </div>
-      <div className="text-xs text-[var(--text-secondary)] mt-1">NASDAQ · Strategy / BTC treasury</div>
+      <div className="text-xs leading-4 text-[var(--text-3)]">NASDAQ · Strategy / BTC treasury</div>
     </div>
   );
 };
@@ -165,51 +179,53 @@ const ConvertCard = () => {
   const localLabel = region === 'europe' ? 'EUR' : region === 'japan' ? 'JPY' : 'USD';
 
   return (
-    <div className="mb-4 p-4 bg-[var(--bg-secondary)] rounded-xl border border-[var(--border-color)]">
-      <div className="text-sm text-[var(--text-secondary)] mb-2">Convert (indicative)</div>
-      <div className="flex gap-2 mb-3">
+    <div className="mb-3 rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--bg)] px-4 py-3.5">
+      <div className="mb-2 text-[13px] font-medium leading-5 text-[var(--text-2)]">Convert (indicative)</div>
+      <div className="mb-3 grid grid-cols-[minmax(0,1fr)_72px] gap-2">
         <input
           type="number"
           min="0"
           step="0.01"
           value={usd}
           onChange={(e) => setUsd(e.target.value)}
-          className="flex-1 bg-[var(--bg-primary)] border border-[var(--border-color)] rounded-lg px-3 py-2 text-sm"
+          className="ui-field ui-field--sm tabular-nums"
           placeholder="USD"
+          aria-label="Amount in USD"
         />
         <select
           value={region}
           onChange={(e) => setRegion(e.target.value as Region)}
-          className="bg-[var(--bg-primary)] border border-[var(--border-color)] rounded-lg px-2 py-2 text-xs"
+          className="ui-field ui-field--sm pl-2 pr-1"
+          aria-label="Region"
         >
           <option value="us">US</option>
           <option value="europe">EU</option>
           <option value="japan">JP</option>
         </select>
       </div>
-      <div className="space-y-1.5 text-sm">
+      <div className="space-y-1.5 text-[13px] leading-5 tabular-nums">
         <div className="flex justify-between">
-          <span className="text-[var(--text-muted)]">≈ XRP</span>
-          <span className="font-mono">{xrpOut != null ? xrpOut.toFixed(4) : '—'}</span>
+          <span className="text-[var(--text-2)]">≈ XRP</span>
+          <span className="text-right font-mono text-[var(--text)]">{xrpOut != null ? xrpOut.toFixed(4) : '—'}</span>
         </div>
         <div className="flex justify-between">
-          <span className="text-[var(--text-muted)]">≈ USDC</span>
-          <span className="font-mono">{usdcOut.toFixed(2)}</span>
+          <span className="text-[var(--text-2)]">≈ USDC</span>
+          <span className="text-right font-mono text-[var(--text)]">{usdcOut.toFixed(2)}</span>
         </div>
         <div className="flex justify-between">
-          <span className="text-[var(--text-muted)]">≈ BTC</span>
-          <span className="font-mono">{btcOut != null ? btcOut.toFixed(6) : '—'}</span>
+          <span className="text-[var(--text-2)]">≈ BTC</span>
+          <span className="text-right font-mono text-[var(--text)]">{btcOut != null ? btcOut.toFixed(6) : '—'}</span>
         </div>
-        <div className="flex justify-between border-t border-[var(--border-color)] pt-1.5 mt-1">
-          <span className="text-[var(--text-muted)]">Region ({localLabel})</span>
-          <span className="font-mono">
+        <div className="mt-1 flex justify-between border-t border-[var(--border)] pt-1.5">
+          <span className="text-[var(--text-2)]">Region ({localLabel})</span>
+          <span className="text-right font-mono text-[var(--text)]">
             {region === 'us'
               ? `$${amount.toFixed(2)}`
               : localFiat.toLocaleString(undefined, { maximumFractionDigits: region === 'japan' ? 0 : 2 })}
           </span>
         </div>
       </div>
-      <p className="text-[10px] text-[var(--text-muted)] mt-2 leading-relaxed">
+      <p className="mt-2 text-xs leading-4 text-[var(--text-3)]">
         Live rates · not a guaranteed settle quote · you never custody funds
       </p>
     </div>
@@ -308,7 +324,7 @@ const OutstandingCard = () => {
   if (outstanding.length === 0) {
     return (
       <div className="mb-8">
-        <p className="text-[var(--text-secondary)] text-sm">No outstanding invoices 🎉</p>
+        <p className="text-sm text-[var(--text-2)]">No outstanding invoices 🎉</p>
       </div>
     );
   }
@@ -323,7 +339,7 @@ const OutstandingCard = () => {
             maximumFractionDigits: 2,
           })}
         </p>
-        <Link href="/invoices" className="text-xs text-[var(--brand-primary)] hover:underline">
+        <Link href="/invoices" className="ui-link text-xs">
           View all
         </Link>
       </div>
@@ -337,13 +353,13 @@ const OutstandingCard = () => {
           return (
             <div
               key={inv.id}
-              className="p-3 bg-[var(--bg-secondary)] rounded-lg border border-[var(--border-color)]"
+              className="rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--bg)] p-3"
             >
               <div className="flex justify-between items-start gap-2 mb-1">
                 <span className="font-semibold text-[var(--text-primary)] truncate">
                   {inv.to || 'Unknown client'}
                 </span>
-                <span className="font-bold text-sm whitespace-nowrap">
+                <span className="whitespace-nowrap text-sm font-semibold tabular-nums">
                   ${Number(inv.total || 0).toFixed(2)}
                 </span>
               </div>
@@ -351,7 +367,7 @@ const OutstandingCard = () => {
               <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
                 <span className="font-mono truncate max-w-[120px]">{inv.id}</span>
                 {inv.dueDate && (
-                  <span className={isOverdue ? 'text-red-400 font-medium' : ''}>
+                  <span className={isOverdue ? 'font-medium text-[var(--danger)]' : ''}>
                     {isOverdue ? 'Overdue ' : 'Due '}
                     {new Date(inv.dueDate).toLocaleDateString('en-US', {
                       month: 'short',
@@ -376,22 +392,22 @@ const OutstandingCard = () => {
 
 export default function RightSidebar() {
   return (
-    <div className="p-6 h-full overflow-y-auto text-[var(--text-primary)]">
+    <div className="h-full overflow-y-auto px-5 py-6 text-[var(--text)]">
       <XRPPriceCard />
       <BTCPriceCard />
       <MSTRPriceCard />
       <ConvertCard />
 
-      <h2 className="text-xl font-bold mb-4">Tax Overview</h2>
-      <div className="bg-[var(--bg-secondary)] rounded-xl p-4 mb-6 border border-[var(--border-color)]">
-        <p className="text-sm text-[var(--text-secondary)]">Settled unlocks CSV</p>
-        <p className="text-sm text-[var(--text-muted)] mt-1">US · Europe · Japan · 1% when paid</p>
+      <h2 className="ui-h3 mb-3 mt-6">Tax Overview</h2>
+      <div className="mb-6 rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--bg)] p-4">
+        <p className="text-[13px] font-medium leading-5 text-[var(--text)]">Settled unlocks CSV</p>
+        <p className="text-[13px] leading-5 text-[var(--text-3)]">US · Europe · Japan · 1% when paid</p>
       </div>
 
-      <h3 className="text-lg font-bold mb-4">Outstanding</h3>
+      <h3 className="ui-h3 mb-3">Outstanding</h3>
       <OutstandingCard />
 
-      <h3 className="text-lg font-bold mb-4">Quick Actions</h3>
+      <h3 className="ui-h3 mb-3">Quick Actions</h3>
       <CreateInvoiceButton variant="full" />
     </div>
   );

@@ -22,7 +22,7 @@ export default function DashboardLayout({
     <div className="flex min-h-screen flex-col">
       <div className="flex flex-1">
         {/* Left Sidebar — desktop only */}
-        <aside className="w-64 bg-[var(--site-header)] border-r border-[var(--border-color)] overflow-y-auto hidden md:block flex-shrink-0">
+        <aside className="w-64 bg-[var(--bg)] border-r border-[var(--border)] overflow-y-auto hidden md:block flex-shrink-0">
           <LeftSidebar />
         </aside>
 
@@ -34,7 +34,7 @@ export default function DashboardLayout({
         </main>
 
         {/* Right Sidebar — large screens only */}
-        <aside className="w-80 bg-[var(--site-header)] border-l border-[var(--border-color)] overflow-y-auto hidden lg:block flex-shrink-0">
+        <aside className="w-80 bg-[var(--bg)] border-l border-[var(--border)] overflow-y-auto hidden lg:block flex-shrink-0">
           <RightSidebar />
         </aside>
       </div>
@@ -43,32 +43,36 @@ export default function DashboardLayout({
       <CreateInvoiceButton variant="fab" />
 
       {/* Mobile bottom nav */}
-      <div className="fixed bottom-0 left-0 right-0 bg-[var(--bg-primary)] border-t border-[var(--border-color)] md:hidden z-10 safe-bottom">
-        <div className="flex justify-around py-2 text-[var(--text-primary)] text-xs">
+      <div className="fixed bottom-0 left-0 right-0 bg-[var(--bg)] border-t border-[var(--border)] md:hidden z-10 safe-bottom">
+        <div className="flex justify-around py-2 text-xs">
           <Link
             href="/dashboard"
-            className={`flex flex-col items-center gap-1 transition ${isActive('/dashboard') ? 'text-[var(--brand-primary)] font-medium' : 'hover:text-[var(--brand-primary)]'}`}
+            className="tab-item flex flex-col items-center gap-1 px-2"
+            aria-current={isActive('/dashboard') ? 'page' : undefined}
           >
             <Home className="w-5 h-5" />
             <span>Dashboard</span>
           </Link>
           <Link
             href="/invoices"
-            className={`flex flex-col items-center gap-1 transition ${isActive('/invoices') ? 'text-[var(--brand-primary)] font-medium' : 'hover:text-[var(--brand-primary)]'}`}
+            className="tab-item flex flex-col items-center gap-1 px-2"
+            aria-current={isActive('/invoices') ? 'page' : undefined}
           >
             <FileText className="w-5 h-5" />
             <span>Invoices</span>
           </Link>
           <Link
             href="/clients"
-            className={`flex flex-col items-center gap-1 transition ${isActive('/clients') ? 'text-[var(--brand-primary)] font-medium' : 'hover:text-[var(--brand-primary)]'}`}
+            className="tab-item flex flex-col items-center gap-1 px-2"
+            aria-current={isActive('/clients') ? 'page' : undefined}
           >
             <Users className="w-5 h-5" />
             <span>Clients</span>
           </Link>
           <Link
             href="/profile"
-            className={`flex flex-col items-center gap-1 transition ${isActive('/profile') ? 'text-[var(--brand-primary)] font-medium' : 'hover:text-[var(--brand-primary)]'}`}
+            className="tab-item flex flex-col items-center gap-1 px-2"
+            aria-current={isActive('/profile') ? 'page' : undefined}
           >
             <User className="w-5 h-5" />
             <span>Profile</span>

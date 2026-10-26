@@ -1,4 +1,4 @@
-import type { Block, Inline } from '@/lib/blog/markdown';
+import { inlineText, type Block, type Inline } from '@/lib/blog/markdown';
 
 function Inlines({ nodes }: { nodes: Inline[] }) {
   return (
@@ -7,9 +7,18 @@ function Inlines({ nodes }: { nodes: Inline[] }) {
         switch (n.t) {
           case 'text':
             return <span key={i}>{n.v}</span>;
+          case 'code':
+            return (
+              <code
+                key={i}
+                className="break-words rounded-[var(--r-sm)] border border-[var(--border)] bg-[var(--surface)] px-1 py-px font-mono text-[0.875em] text-[var(--text)]"
+              >
+                {n.v}
+              </code>
+            );
           case 'strong':
             return (
-              <strong key={i} className="text-[var(--text-primary)]">
+              <strong key={i} className="font-semibold text-[var(--text)]">
                 <Inlines nodes={n.c} />
               </strong>
             );
@@ -25,7 +34,7 @@ function Inlines({ nodes }: { nodes: Inline[] }) {
               <a
                 key={i}
                 href={n.href}
-                className="underline break-words text-[var(--brand-primary)]"
+                className="ui-link break-words"
                 {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
               >
                 <Inlines nodes={n.c} />
@@ -38,48 +47,89 @@ function Inlines({ nodes }: { nodes: Inline[] }) {
   );
 }
 
-/** Renders parsed Markdown as React elements only (no dangerouslySetInnerHTML). */
-export default function Markdown({ blocks }: { blocks: Block[] }) {
+/**
+ * Renders parsed Markdown as React elements only (no dangerouslySetInnerHTML).
+ * `headingId` (optional) gives level-2 headings an id, for an in-page table of contents.
+ */
+export default function Markdown({
+  blocks,
+  headingId,
+  className = 'text-[var(--text-2)]',
+}: {
+  blocks: Block[];
+  headingId?: (text: string) => string;
+  className?: string;
+}) {
+  return (
+    <div className={`prose-body ${className}`}>
+      <Blocks blocks={blocks} headingId={headingId} />
+    </div>
+  );
+}
+
+function Blocks({ blocks, headingId }: { blocks: Block[]; headingId?: (text: string) => string }) {
   return (
     <>
       {blocks.map((b, i) => {
         switch (b.t) {
           case 'h': {
-            const cls = 'font-semibold text-[var(--text-primary)] mt-10 mb-3';
-            if (b.level <= 2) return <h2 key={i} className={`text-2xl ${cls}`}><Inlines nodes={b.c} /></h2>;
-            return <h3 key={i} className={`text-xl ${cls}`}><Inlines nodes={b.c} /></h3>;
+            if (b.level <= 2)
+              return (
+                <h2 key={i} id={headingId?.(inlineText(b.c))} className="ui-h2 mb-4 mt-12">
+                  <Inlines nodes={b.c} />
+                </h2>
+              );
+            return (
+              <h3 key={i} id={headingId?.(inlineText(b.c))} className="ui-h3 mb-3 mt-8">
+                <Inlines nodes={b.c} />
+              </h3>
+            );
           }
           case 'p':
-            return <p key={i} className="leading-relaxed my-4"><Inlines nodes={b.c} /></p>;
+            return (
+              <p key={i} className="my-5">
+                <Inlines nodes={b.c} />
+              </p>
+            );
           case 'quote':
             return (
-              <blockquote key={i} className="border-l-4 border-[var(--brand-primary)] pl-4 my-6">
-                <Markdown blocks={b.c} />
+              <blockquote key={i} className="my-6 border-l-2 border-[var(--accent)] pl-4 text-[var(--text)]">
+                <Blocks blocks={b.c} />
               </blockquote>
             );
           case 'img':
             return (
-              <figure key={i} className="my-6">
+              <figure key={i} className="my-8">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={b.src} alt={b.alt} loading="lazy" className="w-full h-auto rounded-xl border border-[var(--border-color)] bg-white" />
+                <img src={b.src} alt={b.alt} loading="lazy" className="h-auto w-full rounded-[var(--r-md)] border border-[var(--border)] bg-white" />
               </figure>
             );
           case 'list': {
-            const items = b.items.map((it, j) => <li key={j}><Inlines nodes={it} /></li>);
+            const items = b.items.map((it, j) => (
+              <li key={j} className="pl-1">
+                <Inlines nodes={it} />
+              </li>
+            ));
             return b.ordered ? (
-              <ol key={i} start={b.start} className="list-decimal pl-6 space-y-2 my-4 break-words">{items}</ol>
+              <ol key={i} start={b.start} className="my-5 list-decimal space-y-2 break-words pl-6 tabular-nums">
+                {items}
+              </ol>
             ) : (
-              <ul key={i} className="list-disc pl-6 space-y-2 my-4">{items}</ul>
+              <ul key={i} className="my-5 list-disc space-y-2 pl-6">
+                {items}
+              </ul>
             );
           }
           case 'table':
             return (
-              <div key={i} className="overflow-x-auto my-6">
-                <table className="w-full text-sm border-collapse">
+              <div key={i} className="ui-table-wrap my-6">
+                <table className="ui-table">
                   <thead>
                     <tr>
                       {b.head.map((c, j) => (
-                        <th key={j} className="text-left font-semibold text-[var(--text-primary)] border-b border-[var(--border-color)] px-3 py-2 align-top"><Inlines nodes={c} /></th>
+                        <th key={j} scope="col">
+                          <Inlines nodes={c} />
+                        </th>
                       ))}
                     </tr>
                   </thead>
@@ -87,7 +137,9 @@ export default function Markdown({ blocks }: { blocks: Block[] }) {
                     {b.rows.map((r, j) => (
                       <tr key={j}>
                         {r.map((c, k) => (
-                          <td key={k} className="border-b border-[var(--border-color)] px-3 py-2 align-top"><Inlines nodes={c} /></td>
+                          <td key={k}>
+                            <Inlines nodes={c} />
+                          </td>
                         ))}
                       </tr>
                     ))}

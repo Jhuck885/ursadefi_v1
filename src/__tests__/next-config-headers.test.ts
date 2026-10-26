@@ -13,3 +13,10 @@ describe('next.config security headers', () => {
     expect(get(nft, 'Access-Control-Allow-Origin')).toBe('*');
   });
 });
+
+describe('next.config redirects', () => {
+  it('sends /about to /help permanently (308)', async () => {
+    const rules = await nextConfig.redirects!();
+    expect(rules).toContainEqual({ source: '/about', destination: '/help', permanent: true });
+  });
+});
