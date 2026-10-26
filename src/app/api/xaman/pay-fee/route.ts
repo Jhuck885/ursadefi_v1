@@ -109,9 +109,16 @@ export async function POST(request: NextRequest) {
       );
     }
     const xumm = getXumm().payload;
-    const api = { get: (id: string) => xumm.get(id), cancel: (uuid: string) => xumm.cancel(uuid) };
+    const api = { get: (id: string, returnErrors?: boolean) => xumm.get(id, returnErrors), cancel: (uuid: string) => xumm.cancel(uuid) };
     const lookup = () => findFeePayload(api, invoiceIdStr, Date.now());
-    const found = await lookup();
+    let found;
+    try {
+      found = await lookup();
+    } catch (e) {
+      // Can't tell whether a fee request is already open: don't create another.
+      console.error('Xaman fee payload lookup failed:', e);
+      return NextResponse.json({ error: 'Xaman unavailable, try again shortly' }, { status: 503 });
+    }
     if (found.open && (found.open.state === 'signed' || found.open.asset === feeAsset)) return reuseResponse(found.open, feeUsd);
     if (found.open && !(await cancelFeePayload(api, found.open.uuid))) {
       // Different asset requested, but the open request can't be withdrawn (already opened in Xaman).

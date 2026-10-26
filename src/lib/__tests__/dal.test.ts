@@ -30,7 +30,9 @@ vi.mock('../supabase-admin', () => ({
 }));
 
 const create = vi.fn(async (p: any) => ({ uuid: 'u1', next: { always: 'x' }, refs: {}, _p: p }));
-vi.mock('xumm-sdk', () => ({ XummSdk: class { payload = { create }; } }));
+// No earlier fee requests: Xaman's not-found, as xumm-sdk throws it with returnErrors.
+const notFound = async () => { throw new Error('Error code 404, see XUMM Dev Console, reference: test'); };
+vi.mock('xumm-sdk', () => ({ XummSdk: class { payload = { create, get: notFound, cancel: notFound }; } }));
 vi.mock('../xrpl-tx', async (orig) => ({ ...(await orig<typeof import('../xrpl-tx')>()), fetchSentPayments: async () => [] }));
 const marks: string[] = [];
 let rlOk = true;

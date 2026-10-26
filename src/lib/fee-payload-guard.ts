@@ -37,7 +37,7 @@ export function feePayloadState(p: any, nowMs: number): FeePayloadState {
 }
 
 export interface XummPayloadApi {
-  get(id: string): Promise<any>;
+  get(id: string, returnErrors?: boolean): Promise<any>;
   cancel(uuid: string): Promise<any>;
 }
 
@@ -48,9 +48,30 @@ export interface OpenFeePayload {
   payload: any;
 }
 
+/** The SDK's error for Xaman's documented "not found" response ({ error: { code: 404 } }). */
+const XAMAN_NOT_FOUND = /^Error code 404\b/;
+
+/**
+ * Fee payload by identifier, or null only when Xaman says it doesn't exist. Every other failure
+ * (network, auth, rate limit, unexpected response) throws, so callers never mistake an error
+ * for a free identifier.
+ */
+export async function getFeePayloadOrNull(xumm: XummPayloadApi, identifier: string): Promise<any | null> {
+  let p: any;
+  try {
+    p = await xumm.get(`ci/${identifier}`, true);
+  } catch (e: any) {
+    if (XAMAN_NOT_FOUND.test(String(e?.message ?? ''))) return null;
+    throw e;
+  }
+  if (!p?.meta?.uuid) throw new Error('Unexpected Xaman payload lookup response');
+  return p;
+}
+
 /**
  * Most relevant recent fee payload for this invoice (signed beats live), plus the next unused
  * counter in the current slot. Payloads whose identifier or server quote don't match are ignored.
+ * Throws if any lookup fails for a reason other than not-found.
  */
 export async function findFeePayload(
   xumm: XummPayloadApi,
@@ -63,13 +84,8 @@ export async function findFeePayload(
   for (let s = slot; s > slot - FEE_SLOTS_BACK; s--) {
     for (let n = 0; n < FEE_PAYLOADS_PER_SLOT; n++) {
       const id = feeIdentifier(invoiceId, s, n);
-      let p: any = null;
-      try {
-        p = await xumm.get(`ci/${id}`);
-      } catch {
-        p = null;
-      }
-      if (!p?.meta?.uuid) break; // counters are used in order: nothing after a gap
+      const p = await getFeePayloadOrNull(xumm, id); // throws on any error but not-found
+      if (!p) break; // counters are used in order: nothing after a gap
       if (s === slot) nextFree = n + 1;
       if (p.custom_meta?.identifier !== id) continue;
       const q = decodeFeeQuote(p.custom_meta?.blob, invoiceId);

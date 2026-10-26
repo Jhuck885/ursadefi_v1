@@ -43,11 +43,19 @@ const create = vi.fn(async (p: any) => {
   store.set(uuid, x);
   return { uuid, next: x.next, refs: {} };
 });
-const get = vi.fn(async (id: string) => {
+const failGet = new Set<string>();
+// Like xumm-sdk 1.11.2: with returnErrors, not-found throws "Error code 404 …"; without it, any error is null.
+const get = vi.fn(async (id: string, returnErrors = false) => {
   await tick();
   const ci = id.startsWith('ci/') ? id.slice(3) : null;
+  if (ci && failGet.has(ci)) {
+    if (!returnErrors) return null;
+    throw new Error('Unexpected response from XUMM API [GET:payload]');
+  }
   const x = ci ? [...store.values()].find((p) => p.custom_meta.identifier === ci) : store.get(id);
-  return x ? { meta: x.meta, custom_meta: x.custom_meta, payload: x.payload } : null;
+  if (x) return { meta: x.meta, custom_meta: x.custom_meta, payload: x.payload };
+  if (returnErrors) throw new Error('Error code 404, see XUMM Dev Console, reference: test-ref');
+  return null;
 });
 const cancel = vi.fn(async (uuid: string) => {
   const x = store.get(uuid)!;
@@ -71,6 +79,8 @@ beforeEach(() => {
   marked.length = 0;
   sent = [];
   cancelReason = 'OK';
+  failGet.clear();
+  vi.useRealTimers();
   create.mockClear();
   get.mockClear();
   cancel.mockClear();
@@ -172,6 +182,21 @@ describe('pay-fee keeps one fee request per invoice', () => {
     sent = null;
     expect((await pay()).status).toBe(503);
     expect(create).not.toHaveBeenCalled();
+  });
+
+  it('a failed lookup of the previous slot returns 503 and creates nothing', async () => {
+    const { feeIdentifier, FEE_SLOT_MS } = await import('../fee-payload-guard');
+    const slot = Math.floor(Date.now() / FEE_SLOT_MS) + 1;
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(slot * FEE_SLOT_MS - 4 * 60_000); // 4 min before the slot boundary
+    const first = await pay();
+    expect(first.status).toBe(200);
+    vi.setSystemTime(slot * FEE_SLOT_MS + 60_000); // 1 min after: the first request is still live
+    failGet.add(feeIdentifier('INV-1', slot - 1, 0));
+    const r = await pay();
+    expect(r.status).toBe(503);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(only()).toHaveLength(1);
   });
 
   it('already-paid refusal is unchanged', async () => {
