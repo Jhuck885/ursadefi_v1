@@ -6,6 +6,7 @@ import { inlineText, parseMarkdown, type Block } from '@/lib/blog/markdown';
 export const WHITEPAPER = {
   slug: 'x402-agent-payments-on-xrpl',
   published: '2026-10-10',
+  revision: 'rev5',
   pdf: '/whitepaper/x402-agent-payments-on-xrpl.pdf',
   pdfPages: 11,
   pdfBytes: 1_546_557,

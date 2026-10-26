@@ -30,6 +30,7 @@ describe('whitepaper', () => {
       expect(i.alt.length).toBeGreaterThan(0);
     }
     expect(imgs.some((i) => /lockup/.test(i.src))).toBe(false);
+    expect(existsSync('public/whitepaper/assets/ursadefi-logo-lockup.png')).toBe(false);
   });
 
   it('ships the real PDF with the size and page count the page states', () => {

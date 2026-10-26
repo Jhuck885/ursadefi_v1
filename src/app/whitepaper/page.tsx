@@ -43,19 +43,14 @@ export default function WhitepaperPage() {
         </h1>
         <p className="ui-lede mt-3">{wp.subtitle}</p>
         <p className="mt-4 text-[13px] leading-5 text-[var(--text-3)]">
-          {wp.byline} · <time dateTime={WHITEPAPER.published} className="tabular-nums">{WHITEPAPER.published}</time>
+          {wp.byline} · <time dateTime={WHITEPAPER.published} className="tabular-nums">{WHITEPAPER.published}</time> · {WHITEPAPER.revision}
         </p>
 
         <div className="mt-6 min-[1101px]:hidden">
-          <div className="grid gap-3">
-            <a href={WHITEPAPER.pdf} download={PDF_NAME} className="btn btn-primary w-full">
-              <Download className="h-4 w-4" aria-hidden="true" />
-              Download PDF
-            </a>
-            <Link href="/blog" className="btn btn-secondary w-full">
-              Read on the blog
-            </Link>
-          </div>
+          <a href={WHITEPAPER.pdf} download={PDF_NAME} className="btn btn-primary w-full">
+            <Download className="h-4 w-4" aria-hidden="true" />
+            Download PDF
+          </a>
           <p className="mt-2 text-center text-[13px] leading-5 text-[var(--text-3)]">{PDF_META}</p>
           <details className="mt-6 rounded-[var(--r-md)] border border-[var(--border)] px-4 py-3">
             <summary className="cursor-pointer text-[15px] font-semibold leading-6 text-[var(--text)]">Contents</summary>
@@ -98,12 +93,8 @@ export default function WhitepaperPage() {
               </dd>
               <dt className="text-[13px] leading-5 text-[var(--text-3)]">Author</dt>
               <dd className="mb-3 text-sm leading-5 text-[var(--text)]">{wp.byline.replace(/^By\s+/, '')}</dd>
-              <dt className="text-[13px] leading-5 text-[var(--text-3)]">Blog</dt>
-              <dd className="text-sm leading-5">
-                <Link href="/blog" className="ui-link">
-                  Read on the blog
-                </Link>
-              </dd>
+              <dt className="text-[13px] leading-5 text-[var(--text-3)]">Blog post</dt>
+              <dd className="text-sm leading-5 text-[var(--text-2)]">Not on the blog yet</dd>
             </dl>
           </section>
         </div>

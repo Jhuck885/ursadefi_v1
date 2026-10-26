@@ -33,7 +33,7 @@ export default function WhitepaperToc({ items }: { items: TocItem[] }) {
   }, [items]);
 
   return (
-    <nav aria-label="Contents" className="sticky top-[84px] max-h-[calc(100dvh-108px)] self-start overflow-y-auto">
+    <nav aria-label="Contents" className="sticky top-[80px] -m-1 max-h-[calc(100dvh-108px)] self-start overflow-y-auto p-1">
       <h2 className="mb-3 text-xs font-semibold uppercase leading-4 tracking-[.06em] text-[var(--text-3)]">Contents</h2>
       <ol className="border-l border-[var(--border)]">
         {items.map((i) => {

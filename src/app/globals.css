@@ -534,10 +534,3 @@ html .cta-stack .text-\[11px\] { font-size: 12px; line-height: 18px; color: var(
 .tab-item { color: var(--text-2); transition: color var(--t-fast) var(--ease-out); border-radius: var(--r-sm); }
 .tab-item:hover { color: var(--text); }
 .tab-item[aria-current='page'] { color: var(--accent); font-weight: 600; }
-
-/* tailwind.config.js (which Tailwind 3 loads before the .ts file) has no darkMode: 'class', so
-   `dark:` follows the OS, not the site theme. Pin the blog header pair to the .dark class instead. */
-html.dark .dark\:hidden { display: none; }
-html.dark .hidden.dark\:block { display: block; }
-html:not(.dark) .dark\:hidden { display: block; }
-html:not(.dark) .hidden.dark\:block { display: none; }
