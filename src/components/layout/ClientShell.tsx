@@ -2,21 +2,21 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import BrandMark from '@/components/layout/BrandMark';
 import { Moon, Sun } from 'lucide-react';
 import { WalletProvider, useWallet } from '@/context/WalletContext';
 import { ToastProvider } from '@/components/ui/Toast';
 import { X_PROFILE_URL } from '@/lib/site-copy';
-import RouteBackground from '@/components/background/RouteBackground';
 
 function BrandLink() {
   const { wallet, isReady } = useWallet();
   const href = isReady && wallet?.address ? '/dashboard' : '/';
 
   return (
-    <Link href={href} className="flex items-center gap-3">
-      <BrandMark className="h-8 w-8" />
-      <div className="text-xs text-[var(--text-secondary)] hidden sm:block">
+    <Link href={href} className="flex items-center gap-3 rounded-[var(--r-sm)]">
+      <BrandMark className="h-7 w-7" />
+      <div className="hidden text-[13px] font-medium leading-5 text-[var(--text-2)] min-[601px]:block">
         Invoicing on the XRP Ledger
       </div>
     </Link>
@@ -54,52 +54,45 @@ export default function ClientShell({ children }: { children: React.ReactNode })
     }
   };
 
+  const pathname = usePathname() ?? '';
+  const current = (href: string) => (pathname === href || pathname.startsWith(`${href}/`) ? 'page' : undefined);
+
   return (
-    <>
-        <WalletProvider>
-          <ToastProvider>
-            <nav className="site-header fixed top-0 left-0 right-0 z-50 px-4 py-3 flex justify-between items-center">
-              <div className="flex items-center gap-3 logo-wrapper">
-                <BrandLink />
-              </div>
-              <div className="flex items-center gap-3">
-                <Link
-                  href="/blog"
-                  className="site-nav-link text-sm"
-                >
-                  Blog
-                </Link>
-                <Link href="/faq" className="site-nav-link text-sm">
-                  FAQ
-                </Link>
-                <Link
-                  href="/help"
-                  className="site-nav-link text-sm"
-                >
-                  About
-                </Link>
-                <button
-                  onClick={toggleTheme}
-                  className="p-2 rounded-xl border border-[var(--border-color)] hover:bg-[var(--bg-secondary)] transition flex items-center justify-center"
-                  aria-label="Toggle theme"
-                >
-                  {isDark ? <Sun size={18} className="text-yellow-400" /> : <Moon size={18} className="text-blue-400" />}
-                </button>
-              </div>
-            </nav>
-            <RouteBackground />
-            <div className="relative z-[1] pt-16">{children}</div>
-            <footer className="site-footer px-4 py-6 text-sm text-[var(--text-muted)] flex flex-wrap items-center gap-x-6 gap-y-2 justify-center">
-              <Link href="/blog" className="site-nav-link">Blog</Link>
-              <Link href="/faq" className="site-nav-link">FAQ</Link>
-              <Link href="/help" className="site-nav-link">About</Link>
-              <a href={X_PROFILE_URL} target="_blank" rel="noopener noreferrer" className="site-nav-link">
-                X (@UrsaDeFi)
-              </a>
-              <span className="font-mono text-xs">ursadefi.com</span>
-            </footer>
-          </ToastProvider>
-        </WalletProvider>
-    </>
+    <WalletProvider>
+      <ToastProvider>
+        <div className="flex min-h-[100dvh] flex-col">
+          <nav className="site-header sticky top-0 z-50 flex items-center justify-between px-4 min-[601px]:px-6">
+            <div className="logo-wrapper flex items-center gap-3">
+              <BrandLink />
+            </div>
+            <div className="flex items-center gap-1">
+              <Link href="/blog" className="site-nav-link" aria-current={current('/blog')}>
+                Blog
+              </Link>
+              <Link href="/faq" className="site-nav-link" aria-current={current('/faq')}>
+                FAQ
+              </Link>
+              <Link href="/help" className="site-nav-link" aria-current={current('/help')}>
+                About
+              </Link>
+              <button onClick={toggleTheme} className="theme-toggle ml-2" aria-label="Toggle theme">
+                {isDark ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
+              </button>
+            </div>
+          </nav>
+          <div className="relative flex-1">{children}</div>
+          <footer className="site-footer flex flex-wrap items-center justify-center gap-x-5 gap-y-3 px-6 py-6 text-[13px] font-medium leading-5 min-[601px]:gap-x-6">
+            <Link href="/blog" aria-current={current('/blog')}>Blog</Link>
+            <Link href="/faq" aria-current={current('/faq')}>FAQ</Link>
+            <Link href="/help" aria-current={current('/help')}>About</Link>
+            <Link href="/whitepaper" aria-current={current('/whitepaper')}>Whitepaper</Link>
+            <a href={X_PROFILE_URL} target="_blank" rel="noopener noreferrer">
+              X (@UrsaDeFi)
+            </a>
+            <span className="font-mono text-[var(--text-3)]">ursadefi.com</span>
+          </footer>
+        </div>
+      </ToastProvider>
+    </WalletProvider>
   );
 }

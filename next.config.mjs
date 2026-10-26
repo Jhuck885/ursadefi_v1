@@ -12,6 +12,10 @@ const securityHeaders = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // /about has no page of its own; the About content lives at /help. permanent → 308.
+  async redirects() {
+    return [{ source: '/about', destination: '/help', permanent: true }];
+  },
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },

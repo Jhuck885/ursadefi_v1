@@ -1,5 +1,6 @@
 'use client';
 
+import { FileText } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import InvoiceCard from './InvoiceCard';
 import { Invoice } from '@/types';
@@ -110,7 +111,7 @@ export default function InvoiceFeed() {
   if (loading) {
     return (
       <div className="max-w-2xl mx-auto pt-8 px-4">
-        <div className="text-center py-10 text-zinc-500">Loading your invoices...</div>
+        <div className="py-10 text-center text-[var(--text-2)]">Loading your invoices...</div>
       </div>
     );
   }
@@ -118,7 +119,12 @@ export default function InvoiceFeed() {
   return (
     <div className="max-w-2xl mx-auto space-y-6 pt-8 overflow-y-auto h-[calc(100vh-4rem)] px-4">
       {invoices.length === 0 && (
-        <div className="text-center py-20 text-zinc-500">No invoices yet — create one above</div>
+        <div className="ui-empty max-w-none">
+          <div className="ui-empty__icon" aria-hidden="true">
+            <FileText className="h-5 w-5" />
+          </div>
+          <p className="text-[var(--text-2)]">Create your first invoice from Quick Actions.</p>
+        </div>
       )}
       {invoices.map((inv) => (
         <InvoiceCard key={inv.id} invoice={inv} />

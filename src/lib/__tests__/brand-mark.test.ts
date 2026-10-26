@@ -7,10 +7,9 @@ describe('header bear mark', () => {
     expect(b.subarray(1, 4).toString()).toBe('PNG');
     expect(b[25]).toBe(6); // IHDR colour type: truecolour + alpha
   });
-  it('CSS: black in light, white in dark, no shadow', () => {
+  it('CSS: follows the text token (near-black in light, near-white in dark), no shadow', () => {
     const css = readFileSync('src/app/globals.css', 'utf8');
-    expect(css).toMatch(/\.brand-mark \{[^}]*background-color: #000;[^}]*mask: url\('\/ursa-mark\.png'\)[^}]*box-shadow: none/);
-    expect(css).toMatch(/\.dark \.brand-mark \{\s*background-color: #fff;/);
+    expect(css).toMatch(/\.brand-mark \{[^}]*background-color: var\(--text\);[^}]*mask: url\('\/ursa-mark\.png'\)[^}]*box-shadow: none/);
   });
   it('header and sidebar no longer use the black-square raster', () => {
     for (const [f, tag] of [['src/components/layout/ClientShell.tsx', '<BrandMark'], ['src/components/layout/LeftSidebar.tsx', '<WalletBox'], ['src/components/profile/Avatar.tsx', '<BrandMark']]) {

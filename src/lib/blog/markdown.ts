@@ -2,12 +2,13 @@
  * Minimal Markdown parser for the blog. It returns a plain node tree that is rendered as React
  * elements, so text is always escaped by React and no raw HTML from the source is ever injected.
  * Supported: headings, paragraphs, blockquotes, tables, ordered/unordered lists, images,
- * **bold**, *italic*, [links](https://...) and bare https:// URLs.
+ * **bold**, *italic*, `code`, [links](https://...) and bare https:// URLs.
  */
 export type Inline =
   | { t: 'text'; v: string }
   | { t: 'strong'; c: Inline[] }
   | { t: 'em'; c: Inline[] }
+  | { t: 'code'; v: string }
   | { t: 'link'; href: string; c: Inline[] };
 
 export type Block =
@@ -17,6 +18,11 @@ export type Block =
   | { t: 'img'; src: string; alt: string }
   | { t: 'list'; ordered: boolean; start: number; items: Inline[][] }
   | { t: 'table'; head: Inline[][]; rows: Inline[][][] };
+
+/** Plain text of an inline run (for heading anchors and page titles). */
+export function inlineText(nodes: Inline[]): string {
+  return nodes.map((n) => (n.t === 'text' || n.t === 'code' ? n.v : inlineText(n.c))).join('');
+}
 
 /** Only http(s), site-relative and in-page links are allowed; anything else becomes text. */
 export function safeHref(href: string): string | null {
@@ -38,7 +44,11 @@ export function parseInline(src: string): Inline[] {
   while (i < src.length) {
     const rest = src.slice(i);
     let m: RegExpMatchArray | null;
-    if ((m = rest.match(/^\*\*(.+?)\*\*/))) {
+    if ((m = rest.match(/^`([^`]+)`/))) {
+      flush();
+      out.push({ t: 'code', v: m[1] });
+      i += m[0].length;
+    } else if ((m = rest.match(/^\*\*(.+?)\*\*/))) {
       flush();
       out.push({ t: 'strong', c: parseInline(m[1]) });
       i += m[0].length;

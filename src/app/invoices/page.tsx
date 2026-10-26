@@ -10,7 +10,7 @@ import LocalOnlyBadge from '@/components/invoice/LocalOnlyBadge';
 import { Invoice } from '@/types';
 import {
   FileText, Search, Plus, Trash2, Home, Users, User,
-  CheckCircle2, Bell, X, CalendarPlus, DollarSign
+  CheckCircle2, Bell, X, CalendarPlus, DollarSign, Wallet,
 } from 'lucide-react';
 import { api } from '@/lib/data-client';
 import { isDemoWallet } from '@/lib/demo';
@@ -409,10 +409,13 @@ export default function InvoicesPage() {
 
   if (!isConnected) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-[var(--text-primary)]">
-        <div className="text-center">
-          <p className="text-[var(--text-secondary)] mb-4">Please connect your wallet to view invoices.</p>
-          <Link href="/" className="inline-flex items-center gap-2 px-6 py-3 btn-primary rounded-full text-sm font-medium transition">
+      <div className="flex min-h-[calc(100dvh-60px-69px)] items-center justify-center px-4 py-12 text-[var(--text)]">
+        <div className="ui-empty w-full">
+          <div className="ui-empty__icon" aria-hidden="true">
+            <Wallet className="h-5 w-5" />
+          </div>
+          <p className="mb-5 text-[var(--text-2)]">Please connect your wallet to view invoices.</p>
+          <Link href="/" className="btn btn-primary">
             Connect Wallet
           </Link>
         </div>

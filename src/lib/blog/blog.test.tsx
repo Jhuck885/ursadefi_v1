@@ -144,8 +144,10 @@ describe('blog', () => {
         expect(buf.subarray(8, 12).toString()).toBe('WEBP');
         expect(buf.length).toBeLessThan(120_000);
       }
-      expect(html).toMatch(/dark:hidden/);
-      expect(html).toMatch(/hidden dark:block/);
+      // The pair follows the site's html.dark class, not the OS colour scheme.
+      expect(html).toMatch(/ block \[html\.dark_&(amp;)?\]:hidden/);
+      expect(html).toMatch(/ hidden \[html\.dark_&(amp;)?\]:block/);
+      expect(html).not.toMatch(/dark:hidden|dark:block/);
       expect(html).toContain(`alt="${title.replace(/'/g, '&#x27;')}"`);
     },
   );
