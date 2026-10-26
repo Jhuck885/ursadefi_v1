@@ -11,9 +11,11 @@ interface Props {
   invoice: Invoice;
   /** Called once the server has verified the payment (status -> paid_fee_due). */
   onPaid?: () => void;
+  /** View-only /demo preview: never calls Xaman or the ledger. */
+  demoPreview?: boolean;
 }
 
-export default function PayInvoiceButton({ invoice, onPaid }: Props) {
+export default function PayInvoiceButton({ invoice, onPaid, demoPreview = false }: Props) {
   const { wallet } = useWallet();
   const demo = isDemoWallet(wallet?.address);
   const { success, error, warning, info } = useToast();
@@ -25,6 +27,10 @@ export default function PayInvoiceButton({ invoice, onPaid }: Props) {
   const destination = invoice.receiver || invoice.recipient || '';
 
   const enableTrustline = async () => {
+    if (demoPreview) {
+      info('Demo — nothing is sent');
+      return;
+    }
     setBusy(true);
     try {
       const res = await fetch('/api/xaman/enable-trustline', {
@@ -71,6 +77,10 @@ export default function PayInvoiceButton({ invoice, onPaid }: Props) {
   };
 
   const pay = async () => {
+    if (demoPreview) {
+      info('Demo — nothing is sent');
+      return;
+    }
     if (demo) {
       warning('Connect a real Xaman wallet to send stablecoin payments.');
       return;

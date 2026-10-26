@@ -6,7 +6,7 @@ import ExchangePayBox from '@/components/invoice/ExchangePayBox';
 import type { Invoice } from '@/types';
 import { readAndStripPayToken, qtyText } from '@/lib/pay-link';
 
-type View = {
+export type View = {
   id: string;
   status: string;
   payable: boolean;
@@ -30,13 +30,21 @@ const usd = (n: number | null | undefined) => (n == null || !Number.isFinite(n) 
 // In-memory only (never storage): survives a remount/effect re-run after the fragment was stripped.
 const tokenCache = new Map<string, string>();
 
-export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
-  const [token, setToken] = useState<string | null>(null);
-  const [view, setView] = useState<View | null>(null);
+export default function PayPageClient({
+  invoiceId,
+  demo,
+}: {
+  invoiceId: string;
+  /** View-only /demo preview: render this fixture; no fragment read, no fetch. */
+  demo?: { view: View; paid?: boolean };
+}) {
+  const [token, setToken] = useState<string | null>(demo ? 'demo' : null);
+  const [view, setView] = useState<View | null>(demo?.view ?? null);
   const [err, setErr] = useState<string | null>(null);
-  const [paid, setPaid] = useState(false);
+  const [paid, setPaid] = useState(Boolean(demo?.paid));
 
   useEffect(() => {
+    if (demo) return;
     // Read #t=<token> once, then remove the fragment from the address bar so it can't leak via
     // copy/paste, history sync, analytics or share buttons. Kept only in memory.
     // Keep the token across effect re-runs (React strict mode): the fragment is already stripped then.
@@ -131,7 +139,7 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
             Status: <span className="font-medium">{paid ? 'Paid' : view.status.replace(/_/g, ' ')}</span>
           </div>
           {view.payable && !paid && invoiceForButton ? (
-            <PayInvoiceButton invoice={invoiceForButton} onPaid={() => setPaid(true)} />
+            <PayInvoiceButton invoice={invoiceForButton} onPaid={() => setPaid(true)} demoPreview={!!demo} />
           ) : (
             !paid && <p className="text-sm text-[var(--text-muted)]">This invoice is not open for payment.</p>
           )}
@@ -143,6 +151,7 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
               destinationTag={view.destinationTag}
               xrpAmount={view.xrpAmount}
               onPaid={() => setPaid(true)}
+              demoPreview={!!demo}
             />
           )}
           {paid && <p className="text-sm text-green-500">Payment verified on the XRP Ledger. Thank you!</p>}

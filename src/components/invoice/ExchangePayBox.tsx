@@ -34,6 +34,7 @@ export default function ExchangePayBox({
   destinationTag,
   xrpAmount,
   onPaid,
+  demoPreview = false,
 }: {
   invoiceId: string;
   token: string | null | undefined;
@@ -41,6 +42,8 @@ export default function ExchangePayBox({
   destinationTag: number | null | undefined;
   xrpAmount: number | null | undefined;
   onPaid?: () => void;
+  /** View-only /demo preview: "Check for payment" never calls the server. */
+  demoPreview?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -48,6 +51,10 @@ export default function ExchangePayBox({
 
   const check = async () => {
     if (!token) return;
+    if (demoPreview) {
+      setMsg('Demo — nothing is sent. No ledger check in the preview.');
+      return;
+    }
     setBusy(true);
     setMsg(null);
     try {
