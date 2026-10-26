@@ -31,6 +31,7 @@ vi.mock('../supabase-admin', () => ({
 
 const create = vi.fn(async (p: any) => ({ uuid: 'u1', next: { always: 'x' }, refs: {}, _p: p }));
 vi.mock('xumm-sdk', () => ({ XummSdk: class { payload = { create }; } }));
+vi.mock('../xrpl-tx', async (orig) => ({ ...(await orig<typeof import('../xrpl-tx')>()), fetchSentPayments: async () => [] }));
 const marks: string[] = [];
 let rlOk = true;
 vi.mock('@/lib/auth-store', () => ({
