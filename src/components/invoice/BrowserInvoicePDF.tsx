@@ -177,7 +177,7 @@ export default function BrowserInvoicePDF({
     return (
       <button
         onClick={openPDF}
-        className="px-4 py-1.5 text-xs font-medium border border-[var(--border-color)] hover:bg-[var(--bg-secondary)] rounded-full transition"
+        className="btn btn-sm btn-outline"
       >
         Open PDF
       </button>
@@ -188,7 +188,7 @@ export default function BrowserInvoicePDF({
     return (
       <button
         onClick={openPDF}
-        className="px-4 py-1.5 text-xs font-medium border border-[var(--border-color)] hover:bg-[var(--bg-secondary)] rounded-full transition"
+        className="btn btn-sm btn-outline"
       >
         Send Reminder
       </button>
@@ -198,7 +198,7 @@ export default function BrowserInvoicePDF({
   return (
     <button
       onClick={openPDF}
-      className="w-full py-3.5 btn-primary font-semibold rounded-full transition"
+      className="btn btn-primary w-full"
     >
       Save & Send Invoice
     </button>

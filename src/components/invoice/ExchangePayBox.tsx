@@ -1,27 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { XAMAN_NO_TAG_NOTE, EXCHANGE_NO_TAG_NOTE, EXCHANGE_STEPS, EXCHANGE_STEPS_TITLE, EXCHANGE_TAG_HINT, EXCHANGE_TAG_LABEL, EXCHANGE_XRP_NOTE, STAY_SAFE_TITLE, STAY_SAFE_TIPS } from '@/lib/exchange-copy';
-
-function CopyButton({ value, label }: { value: string; label: string }) {
-  const [done, setDone] = useState(false);
-  return (
-    <button
-      type="button"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(value);
-          setDone(true);
-          setTimeout(() => setDone(false), 1500);
-        } catch {}
-      }}
-      className="ml-2 px-2 py-0.5 text-xs border border-[var(--border-color)] rounded-full hover:bg-[var(--bg-secondary)]"
-      aria-label={`Copy ${label}`}
-    >
-      {done ? 'Copied' : 'Copy'}
-    </button>
-  );
-}
+import { CheckCircle2, AlertTriangle } from 'lucide-react';
+import CopyButton from '@/components/ui/CopyButton';
+import { XAMAN_NO_TAG_NOTE_SCREEN, EXCHANGE_NO_TAG_NOTE, EXCHANGE_STEPS, EXCHANGE_STEPS_TITLE, EXCHANGE_TAG_HINT, EXCHANGE_TAG_LABEL, EXCHANGE_XRP_NOTE, STAY_SAFE_TITLE, STAY_SAFE_TIPS } from '@/lib/exchange-copy';
 
 /**
  * Receiving address + DestinationTag for exchange payers, and "Check for payment", which asks the
@@ -74,52 +56,65 @@ export default function ExchangePayBox({
     }
   };
 
+  // Display only: bold the note's first sentence; the text itself is unchanged.
+  const firstStop = XAMAN_NO_TAG_NOTE_SCREEN.indexOf('? ');
+  const noteHead = firstStop > 0 ? XAMAN_NO_TAG_NOTE_SCREEN.slice(0, firstStop + 1) : XAMAN_NO_TAG_NOTE_SCREEN;
+  const noteTail = firstStop > 0 ? XAMAN_NO_TAG_NOTE_SCREEN.slice(firstStop + 1) : '';
+
   return (
-    <div className="rounded-xl border border-[var(--border-color)] p-4 text-sm space-y-2" data-testid="exchange-pay">
-      <p className="text-xs text-emerald-500">{XAMAN_NO_TAG_NOTE}</p>
+    <div className="rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--surface)] p-4 text-sm leading-[22px] space-y-4" data-testid="exchange-pay">
+      <p className="flex gap-2 text-[var(--success)]">
+        <CheckCircle2 className="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" />
+        <span><strong className="font-semibold">{noteHead}</strong>{noteTail}</span>
+      </p>
       <div>
-        <div className="text-[var(--text-secondary)] text-xs">Receiving address</div>
-        <div className="font-mono text-xs break-all">
-          {receiver}
-          <CopyButton value={receiver} label="receiving address" />
+        <div className="text-[13px] leading-5 font-medium text-[var(--text-2)]">Receiving address</div>
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <span className="font-mono text-[13px] break-all text-[var(--text)]">{receiver}</span>
+          <CopyButton value={receiver} ariaLabel="Copy receiving address" />
         </div>
       </div>
       <div>
-        <div className="text-[var(--text-secondary)] text-xs">{EXCHANGE_TAG_LABEL}</div>
-        <div className="font-mono text-base font-semibold">
-          {destinationTag}
-          <CopyButton value={String(destinationTag)} label="destination tag" />
+        <div className="text-[13px] leading-5 font-medium text-[var(--text-2)]">{EXCHANGE_TAG_LABEL}</div>
+        <div className="mt-1 flex items-center gap-2">
+          <span className="font-mono text-xl font-bold tabular-nums text-[var(--text)]">{destinationTag}</span>
+          <CopyButton value={String(destinationTag)} ariaLabel="Copy destination tag" />
         </div>
-        <p className="text-xs text-[var(--text-secondary)] mt-1">{EXCHANGE_TAG_HINT}</p>
+        <p className="text-[13px] leading-5 text-[var(--text-2)] mt-1">{EXCHANGE_TAG_HINT}</p>
       </div>
       <div>
-        <div className="text-xs font-semibold text-[var(--text-primary)]">{EXCHANGE_STEPS_TITLE}</div>
-        <ol className="list-decimal pl-5 text-xs text-[var(--text-secondary)] space-y-0.5 mt-1">
+        <div className="text-[13px] leading-5 font-semibold text-[var(--text)]">{EXCHANGE_STEPS_TITLE}</div>
+        <ol className="list-decimal pl-5 text-[13px] leading-5 text-[var(--text-2)] space-y-0.5 mt-1">
           {EXCHANGE_STEPS.map((s) => <li key={s}>{s}</li>)}
         </ol>
-        <p className="text-xs text-amber-500 mt-1">{EXCHANGE_NO_TAG_NOTE}</p>
+        <p className="mt-3 flex gap-2 text-[13px] leading-5 font-medium text-[var(--warning)]">
+          <AlertTriangle className="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" />
+          <span>{EXCHANGE_NO_TAG_NOTE}</span>
+        </p>
       </div>
-      <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-2" data-testid="stay-safe">
-        <div className="text-xs font-semibold text-[var(--text-primary)]">{STAY_SAFE_TITLE}</div>
-        <ul className="list-disc pl-5 text-xs text-[var(--text-secondary)] space-y-0.5 mt-1">
+      <div className="rounded-[var(--r-md)] border border-[var(--warning-border)] bg-[var(--warning-soft)] p-3" data-testid="stay-safe">
+        <div className="text-[13px] leading-5 font-semibold text-[var(--text)]">{STAY_SAFE_TITLE}</div>
+        <ul className="list-disc pl-5 text-[13px] leading-5 text-[var(--text)] space-y-0.5 mt-1">
           {STAY_SAFE_TIPS.map((t) => <li key={t}>{t}</li>)}
         </ul>
       </div>
-      <p className="text-xs text-[var(--text-muted)]">
+      <p className="text-[13px] leading-5 text-[var(--text-2)]">
         {EXCHANGE_XRP_NOTE}
-        {xrpAmount ? <> Amount: <span className="font-mono">{xrpAmount.toFixed(6)} XRP</span>.</> : null}
+        {xrpAmount ? <> Amount: <span className="font-mono font-semibold text-[var(--text)]">{xrpAmount.toFixed(6)} XRP</span>.</> : null}
       </p>
       {token && (
         <button
           type="button"
           onClick={check}
           disabled={busy}
-          className="px-4 py-1.5 text-xs font-medium border border-[var(--border-color)] hover:bg-[var(--bg-secondary)] rounded-full transition disabled:opacity-50"
+          aria-busy={busy ? true : undefined}
+          className="btn btn-sm btn-secondary"
         >
-          {busy ? 'Checking…' : 'Check for payment'}
+          {busy && <span className="spinner" aria-hidden="true" />}
+          Check for payment
         </button>
       )}
-      {msg && <p className="text-xs text-[var(--text-secondary)]">{msg}</p>}
+      {msg && <p className="text-[13px] leading-5 text-[var(--text-2)]" role="status">{msg}</p>}
     </div>
   );
 }

@@ -9,6 +9,8 @@ import { Invoice } from '@/types';
 import { api } from '@/lib/data-client';
 import { useToast } from '@/components/ui/Toast';
 import { isDemoWallet } from '@/lib/demo';
+import { fmtUsd, fmtApprox, shortAddress } from '@/lib/format-display';
+import CopyButton from '@/components/ui/CopyButton';
 import {
   MIN_INVOICE_USD,
   validateInvoiceAmount,
@@ -462,10 +464,8 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
     }
   };
 
-  const primaryButton =
-    'w-full py-3.5 btn-primary font-semibold rounded-full transition disabled:opacity-60';
-  const secondaryButton =
-    'w-full py-3 text-sm border border-[var(--border-color)] hover:bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] rounded-full transition disabled:opacity-60';
+  const secondaryButton = 'btn btn-secondary w-full';
+  const fieldClass = 'ui-field';
 
   const belowInvoiceMin = subtotal > 0 && subtotal < MIN_INVOICE_USD;
   const belowMintMin = subtotal > 0 && subtotal < MIN_MINT_USD;
@@ -474,22 +474,22 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
     <div className="space-y-5">
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div>
-          <label className="block text-xs text-[var(--text-secondary)] mb-1">INVOICE NAME</label>
+          <label className="field-label">INVOICE NAME</label>
           <input
             {...register('invoiceName', { required: 'Invoice name is required' })}
-            className="w-full bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-[var(--brand-primary)]"
+            className={fieldClass}
             placeholder="Project Alpha - Phase 1"
           />
-          {errors.invoiceName && <p className="text-red-400 text-xs mt-1">{errors.invoiceName.message}</p>}
+          {errors.invoiceName && <p className="text-[var(--danger)] text-xs mt-1">{errors.invoiceName.message}</p>}
         </div>
 
         <div>
-          <div className="flex items-center justify-between mb-1">
-            <label className="block text-xs text-[var(--text-secondary)]">TO (Client / Company)</label>
+          <div className="flex items-center justify-between gap-3 mb-1.5">
+            <label className="field-label mb-0">TO (Client / Company)</label>
             <button
               type="button"
               onClick={() => setShowNewClientForm(!showNewClientForm)}
-              className="px-3 py-1 text-xs font-medium rounded-full transition btn-outline"
+              className="btn btn-sm btn-secondary"
             >
               {showNewClientForm ? 'Cancel' : '+ New Client'}
             </button>
@@ -499,7 +499,7 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
             <select
               value={selectedClientId}
               onChange={(e) => handleClientSelect(e.target.value)}
-              className="w-full bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl px-4 py-3 text-sm mb-2 focus:outline-none focus:border-[var(--brand-primary)]"
+              className={`${fieldClass} mb-2`}
             >
               <option value="">-- Select existing client --</option>
               {clients.map((client) => (
@@ -511,16 +511,16 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
           )}
 
           {showNewClientForm && (
-            <div className="bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-2xl p-4 mb-3 space-y-3">
-              <input type="text" placeholder="Client / Company Name *" value={newClientName} onChange={(e) => setNewClientName(e.target.value)} className="w-full bg-[var(--bg-primary)] border border-[var(--border-color)] rounded-xl px-4 py-2.5 text-sm" />
-              <input type="email" placeholder="Email (optional)" value={newClientEmail} onChange={(e) => setNewClientEmail(e.target.value)} className="w-full bg-[var(--bg-primary)] border border-[var(--border-color)] rounded-xl px-4 py-2.5 text-sm" />
-              <input type="text" placeholder="Address (optional)" value={newClientAddress} onChange={(e) => setNewClientAddress(e.target.value)} className="w-full bg-[var(--bg-primary)] border border-[var(--border-color)] rounded-xl px-4 py-2.5 text-sm" />
-              <input type="text" placeholder="Phone (optional)" value={newClientPhone} onChange={(e) => setNewClientPhone(e.target.value)} className="w-full bg-[var(--bg-primary)] border border-[var(--border-color)] rounded-xl px-4 py-2.5 text-sm" />
+            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--r-md)] p-4 mb-3 space-y-3">
+              <input type="text" placeholder="Client / Company Name *" value={newClientName} onChange={(e) => setNewClientName(e.target.value)} className={fieldClass} />
+              <input type="email" placeholder="Email (optional)" value={newClientEmail} onChange={(e) => setNewClientEmail(e.target.value)} className={fieldClass} />
+              <input type="text" placeholder="Address (optional)" value={newClientAddress} onChange={(e) => setNewClientAddress(e.target.value)} className={fieldClass} />
+              <input type="text" placeholder="Phone (optional)" value={newClientPhone} onChange={(e) => setNewClientPhone(e.target.value)} className={fieldClass} />
               <button
                 type="button"
                 onClick={handleAddNewClient}
                 disabled={loading || !newClientName.trim()}
-                className="w-full py-2.5 btn-primary text-sm font-semibold rounded-full transition disabled:opacity-50"
+                className="btn btn-secondary w-full"
               >
                 Save New Client
               </button>
@@ -529,27 +529,27 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
 
           <input
             {...register('to', { required: 'Client is required' })}
-            className="w-full bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-[var(--brand-primary)]"
+            className={fieldClass}
             placeholder="Client name or email"
           />
-          {errors.to && <p className="text-red-400 text-xs mt-1">{errors.to.message}</p>}
+          {errors.to && <p className="text-[var(--danger)] text-xs mt-1">{errors.to.message}</p>}
         </div>
 
         <div>
-          <label className="block text-xs text-[var(--text-secondary)] mb-1">DESCRIPTION (max 1500 characters)</label>
+          <label className="field-label">DESCRIPTION (max 1500 characters)</label>
           <textarea
             {...register('description', { maxLength: 1500 })}
             rows={5}
             maxLength={1500}
-            className="w-full bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl px-4 py-3 text-sm resize-y focus:outline-none focus:border-[var(--brand-primary)]"
+            className={`${fieldClass} h-auto min-h-[120px] py-3 resize-y`}
             placeholder="Detailed description of work..."
           />
-          <p className="text-[10px] text-[var(--text-muted)] text-right mt-1">{watch('description')?.length || 0}/1500</p>
+          <p className="text-xs leading-4 text-[var(--text-3)] text-right mt-1 tabular-nums">{watch('description')?.length || 0}/1500</p>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-4 items-end">
           <div>
-            <label className="block text-xs text-[var(--text-secondary)] mb-1">SERVICE AMOUNT (USD)</label>
+            <label className="field-label">SERVICE AMOUNT (USD)</label>
             <input
               type="number"
               step="0.01"
@@ -559,72 +559,79 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
                 required: true,
                 min: { value: MIN_INVOICE_USD, message: `Minimum invoice amount is $${MIN_INVOICE_USD}` },
               })}
-              className="w-full bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl px-4 py-3 text-lg font-semibold focus:outline-none focus:border-[var(--brand-primary)]"
+              className={`${fieldClass} tabular-nums`}
             />
             {belowInvoiceMin && (
-              <p className="text-amber-400 text-xs mt-1">Minimum service amount is ${MIN_INVOICE_USD}</p>
+              <p className="text-[var(--warning)] text-xs mt-1">Minimum service amount is ${MIN_INVOICE_USD}</p>
             )}
-            {errors.amount && <p className="text-red-400 text-xs mt-1">{errors.amount.message}</p>}
+            {errors.amount && <p className="text-[var(--danger)] text-xs mt-1">{errors.amount.message}</p>}
           </div>
           <div>
-            <label className="block text-xs text-[var(--text-secondary)] mb-1">DUE DATE</label>
-            <input type="date" {...register('dueDate')} className="w-full bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl px-4 py-3 text-sm" />
+            <label className="field-label">DUE DATE</label>
+            <input type="date" {...register('dueDate')} className={`${fieldClass} tabular-nums`} />
           </div>
         </div>
 
         {subtotal > 0 && (
-          <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-4 space-y-2 text-sm">
-            <div className="flex justify-between text-[var(--text-secondary)]">
+          <div className="rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--surface)] p-4 space-y-2 text-sm leading-5 tabular-nums">
+            <div className="flex justify-between gap-3 text-[var(--text-2)]">
               <span>Service subtotal</span>
-              <span className="text-[var(--text-primary)] font-medium">${subtotal.toFixed(2)}</span>
+              <span className="text-[var(--text)] font-medium whitespace-nowrap">{fmtUsd(subtotal)}</span>
             </div>
-            <div className="flex justify-between text-[var(--text-secondary)]">
+            <div className="flex justify-between gap-3 text-[var(--text-2)]">
               <span>
                 Platform fee ({PLATFORM_FEE_PERCENT_LABEL}) — included in the client total; you send it to UrsaDeFi after your client pays
               </span>
-              <span className="text-[var(--text-primary)] font-medium">${platformFee.toFixed(2)}</span>
+              <span className="text-[var(--text)] font-medium whitespace-nowrap">{fmtUsd(platformFee)}</span>
             </div>
-            <div className="flex justify-between pt-2 border-t border-[var(--border-color)] font-semibold text-[var(--text-primary)]">
+            <div className="flex justify-between pt-2 border-t border-[var(--border)] font-semibold text-[var(--text)]">
               <span>Amount due</span>
-              <span>${amountDue.toFixed(2)}</span>
+              <span>{fmtUsd(amountDue)}</span>
             </div>
-            <div className="text-xs text-[var(--text-muted)]">
-              ≈ {watchedXrp.toFixed(2)} XRP (auto) · Drafts are free
+            <div className="text-xs leading-4 text-[var(--text-3)]">
+              ≈ {fmtApprox(watchedXrp)} XRP (auto) · Drafts are free
             </div>
           </div>
         )}
 
         {mintStatus && (
-          <div className="text-sm text-[var(--brand-primary)] animate-pulse text-center py-1">
+          <div className="text-sm text-[var(--accent)] text-center py-1" role="status">
             {mintStatus}
           </div>
         )}
 
         <div className="flex flex-col gap-3 pt-2">
-          <button type="submit" disabled={loading || belowInvoiceMin} className={primaryButton}>
+          <button type="submit" disabled={loading || belowInvoiceMin} className={secondaryButton}>
             Save draft (free)
           </button>
           {/* Mint is hidden here: a new invoice is an unpaid draft. Minting unlocks on the invoice
               card once the invoice is paid and its platform fee is settled. */}
           {!belowMintMin && subtotal > 0 && (
-            <p className="text-[10px] text-[var(--text-muted)] text-center leading-relaxed">
+            <p className="text-xs leading-4 text-[var(--text-3)] text-center">
               Optional NFT mint becomes available on the invoice after it is paid and the platform fee is settled.
             </p>
           )}
           {belowMintMin && subtotal > 0 && (
-            <p className="text-[10px] text-[var(--text-muted)] text-center leading-relaxed">
+            <p className="text-xs leading-4 text-[var(--text-3)] text-center">
               NFT mint is optional and only for invoices of ${MIN_MINT_USD}+.
-              It is <strong className="text-[var(--text-secondary)]">not</strong> a charge to use UrsaDeFi.
+              It is <strong className="text-[var(--text-2)]">not</strong> a charge to use UrsaDeFi.
             </p>
           )}
         </div>
 
-        <div className="text-xs">
-          <label className="block text-[var(--text-secondary)] mb-1" htmlFor="receiver-ro">Payments go to your connected wallet</label>
-          <input id="receiver-ro" readOnly value={wallet?.address || ''} className="w-full font-mono text-xs px-3 py-2 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] text-[var(--text-secondary)]" aria-readonly="true" />
+        <div>
+          <div className="mb-1.5 text-[13px] font-medium leading-5 text-[var(--text-2)]" id="receiver-ro-label">Payments go to your connected wallet</div>
+          {/* Read-only: shows the connected address truncated in the middle; full value in title and for screen readers. */}
+          <div className="ro-field" role="group" aria-labelledby="receiver-ro-label" data-testid="receiver-ro">
+            <span className="ro-field__value" title={wallet?.address || undefined}>
+              <span aria-hidden="true">{wallet?.address ? shortAddress(wallet.address) : '—'}</span>
+              <span className="sr-only">{wallet?.address || 'No wallet connected'}</span>
+            </span>
+            {wallet?.address && <CopyButton value={wallet.address} ariaLabel="Copy wallet address" />}
+          </div>
         </div>
 
-        <div className="text-[10px] text-[var(--text-muted)] text-center leading-relaxed">
+        <div className="text-xs leading-4 text-[var(--text-3)] text-center">
           Free drafts · Platform fee {PLATFORM_FEE_PERCENT_LABEL} on activate ·
           Min invoice ${MIN_INVOICE_USD} · Optional NFT on ${MIN_MINT_USD}+ invoices only
           {demo ? ' · Demo sandbox (local only)' : ''}

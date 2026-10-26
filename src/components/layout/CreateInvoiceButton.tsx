@@ -23,42 +23,41 @@ export default function CreateInvoiceButton({ variant = 'full', className = '' }
       {variant === 'fab' ? (
         <button
           onClick={() => setOpen(true)}
-          className={`fixed bottom-20 right-4 z-40 w-14 h-14 rounded-full btn-primary shadow-lg shadow-black/40 flex items-center justify-center transition active:scale-95 md:hidden ${className}`}
-          aria-label="Create new invoice"
+          className={`fab ${className}`}
+          aria-label="New Invoice"
         >
-          <Plus className="w-7 h-7" strokeWidth={2.5} />
+          <Plus className="w-6 h-6" strokeWidth={2.25} aria-hidden="true" />
         </button>
       ) : variant === 'inline' ? (
         <button
           onClick={() => setOpen(true)}
-          className={`inline-flex items-center gap-2 px-5 py-2.5 btn-primary rounded-full text-sm font-semibold transition ${className}`}
+          className={`btn btn-sm btn-primary ${className}`}
         >
-          <Plus className="w-4 h-4" />
           New Invoice
         </button>
       ) : (
         <button
           onClick={() => setOpen(true)}
-          className={`w-full py-4 btn-primary rounded-full font-bold transition ${className}`}
+          className={`btn btn-primary w-full ${className}`}
         >
           Create New Invoice
         </button>
       )}
 
       {open && (
-        <div className="fixed inset-0 bg-black/90 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4">
-          <div className="bg-[var(--bg-primary)] rounded-t-3xl sm:rounded-3xl p-6 sm:p-8 w-full max-w-lg h-[92vh] sm:h-[95vh] overflow-y-auto border border-[var(--border-color)] relative">
+        <div className="fixed inset-0 bg-[color-mix(in_srgb,var(--text)_55%,transparent)] flex items-end sm:items-center justify-center z-50 p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="new-invoice-title">
+          <div className="bg-[var(--bg)] rounded-t-[var(--r-lg)] sm:rounded-[var(--r-lg)] p-5 sm:p-6 w-full max-w-[480px] max-h-[92vh] sm:max-h-[95vh] overflow-y-auto border border-[var(--border)] relative">
             <button
               onClick={() => setOpen(false)}
-              className="absolute top-5 right-5 p-2 rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition"
+              className="absolute top-4 right-4 grid h-11 w-11 place-items-center rounded-full text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--surface)] transition"
               aria-label="Close"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" aria-hidden="true" />
             </button>
 
-            <div className="mb-6 pr-10">
-              <h2 className="text-2xl font-bold">Create New Invoice</h2>
-              <p className="text-[var(--text-secondary)] text-sm mt-1">Fill in the details below</p>
+            <div className="mb-6 pr-12">
+              <h2 id="new-invoice-title" className="ui-h2">Create New Invoice</h2>
+              <p className="ui-meta mt-1">Fill in the details below</p>
             </div>
 
             <InvoiceForm onSuccess={handleSuccess} />

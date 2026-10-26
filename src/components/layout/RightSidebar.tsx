@@ -7,6 +7,7 @@ import { api } from '@/lib/data-client';
 import CreateInvoiceButton from '@/components/layout/CreateInvoiceButton';
 import { useWallet } from '@/context/WalletContext';
 import { isDemoWallet } from '@/lib/demo';
+import { fmtUsd, fmtUsdPrice, fmtApprox } from '@/lib/format-display';
 
 type Quote = { usd: number; change24h: number | null; eur: number | null; jpy: number | null } | null;
 type Quotes = { xrp: Quote; btc: Quote; stale?: boolean; asOf?: number } | null;
@@ -63,35 +64,86 @@ function usePriceTint(price: number | null) {
   return tint ? `price-tint-${tint}` : '';
 }
 
-const PriceCard = ({ coin, label }: { coin: 'xrp' | 'btc'; label: string }) => {
-  const { q, loading } = useQuotes();
-  const price = q?.[coin]?.usd ?? null;
-  const change = q?.[coin]?.change24h ?? null;
-  const coinId = coin === 'btc' ? 'bitcoin' : 'ripple';
-  const delayed = !!q?.stale && price != null;
-  const tint = usePriceTint(price);
+const CARD = 'mb-3 rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--bg)] px-4 py-3.5';
 
-  if (loading) {
+/** hh:mm (24h) for the stale state line. Display only. */
+const hhmm = (ms?: number) =>
+  typeof ms === 'number' && Number.isFinite(ms)
+    ? new Date(ms).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false })
+    : '--:--';
+
+/** Card state line (§0.3): Live / Loading prices… / Stale · last updated {hh:mm} / Unavailable. */
+function StateLine({ state, asOf }: { state: 'live' | 'loading' | 'stale' | 'error'; asOf?: number }) {
+  if (state === 'loading') return <div className="rail-state">Loading prices…</div>;
+  if (state === 'error') return <div className="rail-state rail-state--danger">Unavailable</div>;
+  if (state === 'stale') return <div className="rail-state rail-state--warning">Stale · last updated {hhmm(asOf)}</div>;
+  return (
+    <div className="rail-state">
+      <span className="dot dot--success" aria-hidden="true" />
+      Live
+    </div>
+  );
+}
+
+function PriceSkeleton() {
+  return (
+    <div className="my-1 flex items-center gap-2" aria-hidden="true">
+      <span className="skel h-6 w-24" />
+      <span className="skel h-3 w-10" />
+    </div>
+  );
+}
+
+/** Rail-level alert (§5.2): stale or no data. Rendered once, above the first price card. */
+function RailAlert({ state }: { state: 'live' | 'loading' | 'stale' | 'error' }) {
+  if (state === 'loading') {
+    return <span role="status" className="sr-only-live">Loading prices…</span>;
+  }
+  if (state === 'stale') {
     return (
-      <div className="mb-3 rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--bg)] px-4 py-3.5">
-        <div className="text-[13px] font-medium leading-5 text-[var(--text-2)]">{label} Price (Live)</div>
-        <div className="text-[13px] leading-5 text-[var(--text-3)]">Loading...</div>
+      <div role="alert" className="alert alert--warning mb-3">
+        Prices may be out of date.
       </div>
     );
   }
+  if (state === 'error') {
+    return (
+      <div role="alert" className="alert alert--danger mb-3">
+        <span>Prices unavailable.</span>
+        {/* Plain reload of this page; no new fetch logic. */}
+        <a href="" className="ui-link font-semibold !text-[var(--danger)]">Retry</a>
+      </div>
+    );
+  }
+  return null;
+}
+
+const PriceCard = ({ coin, label, withAlert = false }: { coin: 'xrp' | 'btc'; label: string; withAlert?: boolean }) => {
+  const { q, loading } = useQuotes();
+  const price = q?.[coin]?.usd ?? null;
+  const change = q?.[coin]?.change24h ?? null;
+  const delayed = !!q?.stale && price != null;
+  const tint = usePriceTint(price);
+  const state = loading ? 'loading' : price == null ? 'error' : delayed ? 'stale' : 'live';
+  const railState = loading ? 'loading' : !q ? 'error' : q.stale ? 'stale' : 'live';
 
   return (
-    <div className="mb-3 rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--bg)] px-4 py-3.5">
-      <div className="text-[13px] font-medium leading-5 text-[var(--text-2)]">{label} Price (Live)</div>
-      <div className={`price-value rounded-[var(--r-sm)] text-[22px] font-semibold leading-7 tabular-nums text-[var(--text)] ${tint}`}>
-        {price != null ? `$${price.toFixed(coinId === 'bitcoin' ? 0 : 4)}` : '$—.--'}
-        {change !== null && <Change value={change} />}
+    <>
+      {withAlert && <RailAlert state={railState} />}
+      <div className={CARD} aria-busy={state === 'loading' ? true : undefined}>
+        <div className="rail-title">{label} price</div>
+        {state === 'loading' ? (
+          <PriceSkeleton />
+        ) : (
+          <div className={`price-value rail-price rounded-[var(--r-sm)] ${state === 'stale' ? 'rail-price--stale' : ''} ${tint}`}>
+            {price != null ? fmtUsdPrice(price) : '—'}
+            {price != null && change !== null && <Change value={change} />}
+          </div>
+        )}
+        <StateLine state={state} asOf={q?.asOf} />
+        <div className="rail-source">Powered by CoinGecko</div>
       </div>
-      <div className="text-xs leading-4 text-[var(--text-3)]">
-        {delayed ? <span className="text-[var(--warning)]" title="Live price temporarily unavailable; showing the last price">Delayed · </span> : null}
-        Powered by CoinGecko
-      </div>
-    </div>
+    </>
   );
 };
 
@@ -128,28 +180,26 @@ const MSTRPriceCard = () => {
     return () => clearInterval(interval);
   }, []);
 
-  if (loading) {
-    return (
-      <div className="mb-3 rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--bg)] px-4 py-3.5">
-        <div className="text-[13px] font-medium leading-5 text-[var(--text-2)]">MicroStrategy (MSTR)</div>
-        <div className="text-[13px] leading-5 text-[var(--text-3)]">Loading...</div>
-      </div>
-    );
-  }
+  const state = loading ? 'loading' : price == null ? 'error' : 'live';
 
   return (
-    <div className="mb-3 rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--bg)] px-4 py-3.5">
-      <div className="text-[13px] font-medium leading-5 text-[var(--text-2)]">MicroStrategy (MSTR)</div>
-      <div className={`price-value rounded-[var(--r-sm)] text-[22px] font-semibold leading-7 tabular-nums text-[var(--text)] ${tint}`}>
-        ${price != null ? price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—.--'}
-        {change !== null && <Change value={change} />}
-      </div>
-      <div className="text-xs leading-4 text-[var(--text-3)]">NASDAQ · Strategy / BTC treasury</div>
+    <div className={CARD} aria-busy={state === 'loading' ? true : undefined}>
+      <div className="rail-title">MicroStrategy (MSTR)</div>
+      {state === 'loading' ? (
+        <PriceSkeleton />
+      ) : (
+        <div className={`price-value rail-price rounded-[var(--r-sm)] ${tint}`}>
+          {price != null ? fmtUsdPrice(price) : '—'}
+          {price != null && change !== null && <Change value={change} />}
+        </div>
+      )}
+      <StateLine state={state} />
+      <div className="rail-source">NASDAQ · Strategy / BTC treasury</div>
     </div>
   );
 };
 
-const XRPPriceCard = () => <PriceCard coin="xrp" label="XRP" />;
+const XRPPriceCard = () => <PriceCard coin="xrp" label="XRP" withAlert />;
 const BTCPriceCard = () => <PriceCard coin="btc" label="BTC" />;
 
 type Region = 'us' | 'europe' | 'japan';
@@ -159,7 +209,7 @@ const ConvertCard = () => {
   const [usd, setUsd] = useState('100');
   const [region, setRegion] = useState<Region>('us');
 
-  const { q } = useQuotes();
+  const { q, loading } = useQuotes();
   const xrpUsd = q?.xrp?.usd ?? null;
   const btcUsd = q?.btc?.usd ?? null;
   // USD per EUR / per JPY, derived from the XRP cross rates.
@@ -179,8 +229,8 @@ const ConvertCard = () => {
   const localLabel = region === 'europe' ? 'EUR' : region === 'japan' ? 'JPY' : 'USD';
 
   return (
-    <div className="mb-3 rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--bg)] px-4 py-3.5">
-      <div className="mb-2 text-[13px] font-medium leading-5 text-[var(--text-2)]">Convert (indicative)</div>
+    <div className={CARD} aria-busy={loading ? true : undefined}>
+      <div className="rail-title mb-2">Convert (indicative)</div>
       <div className="mb-3 grid grid-cols-[minmax(0,1fr)_72px] gap-2">
         <input
           type="number"
@@ -204,26 +254,27 @@ const ConvertCard = () => {
         </select>
       </div>
       <div className="space-y-1.5 text-[13px] leading-5 tabular-nums">
-        <div className="flex justify-between">
-          <span className="text-[var(--text-2)]">≈ XRP</span>
-          <span className="text-right font-mono text-[var(--text)]">{xrpOut != null ? xrpOut.toFixed(4) : '—'}</span>
-        </div>
-        <div className="flex justify-between">
-          <span className="text-[var(--text-2)]">≈ USDC</span>
-          <span className="text-right font-mono text-[var(--text)]">{usdcOut.toFixed(2)}</span>
-        </div>
-        <div className="flex justify-between">
-          <span className="text-[var(--text-2)]">≈ BTC</span>
-          <span className="text-right font-mono text-[var(--text)]">{btcOut != null ? btcOut.toFixed(6) : '—'}</span>
-        </div>
-        <div className="mt-1 flex justify-between border-t border-[var(--border)] pt-1.5">
-          <span className="text-[var(--text-2)]">Region ({localLabel})</span>
-          <span className="text-right font-mono text-[var(--text)]">
-            {region === 'us'
-              ? `$${amount.toFixed(2)}`
-              : localFiat.toLocaleString(undefined, { maximumFractionDigits: region === 'japan' ? 0 : 2 })}
-          </span>
-        </div>
+        {[
+          { k: '≈ XRP', v: xrpOut != null ? fmtApprox(xrpOut) : '—' },
+          { k: '≈ USDC', v: fmtApprox(usdcOut) },
+          { k: '≈ BTC', v: btcOut != null ? fmtApprox(btcOut) : '—' },
+          {
+            k: `Region (${localLabel})`,
+            v:
+              region === 'us'
+                ? fmtUsd(amount)
+                : localFiat.toLocaleString(undefined, { maximumFractionDigits: region === 'japan' ? 0 : 2 }),
+          },
+        ].map((row, i) => (
+          <div key={row.k} className={`flex items-center justify-between ${i === 3 ? 'mt-1 border-t border-[var(--border)] pt-1.5' : ''}`}>
+            <span className="text-[var(--text-2)]">{row.k}</span>
+            {loading ? (
+              <span className="skel h-3 w-14" aria-hidden="true" />
+            ) : (
+              <span className="num font-mono text-[var(--text)]">{q ? row.v : '—'}</span>
+            )}
+          </div>
+        ))}
       </div>
       <p className="mt-2 text-xs leading-4 text-[var(--text-3)]">
         Live rates · not a guaranteed settle quote · you never custody funds
@@ -318,7 +369,7 @@ const OutstandingCard = () => {
   const totalOutstanding = outstanding.reduce((sum, i) => sum + (Number(i.total) || 0), 0);
 
   if (loading) {
-    return <p className="text-[var(--text-secondary)] mb-8 text-sm">Loading outstanding...</p>;
+    return <p className="text-[var(--text-2)] mb-8 text-sm" role="status">Loading outstanding…</p>;
   }
 
   if (outstanding.length === 0) {
@@ -332,12 +383,8 @@ const OutstandingCard = () => {
   return (
     <div className="mb-8">
       <div className="flex items-center justify-between mb-3">
-        <p className="text-sm text-[var(--text-secondary)]">
-          {outstanding.length} open · $
-          {totalOutstanding.toLocaleString(undefined, {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-          })}
+        <p className="text-sm text-[var(--text-2)] tabular-nums">
+          {outstanding.length} open · {fmtUsd(totalOutstanding)}
         </p>
         <Link href="/invoices" className="ui-link text-xs">
           View all
@@ -356,16 +403,16 @@ const OutstandingCard = () => {
               className="rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--bg)] p-3"
             >
               <div className="flex justify-between items-start gap-2 mb-1">
-                <span className="font-semibold text-[var(--text-primary)] truncate">
+                <span className="min-w-0 truncate text-sm font-semibold text-[var(--text)]" title={inv.to || 'Unknown client'}>
                   {inv.to || 'Unknown client'}
                 </span>
-                <span className="whitespace-nowrap text-sm font-semibold tabular-nums">
-                  ${Number(inv.total || 0).toFixed(2)}
+                <span className="num whitespace-nowrap text-sm font-semibold">
+                  {fmtUsd(Number(inv.total || 0))}
                 </span>
               </div>
 
-              <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-                <span className="font-mono truncate max-w-[120px]">{inv.id}</span>
+              <div className="flex items-center justify-between text-xs text-[var(--text-2)]">
+                <span className="font-mono truncate max-w-[120px] text-[var(--text-3)]">{inv.id}</span>
                 {inv.dueDate && (
                   <span className={isOverdue ? 'font-medium text-[var(--danger)]' : ''}>
                     {isOverdue ? 'Overdue ' : 'Due '}
@@ -378,8 +425,8 @@ const OutstandingCard = () => {
               </div>
 
               {Number(inv.xrpAmount) > 0 && (
-                <p className="text-xs text-[var(--text-muted)] mt-1">
-                  ≈ {Number(inv.xrpAmount).toFixed(2)} XRP
+                <p className="text-xs text-[var(--text-3)] mt-1 tabular-nums">
+                  ≈ {fmtApprox(Number(inv.xrpAmount))} XRP
                 </p>
               )}
             </div>

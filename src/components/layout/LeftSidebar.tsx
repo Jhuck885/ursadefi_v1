@@ -6,8 +6,9 @@ import { useAvatar } from '@/components/profile/useAvatar';
 import { usePathname } from 'next/navigation';
 import { Home, FileText, Users, BarChart3, Settings, User, LogOut, Receipt } from 'lucide-react';
 import { useWallet } from '@/context/WalletContext';
+import { shortAddress as shortAddr } from '@/lib/format-display';
 
-const navItems = [
+export const navItems = [
   { name: 'Dashboard', href: '/dashboard', icon: Home },
   { name: 'Invoices', href: '/invoices', icon: FileText },
   { name: 'Expenses', href: '/expenses', icon: Receipt },
@@ -22,16 +23,14 @@ export default function LeftSidebar() {
   const pathname = usePathname();
   const avatar = useAvatar(isConnected ? wallet?.address : null);
 
-  const shortAddress = wallet?.address
-    ? `${wallet.address.slice(0, 6)}...${wallet.address.slice(-4)}`
-    : null;
+  const shortAddress = wallet?.address ? shortAddr(wallet.address) : null;
 
   const isActive = (href: string) => pathname === href;
 
   return (
     <div className="flex flex-col h-full w-full text-[var(--text)]">
       <div className="p-6 border-b border-[var(--border)]">
-        <WalletBox avatar={avatar} shortAddress={isConnected ? shortAddress : null} />
+        <WalletBox avatar={avatar} shortAddress={isConnected ? shortAddress : null} fullAddress={isConnected ? wallet?.address : null} />
       </div>
 
       <nav className="flex-1 space-y-1 px-3 py-4" aria-label="App">
@@ -55,9 +54,9 @@ export default function LeftSidebar() {
         {isConnected ? (
           <button
             onClick={disconnect}
-            className="flex w-full items-center gap-3 rounded-[var(--r-sm)] border border-transparent px-3 py-2.5 text-sm font-medium text-[var(--danger)] transition-colors hover:border-[var(--danger-border)] hover:bg-[var(--danger-soft)]"
+            className="side-item w-full"
           >
-            <LogOut className="w-5 h-5" />
+            <LogOut className="h-5 w-5 flex-none" aria-hidden="true" />
             <span>Disconnect Wallet</span>
           </button>
         ) : (

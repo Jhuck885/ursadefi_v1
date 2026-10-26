@@ -18,6 +18,9 @@ export const EXCHANGE_NO_TAG_NOTE =
 /** VERT 1:22 PM: Xaman needs no tag. */
 export const XAMAN_NO_TAG_NOTE =
   'Paying with Xaman (scan the QR code or tap Pay)? You don\'t need the tag: the app adds it automatically. The tag and these steps are only for exchanges or other wallets.';
+/** On-screen variant (pay page / Invoices): no QR is shown there, so only "tap Pay" applies. The printable invoice keeps the QR wording above. */
+export const XAMAN_NO_TAG_NOTE_SCREEN =
+  'Paying with Xaman (tap Pay)? You don\'t need the tag: the app adds it automatically. The tag and these steps are only for exchanges or other wallets.';
 
 /** Pay-page safety tips (address poisoning; exchange saved addresses keep their old tag). */
 export const STAY_SAFE_TITLE = 'Stay safe';
