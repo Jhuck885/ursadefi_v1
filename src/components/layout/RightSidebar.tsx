@@ -8,6 +8,7 @@ import CreateInvoiceButton from '@/components/layout/CreateInvoiceButton';
 import { useWallet } from '@/context/WalletContext';
 import { isDemoWallet } from '@/lib/demo';
 import { fmtUsd, fmtUsdPrice, fmtApprox } from '@/lib/format-display';
+import { parseDateOnly, isPastDue, fmtDueDate } from '@/lib/date-only';
 
 type Quote = { usd: number; change24h: number | null; eur: number | null; jpy: number | null } | null;
 type Quotes = { xrp: Quote; btc: Quote; stale?: boolean; asOf?: number } | null;
@@ -349,8 +350,8 @@ const OutstandingCard = () => {
         return s !== 'paid' && s !== 'settled' && s !== 'minted' && s !== 'burned' && s !== 'paid_fee_due';
       })
       .sort((a, b) => {
-        const da = a.dueDate ? new Date(a.dueDate).getTime() : Infinity;
-        const db = b.dueDate ? new Date(b.dueDate).getTime() : Infinity;
+        const da = a.dueDate ? parseDateOnly(a.dueDate).getTime() : Infinity;
+        const db = b.dueDate ? parseDateOnly(b.dueDate).getTime() : Infinity;
         return da - db;
       })
       .slice(0, 5);
@@ -395,7 +396,7 @@ const OutstandingCard = () => {
         {outstanding.map((inv) => {
           const isOverdue =
             inv.dueDate &&
-            new Date(inv.dueDate) < new Date() &&
+            isPastDue(inv.dueDate) &&
             (inv.status || 'draft') !== 'paid';
           return (
             <div
@@ -416,10 +417,7 @@ const OutstandingCard = () => {
                 {inv.dueDate && (
                   <span className={isOverdue ? 'font-medium text-[var(--danger)]' : ''}>
                     {isOverdue ? 'Overdue ' : 'Due '}
-                    {new Date(inv.dueDate).toLocaleDateString('en-US', {
-                      month: 'short',
-                      day: 'numeric',
-                    })}
+                    {fmtDueDate(inv.dueDate)}
                   </span>
                 )}
               </div>
