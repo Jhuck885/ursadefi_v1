@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getXumm } from '@/lib/xaman.server';
-import { PLATFORM_FEE_RECEIVER, calcPlatformFee } from '@/lib/constants';
+import { PLATFORM_FEE_RECEIVER } from '@/lib/constants';
 import { assertSameOrigin } from '@/lib/session';
 import { errorStatus } from '@/lib/dal/core';
 import { getOwnedInvoice, isFeePaid, markFeePaidVerified } from '@/lib/dal/invoices';
