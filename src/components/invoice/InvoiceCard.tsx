@@ -302,7 +302,7 @@ export default function InvoiceCard({ invoice }: Props) {
     const amount = invoice.total;
     const client = invoice.to || (invoice as any).clientName || 'client';
     const bithomp = localNftId ? `https://bithomp.com/nft/${localNftId}` : '';
-    let text = `Just sent a $${amount} invoice to ${client} with @UrsaDeFi\n\nNon-custodial XRPL invoicing via @XamanWallet · settle in RLUSD, USDC, or XRP\n\n#XRPL #RLUSD #invoicing\n\nTry it: ursadefi.com`;
+    let text = `Just sent a $${amount} invoice to ${client} with @UrsaDeFi\n\nWallet to wallet on the XRP Ledger via @XamanWallet · settle in RLUSD, USDC, or XRP\n\n#XRPL #RLUSD #invoicing\n\nTry it: ursadefi.com`;
     if (localNftId) text += `\n\nMinted as XRPL NFT\n${bithomp}`;
     window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, '_blank');
   };

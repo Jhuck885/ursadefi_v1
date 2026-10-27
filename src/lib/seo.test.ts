@@ -17,7 +17,7 @@ describe('canonical copy (section 4)', () => {
     expect(FAQ[8].rest).toMatch(/private/);
   });
   it('meta lengths match the spec (56/147/51/141)', () => {
-    expect([META.home.title.length, META.home.description.length, META.faq.title.length, META.faq.description.length]).toEqual([56, 147, 51, 141]);
+    expect([META.home.title.length, META.home.description.length, META.faq.title.length, META.faq.description.length]).toEqual([59, 119, 55, 145]);
   });
   it('Q6 says the fee is RLUSD (default) or XRP, not USDC; /help and home carry no never-claim wording', () => {
     const q6 = 'You pay the fee in RLUSD (the default) or in XRP at the live price; USDC is not accepted for the fee.';
@@ -33,7 +33,7 @@ describe('canonical copy (section 4)', () => {
     expect(all).not.toMatch(/can only send XRP/i);
     expect(all).not.toMatch(/before it marks the invoice paid/);
     expect(all).toContain('Many exchanges typically send only XRP');
-    const paid = FAQ.find((f) => f.q === 'How does UrsaDeFi know an invoice is paid?')!;
+    const paid = FAQ.find((f) => f.q === 'How does Ursa Invoice know an invoice is paid?')!;
     expect(paid.lead).toContain('You can also mark an invoice paid by hand; the 1% fee is still due either way.');
     expect(HOW_IT_WORKS.map((h) => h.body).join(' ')).toContain('marks the invoice paid automatically');
   });
@@ -90,7 +90,7 @@ describe('robots.txt / sitemap.xml / llms.txt', () => {
   });
   it('llms.txt uses canonical sentences and is labeled an emerging convention', () => {
     const t = readFileSync('public/llms.txt', 'utf8');
-    expect(t.startsWith('# UrsaDeFi\n')).toBe(true);
+    expect(t.startsWith('# Ursa Invoice\n')).toBe(true);
     for (const c of [C.C1, C.C2, C.C3, C.C4, C.C5, C.C6, C.C7, C.C8, C.C9, C.C15]) expect(t).toContain(c);
     expect(t).toMatch(/emerging convention/);
     expect(t).toContain('Site: https://www.ursadefi.com/');
@@ -98,8 +98,13 @@ describe('robots.txt / sitemap.xml / llms.txt', () => {
 });
 
 describe('C9 wording in API routes and profile', () => {
-  it('no custody absolutes or tax-CSV/mint unlock promises in src/app/api or the profile page', () => {
-    const files = [...walk('src/app/api').filter((f) => !f.includes('__tests__')), 'src/app/profile/page.tsx'];
+  it('no custody absolutes or tax-CSV/mint unlock promises in src/app/api, profile, settings, or InvoiceCard', () => {
+    const files = [
+      ...walk('src/app/api').filter((f) => !f.includes('__tests__')),
+      'src/app/profile/page.tsx',
+      'src/app/settings/page.tsx',
+      'src/components/invoice/InvoiceCard.tsx',
+    ];
     expect(files.length).toBeGreaterThan(5);
     for (const f of files) {
       const t = readFileSync(f, 'utf8');
@@ -107,6 +112,18 @@ describe('C9 wording in API routes and profile', () => {
         expect([f, bad.test(t)]).toEqual([f, false]);
       }
     }
+  });
+  it('settings and profile reuse C9 key-handling wording', () => {
+    const c9 = "Client payments go wallet to wallet on the XRP Ledger. You sign in Xaman. Ursa Invoice doesn't receive your keys.";
+    const settings = readFileSync('src/app/settings/page.tsx', 'utf8');
+    const profile = readFileSync('src/app/profile/page.tsx', 'utf8');
+    expect(settings).toContain(c9.replace("'", '&apos;'));
+    expect(profile).toContain(c9.replace("'", '&apos;'));
+  });
+  it('nft-metadata name is Ursa Invoice ${id}, not doubled Invoice', () => {
+    const t = readFileSync('src/app/api/nft-metadata/[id]/route.ts', 'utf8');
+    expect(t).toContain('const name = `Ursa Invoice ${id}`;');
+    expect(t).not.toMatch(/Ursa Invoice Invoice/);
   });
 });
 

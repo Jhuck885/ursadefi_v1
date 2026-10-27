@@ -32,10 +32,10 @@ export default function Landing() {
           <BrandMark className="w-20 h-20" />
         </div>
 
-        <h1 className="text-5xl sm:text-6xl font-bold tracking-tighter mb-4 text-[var(--text-primary)]">URSADEFI</h1>
+        <h1 className="text-5xl sm:text-6xl font-bold tracking-tighter mb-4 text-[var(--text-primary)]">URSA INVOICE</h1>
 
         <p className="text-[var(--text-secondary)] text-base sm:text-lg mb-8 leading-relaxed">
-          Invoicing on the XRP Ledger.
+          XRPL invoicing: bill in USD, settle in RLUSD.
           <br />
           Free drafts. 1% when paid. No monthly fee.
           <br />

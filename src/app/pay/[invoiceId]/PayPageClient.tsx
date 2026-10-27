@@ -100,12 +100,12 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
               // eslint-disable-next-line @next/next/no-img-element
               <img src={view.issuerLogo} alt={`${view.payee || 'Issuer'} logo`} className="block h-auto w-auto max-h-16 max-w-[220px] object-contain" />
             ) : (
-              <div className="text-lg font-bold">{view.payee || 'UrsaDeFi user'}</div>
+              <div className="text-lg font-bold">{view.payee || 'Ursa Invoice user'}</div>
             )}
           </div>
           <div className="flex justify-between text-sm">
             <span className="text-[var(--text-secondary)]">From</span>
-            <span>{view.payee || 'UrsaDeFi user'}</span>
+            <span>{view.payee || 'Ursa Invoice user'}</span>
           </div>
           {view.dueDate && (
             <div className="flex justify-between text-sm">
@@ -152,7 +152,7 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
       <p className="text-center text-xs text-[var(--text-muted)] mt-10">
         {/* Plain link to the homepage: never carries the token; no referrer is sent. */}
         <a href="https://www.ursadefi.com/" rel="noopener noreferrer" referrerPolicy="no-referrer" className="underline">
-          Invoiced with UrsaDeFi
+          Invoiced with Ursa Invoice
         </a>
       </p>
     </main>

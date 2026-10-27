@@ -127,14 +127,14 @@ export default function XRPLConnect({ onConnect }: XRPLConnectProps = {}) {
           </button>
           {error && <p className="text-red-400 text-xs mt-2">{error}</p>}
           <p className="text-[11px] text-[var(--text-muted)]">
-            Only scan QR codes shown on ursadefi.com. UrsaDeFi will never send you a sign-in QR.
+            Only scan QR codes shown on ursadefi.com. Ursa Invoice will never send you a sign-in QR.
           </p>
         </div>
       ) : (
         <div className="space-y-4 text-center">
           <p className="text-sm text-[var(--text-secondary)]">Scan with Xaman on your iPhone</p>
           <p className="text-[11px] text-[var(--text-muted)]">
-            Only scan QR codes shown on ursadefi.com. UrsaDeFi will never send you a sign-in QR.
+            Only scan QR codes shown on ursadefi.com. Ursa Invoice will never send you a sign-in QR.
           </p>
           <div className="inline-block p-4 bg-white rounded-2xl">
             <QRCodeCanvas value={qrUrl} size={220} />

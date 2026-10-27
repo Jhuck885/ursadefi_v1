@@ -85,7 +85,7 @@ export default function SettingsPage() {
           {allMsg && <p className="text-xs text-[var(--text-secondary)] text-center mt-4">{allMsg}</p>}
 
           <p className="text-xs text-[var(--text-muted)] text-center mt-8">
-            UrsaDeFi is non-custodial. Your keys stay in Xaman.
+            Client payments go wallet to wallet on the XRP Ledger. You sign in Xaman. Ursa Invoice doesn&apos;t receive your keys.
           </p>
         </div>
       </div>

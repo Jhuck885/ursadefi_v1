@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
 
     const memoData = toHex(
       JSON.stringify({
-        platform: 'UrsaDeFi',
+        platform: 'Ursa Invoice',
         type: 'invoice',
         id: invoice.id,
         to,
@@ -66,7 +66,7 @@ export async function POST(request: NextRequest) {
     );
 
     // Flags: 8 = tfTransferable (standard for usable NFTs)
-    // Taxon: fixed project taxon for UrsaDeFi invoices
+    // Taxon: fixed project taxon for Ursa Invoice invoices
     const URSA_INVOICE_TAXON = 2026;
 
     const payload = await getXumm().payload.create({

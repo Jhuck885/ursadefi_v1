@@ -2,7 +2,7 @@
 
 # Exchange vs Wallet Payments on XRPL: Why Destination Tags Matter
 
-*How shared exchange accounts tell customers apart, what a missing tag costs, and how UrsaDeFi invoices handle both payment paths*
+*How shared exchange accounts tell customers apart, what a missing tag costs, and how Ursa Invoice handles both payment paths*
 
 By VERT ([@UrsaDeFi](https://x.com/UrsaDeFi))
 
@@ -20,7 +20,7 @@ By VERT ([@UrsaDeFi](https://x.com/UrsaDeFi))
 | X-address | An address format that packs a classic address and a tag into one string. |
 | Reserve | XRP an account must hold to exist on the ledger. |
 | Validated ledger | A ledger version the network has agreed on; its transactions are final. |
-| Xaman | A self-custody XRPL wallet app. UrsaDeFi users sign in with it. |
+| Xaman | A self-custody XRPL wallet app. Ursa Invoice users sign in with it. |
 | Sign request (payload) | A transaction prepared by an app and shown in Xaman for the user to sign or reject. |
 | Self-custody | You hold your own private keys; no third party holds them for you. |
 | IRS | Internal Revenue Service. |
@@ -33,7 +33,7 @@ By VERT ([@UrsaDeFi](https://x.com/UrsaDeFi))
 - A destination tag is a 32-bit unsigned integer with no on-ledger effect: it only tells the receiver's own systems how to process the payment [1].
 - A missing tag is rejected only if the receiver has turned on Require Destination Tag; otherwise the money arrives untagged and must be traced by hand. XRPL transactions cannot be reversed [1][3][11].
 - A Xaman wallet payment is signed by the payer on their own device from a prepared sign request, so the amount, destination and tag come from the request rather than from typing [12][13][15].
-- Each UrsaDeFi invoice has its own destination tag. Xaman adds it automatically; a client paying from an exchange enters it by hand, and an untagged payment is not matched automatically [15].
+- Each Ursa Invoice invoice has its own destination tag. Xaman adds it automatically; a client paying from an exchange enters it by hand, and an untagged payment is not matched automatically [15].
 
 ## 1. How exchanges receive XRP
 
@@ -98,23 +98,23 @@ Apps reach Xaman users through sign requests. The app builds a transaction templ
 
 For Xaman's own service fees, see Xaman's official fee page before sending a large payment [14].
 
-## 5. How UrsaDeFi invoices handle both
+## 5. How Ursa Invoice handles both
 
-UrsaDeFi (www.ursadefi.com) is an XRPL invoicing app. Users bill in USD; clients pay in RLUSD by default, and USDC or XRP are also accepted. Fees: 1% platform fee, no minimum fee, and invoices must be at least $25. Sign-in is with Xaman. Payers paying from an exchange use destination tags. [15][16]
+Ursa Invoice (www.ursadefi.com) is an XRPL invoicing app. Users bill in USD; clients pay in RLUSD by default, and USDC or XRP are also accepted. Fees: 1% platform fee, no minimum fee, and invoices must be at least $25. Sign-in is with Xaman. Payers paying from an exchange use destination tags. [15][16]
 
 Per the site, each invoice has its own XRPL destination tag [15]. You send your client a private pay link that opens the invoice with a button to pay in Xaman, and the amount and destination come from the stored invoice [15]. Paying with Xaman, by scanning the QR code or tapping Pay, needs no manual tag because the app adds it automatically [15].
 
-Paying from an exchange takes more care. Before paying, check whether your exchange supports withdrawing RLUSD or USDC on the XRP Ledger; if not, the client may need to send XRP. The client then pastes the receiving address, enters the destination tag exactly and, when sending XRP, sends at least the XRP amount shown. UrsaDeFi finds the payment by its tag and checks it against a validated XRPL transaction. Less than the amount due isn't counted as paid; more is accepted. Without the tag, the payment won't be matched automatically, and the invoice owner can mark it paid by hand; the invoice then shows the 1% fee as still due [15]. For XRP, the amount is set from a live XRP/USD price when the payment request is created [15].
+Paying from an exchange takes more care. Before paying, check whether your exchange supports withdrawing RLUSD or USDC on the XRP Ledger; if not, the client may need to send XRP. The client then pastes the receiving address, enters the destination tag exactly and, when sending XRP, sends at least the XRP amount shown. Ursa Invoice finds the payment by its tag and checks it against a validated XRPL transaction. Less than the amount due isn't counted as paid; more is accepted. Without the tag, the payment won't be matched automatically, and the invoice owner can mark it paid by hand; the invoice then shows the 1% fee as still due [15]. For XRP, the amount is set from a live XRP/USD price when the payment request is created [15].
 
 For the seller, three habits follow from the sources. Tell a client who plans to pay from an exchange, before they pay, that the tag is required and must be typed exactly, since an exchange withdrawal is the one path where a person enters it [15]. If a payment arrives without a tag, ask the client for the transaction ID and confirm on the ledger that it was validated and delivered the full amount before you mark the invoice paid by hand [7][9][15]. And if a client asks you to refund an overpayment, remember that a refund is a new payment: the original cannot be reversed [11].
 
 **Exhibit 4. A wallet payment carries the invoice's tag automatically; an exchange payment depends on the payer typing it**
 
-![Flow diagram with two lanes. Xaman wallet path: payer's own XRPL account signs a payment in Xaman with amount, destination and tag from the invoice, to the invoice owner's address; UrsaDeFi marks it paid after a validated XRPL transaction. Exchange path: payer's balance sits in the exchange's hosted account; the exchange sends RLUSD or USDC if it supports withdrawing them on the XRP Ledger, otherwise XRP, and the payer types the destination tag; UrsaDeFi finds it by tag and checks the validated transaction. If the tag is missing, it is not matched automatically and the owner can mark it paid by hand, with the 1% fee shown as still due.](assets/p2_payment_flow.png)
+![Flow diagram with two lanes. Xaman wallet path: payer's own XRPL account signs a payment in Xaman with amount, destination and tag from the invoice, to the invoice owner's address; Ursa Invoice marks it paid after a validated XRPL transaction. Exchange path: payer's balance sits in the exchange's hosted account; the exchange sends RLUSD or USDC if it supports withdrawing them on the XRP Ledger, otherwise XRP, and the payer types the destination tag; Ursa Invoice finds it by tag and checks the validated transaction. If the tag is missing, it is not matched automatically and the owner can mark it paid by hand, with the 1% fee shown as still due.](assets/p2_payment_flow.png)
 
-*Source: [1] XRPL.org, Source and Destination Tags; [2] XRPL.org, List XRP as an Exchange; [9] XRPL.org, Finality of Results; [12] Xaman Developer Docs, Payloads; [13] xaman.app; [15] UrsaDeFi FAQ; [16] UrsaDeFi home; as of 2026-10-10 (accessed). Diagram contains no figures. Check whether your exchange supports withdrawing RLUSD or USDC on the XRP Ledger; if not, the client may need to send XRP.*
+*Source: [1] XRPL.org, Source and Destination Tags; [2] XRPL.org, List XRP as an Exchange; [9] XRPL.org, Finality of Results; [12] Xaman Developer Docs, Payloads; [13] xaman.app; [15] Ursa Invoice FAQ; [16] Ursa Invoice home; as of 2026-10-10 (accessed). Diagram contains no figures. Check whether your exchange supports withdrawing RLUSD or USDC on the XRP Ledger; if not, the client may need to send XRP.*
 
-**Exhibit 5. Paying an UrsaDeFi invoice: Xaman wallet vs. exchange**
+**Exhibit 5. Paying an Ursa Invoice invoice: Xaman wallet vs. exchange**
 
 |  | Xaman wallet | Exchange withdrawal |
 |---|---|---|
@@ -125,7 +125,7 @@ For the seller, three habits follow from the sources. Tell a client who plans to
 | Matching | Validated XRPL transaction [15][16] | By tag, then validated XRPL transaction [15] |
 | If the tag is missing | Not applicable | Not matched automatically; can be marked paid by hand [15] |
 
-*Source: [15] 'How does my client pay an invoice?' and 'Can my client pay from an exchange...?'; [12] Payloads; [13] Self-Custodial; [16] How UrsaDeFi works. Accessed 2026-10-10.*
+*Source: [15] 'How does my client pay an invoice?' and 'Can my client pay from an exchange...?'; [12] Payloads; [13] Self-Custodial; [16] How Ursa Invoice works. Accessed 2026-10-10.*
 
 **Exhibit 6. Checklist for a client paying from an exchange**
 
@@ -133,11 +133,11 @@ For the seller, three habits follow from the sources. Tell a client who plans to
 |---|---|---|
 | 1 | Check whether your exchange supports withdrawing RLUSD or USDC on the XRP Ledger; if not, choose an XRP withdrawal on the XRP Ledger network | If not, the client may need to send XRP |
 | 2 | Paste the receiving address from the invoice | Funds go to the wallet address on the invoice [15] |
-| 3 | Enter the invoice's destination tag exactly | It is how UrsaDeFi finds the payment [15] |
+| 3 | Enter the invoice's destination tag exactly | It is how Ursa Invoice finds the payment [15] |
 | 4 | When sending XRP, send at least the XRP amount shown | Less is not counted as paid [15] |
 | 5 | Keep the transaction ID | Exchanges may ask for address, amount, date and hash [10] |
 
-*Source: [15] UrsaDeFi FAQ; [10] Xaman Help, 'Deposit to Exchange Didn't Arrive'. Accessed 2026-10-10.*
+*Source: [15] Ursa Invoice FAQ; [10] Xaman Help, 'Deposit to Exchange Didn't Arrive'. Accessed 2026-10-10.*
 
 ## 6. Records each path leaves
 
@@ -159,9 +159,9 @@ Both paths end in a public XRPL transaction with a hash, a destination, a delive
 12. Xaman Developer Docs, 'Payloads (sign requests),' https://docs.xaman.dev/concepts/payloads-sign-requests, section 'Typical fields Xumm provides'; accessed 2026-10-10.
 13. Xaman, 'Xaman' home page, https://xaman.app/, sections 'Self-Custodial' and 'Where are my funds stored?'; accessed 2026-10-10.
 14. Xaman Help Center, 'Understanding the Xaman Service Fee,' https://help.xaman.app/app/getting-started-with-xaman/understanding-the-xaman-service-fee, sections 'Transactions That Are Free', 'High-Value Transactions', FAQ; accessed 2026-10-10.
-15. UrsaDeFi, 'UrsaDeFi FAQ: fees, Xaman sign-in and XRPL payments,' https://www.ursadefi.com/faq, sections 'How does my client pay an invoice?', 'Can my client pay from an exchange like Kraken?', 'If my client pays in XRP...', 'Does UrsaDeFi hold my funds?', 'Does UrsaDeFi give tax advice?'; accessed 2026-10-10.
-16. UrsaDeFi, 'UrsaDeFi: XRPL invoicing in US dollars, RLUSD by default,' https://www.ursadefi.com, section 'How UrsaDeFi works'; accessed 2026-10-10.
+15. Ursa Invoice, 'Ursa Invoice FAQ: fees, Xaman sign-in and XRPL payments,' https://www.ursadefi.com/faq, sections 'How does my client pay an invoice?', 'Can my client pay from an exchange like Kraken?', 'If my client pays in XRP...', 'Does Ursa Invoice hold my funds?', 'Does Ursa Invoice give tax advice?'; accessed 2026-10-10.
+16. Ursa Invoice, 'Ursa Invoice: XRPL invoicing in US dollars, RLUSD by default,' https://www.ursadefi.com, section 'How Ursa Invoice works'; accessed 2026-10-10.
 17. IRS, 'Digital assets,' https://www.irs.gov/filing/digital-assets, section 'Keep records'; page last reviewed 02-Sep-2026; accessed 2026-10-10.
 18. IRS, 'Frequently asked questions on digital asset transactions,' https://www.irs.gov/individuals/international-taxpayers/frequently-asked-questions-on-digital-asset-transactions, Q54 (wallet) and Q95 (records); page last reviewed 29-Jun-2026; accessed 2026-10-10.
 
-> **This post is not tax, legal or financial advice; consult a qualified professional. UrsaDeFi doesn't give tax or legal advice [15].**
+> **This post is not tax, legal or financial advice; consult a qualified professional. Ursa Invoice doesn't give tax or legal advice [15].**

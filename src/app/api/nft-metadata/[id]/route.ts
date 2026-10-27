@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 /**
- * Public NFT metadata endpoint for UrsaDeFi invoice NFTs.
+ * Public NFT metadata endpoint for Ursa Invoice invoice NFTs.
  * Wallets (Xaman) and explorers fetch this JSON via the NFToken URI.
  * Keep fields stable and factual for GEO + wallet rendering.
  */
@@ -18,14 +18,14 @@ export async function GET(
     const description = searchParams.get('description') || '';
     const xrpAmount = searchParams.get('xrp') || '';
 
-    const name = `UrsaDeFi Invoice ${id}`;
+    const name = `Ursa Invoice ${id}`;
     const descParts = [
-      `XRPL invoice from UrsaDeFi.`,
+      `XRPL invoice from Ursa Invoice.`,
       `Amount: $${total} USD.`,
       to ? `Client: ${to}.` : '',
       description ? `Description: ${description}.` : '',
       xrpAmount ? `Approx XRP: ${xrpAmount}.` : '',
-      "Client payments go wallet to wallet on the XRP Ledger. You sign in Xaman. UrsaDeFi doesn't receive your keys.",
+      "Client payments go wallet to wallet on the XRP Ledger. You sign in Xaman. Ursa Invoice doesn't receive your keys.",
     ].filter(Boolean);
 
     const metadata = {
@@ -35,7 +35,7 @@ export async function GET(
       external_url: `https://ursadefi.com/help`,
       animation_url: undefined,
       attributes: [
-        { trait_type: 'Platform', value: 'UrsaDeFi' },
+        { trait_type: 'Platform', value: 'Ursa Invoice' },
         { trait_type: 'Type', value: 'Invoice' },
         { trait_type: 'Invoice ID', value: id },
         { trait_type: 'Amount (USD)', value: `$${total}` },
@@ -46,7 +46,7 @@ export async function GET(
       ],
       properties: {
         category: 'invoice',
-        issuer_name: 'UrsaDeFi',
+        issuer_name: 'Ursa Invoice',
         schema: 'ursa-invoice-v1',
       },
     };

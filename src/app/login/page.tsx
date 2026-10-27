@@ -41,9 +41,9 @@ export default function LoginPage() {
       <div className="relative z-10 max-w-md w-full">
         <div className="flex justify-center mb-10">
           <div className="flex items-center gap-3">
-            <Image src="/1_ursadefi_logo.png" alt="UrsaDeFi" width={64} height={64} className="rounded-full" />
+            <Image src="/1_ursadefi_logo.png" alt="Ursa Invoice" width={64} height={64} className="rounded-full" />
             <div>
-              <h1 className="text-4xl font-bold tracking-tighter">UrsaDeFi</h1>
+              <h1 className="text-4xl font-bold tracking-tighter">Ursa Invoice</h1>
               <p className="text-[var(--brand-primary)] text-sm -mt-1">XRPL Invoicing</p>
             </div>
           </div>

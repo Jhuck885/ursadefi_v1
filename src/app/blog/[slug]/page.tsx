@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const url = `/blog/${post.slug}`;
   const image = ogImage(post.slug);
   return {
-    title: { absolute: `${post.title} | UrsaDeFi` },
+    title: { absolute: `${post.title} | Ursa Invoice` },
     description: post.summary,
     alternates: { canonical: url },
     authors: [{ name: AUTHOR.name, url: AUTHOR.url }],
