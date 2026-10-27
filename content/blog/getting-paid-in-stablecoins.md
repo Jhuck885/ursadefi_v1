@@ -33,7 +33,7 @@ By VERT ([@UrsaDeFi](https://x.com/UrsaDeFi))
 - Both reserves sit in short-dated U.S. Treasuries, Treasury repo, government money market funds and bank cash. RLUSD's issuer follows an NYDFS letter that requires redemption at par within two full business days of a compliant order [7].
 - On the XRP Ledger, a payment is final once it is in a validated ledger. Validators agree on a new ledger every few seconds, and a standard transaction costs 10 drops (0.00001 XRP) [14][15][16][17][18].
 - To receive RLUSD or USDC on XRPL, a wallet needs a trust line for that token; each one adds 0.2 XRP to the account's XRP reserve [2][12][13].
-- Ursa Invoice bills in USD, settles in RLUSD by default and accepts USDC or XRP. It marks an invoice paid automatically when it finds a matching validated XRPL transaction; you can also mark an invoice paid by hand (for example, an exchange payment sent without its tag), and the 1% fee still applies either way [1][2].
+- Ursa Invoice bills in USD, settles in RLUSD by default and accepts USDC or XRP. It marks an invoice paid automatically when it finds a matching validated XRPL transaction; you can also mark an invoice paid by hand (for example, an exchange payment sent without its tag), and the 0.5% fee still applies either way [1][2].
 
 ## 1. What RLUSD and USDC are
 
@@ -110,17 +110,17 @@ Read an attestation for what it is. Both August 2026 reports are examinations of
 
 ## 4. How Ursa Invoice handles it
 
-Ursa Invoice (www.ursadefi.com) is an XRPL invoicing app. Users bill in USD; clients pay in RLUSD by default, and USDC or XRP are also accepted. Fees: 1% platform fee, no minimum fee, and invoices must be at least $25. Sign-in is with Xaman. Payers paying from an exchange use destination tags. [1][2]
+Ursa Invoice (www.ursadefi.com) is an XRPL invoicing app. Users bill in USD; clients pay in RLUSD by default, and USDC or XRP are also accepted. Fees: 0.5% platform fee, no minimum fee, and invoices must be at least $25. Sign-in is with Xaman. Payers paying from an exchange use destination tags. [1][2]
 
-The live site adds the mechanics [1][2]. The fee is 1% of the service amount, rounded to the cent, and the $25 minimum applies to the service amount before the fee. Your client pays you the invoice total, which is the service amount plus the 1% fee; you then send the 1% fee to Ursa Invoice as a separate XRPL payment signed in Xaman, in RLUSD by default, and net the service amount. Payments go wallet to wallet to the address on your invoice, and Ursa Invoice doesn't receive your keys. The amount and destination come from the stored invoice, not from anything the payer types. Ursa Invoice marks an invoice paid automatically once the payment appears in a validated ledger transaction. You can also mark an invoice paid by hand; a manually marked invoice still owes the 1% fee [2].
+The live site adds the mechanics [1][2]. The fee is 0.5% of the service amount, rounded to the cent, and the $25 minimum applies to the service amount before the fee. Your client pays you the invoice total, which is the service amount plus the 0.5% fee; you then send the 0.5% fee to Ursa Invoice as a separate XRPL payment signed in Xaman, in RLUSD by default, and net the service amount. Payments go wallet to wallet to the address on your invoice, and Ursa Invoice doesn't receive your keys. The amount and destination come from the stored invoice, not from anything the payer types. Ursa Invoice marks an invoice paid automatically once the payment appears in a validated ledger transaction. You can also mark an invoice paid by hand; a manually marked invoice still owes the 0.5% fee [2].
 
 If a client pays in XRP, the XRP amount is worked out from a live XRP/USD price when the payment request is created; if no live price is available, Ursa Invoice refuses the XRP payment and suggests RLUSD or USDC [2]. That matters because XRP's value is set by the open market, unlike a dollar stablecoin [3].
 
-**Exhibit 6. Your client pays you the service amount plus 1%; you then send the 1% fee to Ursa Invoice and net the service amount**
+**Exhibit 6. Your client pays you the service amount plus 0.5%; you then send the 0.5% fee to Ursa Invoice and net the service amount**
 
-![Three-step money flow at three invoice sizes, in order. Client pays you $25.25 → you send $0.25 fee to Ursa Invoice → you net $25.00; client pays you $101.00 → you send $1.00 fee to Ursa Invoice → you net $100.00; client pays you $1,262.50 → you send $12.50 fee to Ursa Invoice → you net $1,250.00.](assets/p1_fee_rev5.png)
+![Three-step money flow at three invoice sizes, in order. Client pays you $25.13 → you send $0.13 fee to Ursa Invoice → you net $25.00; client pays you $100.50 → you send $0.50 fee to Ursa Invoice → you net $100.00; client pays you $1,256.25 → you send $6.25 fee to Ursa Invoice → you net $1,250.00.](assets/p1_fee_rev5.png)
 
-*Source: [2] Ursa Invoice FAQ, 'How much does Ursa Invoice cost?' and 'Who pays the 1% fee?', as of 2026-10-10 (accessed). Rule: 1% of the service amount, rounded to the cent, no minimum fee, $25 minimum invoice. Step 1 goes wallet to wallet to the address on your invoice; step 2 is a separate XRPL payment you sign in Xaman, in RLUSD by default. The $100 case is the site's own example; the others apply the same rule. Data (USD), in order: client pays you $25.25 → you send $0.25 fee to Ursa Invoice → you net $25.00; client pays you $101.00 → you send $1.00 fee to Ursa Invoice → you net $100.00; client pays you $1,262.50 → you send $12.50 fee to Ursa Invoice → you net $1,250.00. XRPL transaction costs (Exhibit 5) are not included.*
+*Source: [2] Ursa Invoice FAQ, 'How much does Ursa Invoice cost?' and 'Who pays the 0.5% fee?', as of 2026-10-10 (accessed). Rule: 0.5% of the service amount, rounded to the cent, no minimum fee, $25 minimum invoice. Step 1 goes wallet to wallet to the address on your invoice; step 2 is a separate XRPL payment you sign in Xaman, in RLUSD by default. The $100 case is the site's own example; the others apply the same rule. Data (USD), in order: client pays you $25.13 → you send $0.13 fee to Ursa Invoice → you net $25.00; client pays you $100.50 → you send $0.50 fee to Ursa Invoice → you net $100.00; client pays you $1,256.25 → you send $6.25 fee to Ursa Invoice → you net $1,250.00. XRPL transaction costs (Exhibit 5) are not included.*
 
 ## 5. What records exist
 
@@ -135,7 +135,7 @@ On broker reporting, the IRS digital assets page says brokers report gross proce
 | Invoice | Ursa Invoice | USD service amount and line items; asset requested [1] |
 | Client payment | XRP Ledger (validated transaction) | Asset, delivered amount, destination, ledger and time [18][19] |
 | XRP quote (XRP invoices only) | Ursa Invoice payment request | XRP amount set from a live XRP/USD price at request time [2] |
-| Fee payment | XRP Ledger (separate transaction) | 1% fee sent to Ursa Invoice, RLUSD by default [2] |
+| Fee payment | XRP Ledger (separate transaction) | 0.5% fee sent to Ursa Invoice, RLUSD by default [2] |
 | USD value at receipt | Your books | IRS asks for fair market value in U.S. dollars [20] |
 
 *Source: As cited in each row, accessed 2026-10-10.*
@@ -143,7 +143,7 @@ On broker reporting, the IRS digital assets page says brokers report gross proce
 ## Sources
 
 1. Ursa Invoice, 'Ursa Invoice: XRPL invoicing in US dollars, RLUSD by default,' https://www.ursadefi.com, section 'How Ursa Invoice works'; accessed 2026-10-10.
-2. Ursa Invoice, 'Ursa Invoice FAQ: fees, Xaman sign-in and XRPL payments,' https://www.ursadefi.com/faq, sections 'Which assets can I get paid in?', 'How much does Ursa Invoice cost?', 'Who pays the 1% fee?', 'Is there a minimum invoice amount?', 'Does Ursa Invoice hold my funds?', 'How does my client pay an invoice?', 'How does Ursa Invoice know an invoice is paid?', 'If my client pays in XRP...', 'Do I need a trust line?', 'Does Ursa Invoice give tax advice?'; accessed 2026-10-10.
+2. Ursa Invoice, 'Ursa Invoice FAQ: fees, Xaman sign-in and XRPL payments,' https://www.ursadefi.com/faq, sections 'Which assets can I get paid in?', 'How much does Ursa Invoice cost?', 'Who pays the 0.5% fee?', 'Is there a minimum invoice amount?', 'Does Ursa Invoice hold my funds?', 'How does my client pay an invoice?', 'How does Ursa Invoice know an invoice is paid?', 'If my client pays in XRP...', 'Do I need a trust line?', 'Does Ursa Invoice give tax advice?'; accessed 2026-10-10.
 3. Ripple, 'RLUSD: The USD Stablecoin for Institutions,' https://ripple.com/solutions/stablecoin/, sections 'Why institutions choose RLUSD' and 'RLUSD FAQs'; accessed 2026-10-10.
 4. Ripple, 'Transparency,' https://ripple.com/solutions/stablecoin/transparency/, section 'Attestations'; accessed 2026-10-10.
 5. Standard Custody & Trust Company, LLC, 'RLUSD Reserve Report, August 2026' (Independent Accountant's Report by Deloitte & Touche LLP, Sept. 29, 2026), https://cdn.sanity.io/files/ior4a5y3/production/4981331c98a2bb203c0c9ab2584e8b2a0da80938.pdf, sections 'Management's Assertion' and 'RLUSD Reserve Report'; report dates Aug. 17 and Aug. 31, 2026; accessed 2026-10-10.

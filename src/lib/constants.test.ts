@@ -16,13 +16,16 @@ function expectedFeeUsd(subtotalUsd: number): number {
 
 describe('calcPlatformFee (rate from PLATFORM_FEE_RATE, no minimum fee)', () => {
   it('rate constant stays in sync with BPS and has no fee floor', () => {
+    expect(PLATFORM_FEE_RATE).toBe(0.005);
     expect(PLATFORM_FEE_RATE).toBeGreaterThan(0);
     expect(PLATFORM_FEE_RATE).toBeLessThan(1);
     expect(PLATFORM_FEE_BPS).toBe(Math.round(PLATFORM_FEE_RATE * 10_000));
-    expect(PLATFORM_FEE_PERCENT_LABEL).toMatch(/^\d+(\.\d+)?%$/);
+    expect(PLATFORM_FEE_PERCENT_LABEL).toBe('0.5%');
     expect(Number.parseFloat(PLATFORM_FEE_PERCENT_LABEL)).toBeCloseTo(PLATFORM_FEE_RATE * 100, 8);
     expect((constants as Record<string, unknown>).MIN_PLATFORM_FEE_USD).toBeUndefined();
   });
+  // After #52: $25 → $0.13 (half-up from $0.125)
+  it('$25 -> $0.13 (half-up from $0.125)', () => expect(calcPlatformFee(25)).toBe(0.13));
   it('$25 -> rate × $25 (cent rounding)', () => expect(calcPlatformFee(25)).toBe(expectedFeeUsd(25)));
   it('$100 -> rate × $100', () => expect(calcPlatformFee(100)).toBe(expectedFeeUsd(100)));
   it('$1,000 -> rate × $1,000', () => expect(calcPlatformFee(1000)).toBe(expectedFeeUsd(1000)));
