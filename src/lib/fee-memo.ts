@@ -1,7 +1,7 @@
 /**
  * Platform fee memo — on-chain record attached to every platform fee Payment.
  *
- * When a creator pays the 1% platform fee via Xaman, the
+ * When a seller pays the 0.5% platform fee via Xaman, the
  * Payment carries one XRPL memo built here. It is a public, verifiable
  * receipt per wallet for the future crypto credit tracker. It is NOT used
  * for enforcement — it is proof of what happened.
@@ -28,7 +28,7 @@ export interface PlatformFeeMemoData {
   /** Invoice ID, e.g. "INV-1759871234567" */
   invoice_id: string;
   /**
-   * Creator's XRPL classic address as known to the app (invoice.user_id) when
+   * Seller's XRPL classic address as known to the app (invoice.user_id) when
    * the fee payload was built. Informational only: it is app-supplied, not
    * derived from the signature. The transaction's signing `Account` is the
    * authoritative payer (see resolveFeePayer).
