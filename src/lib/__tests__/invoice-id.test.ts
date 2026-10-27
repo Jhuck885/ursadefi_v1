@@ -29,7 +29,7 @@ describe('invoice ids', () => {
 });
 
 describe('fee model', () => {
-  it('a $25 invoice is $25.13: client pays subtotal + 0.5% (half-up from $0.125)', () => {
+  it('a $25 invoice is $25.13: client pays subtotal + platform fee (half-up from $0.125)', () => {
     const fee = calcPlatformFee(25);
     expect(fee).toBe(0.13);
     expect(Math.round((25 + fee) * 100) / 100).toBe(25.13);

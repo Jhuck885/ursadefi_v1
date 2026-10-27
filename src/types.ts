@@ -10,7 +10,7 @@ export interface Invoice {
   total: number;
   /** Service amount before platform fee */
   subtotal?: number;
-  /** Ursa Invoice platform fee (USD) — subtotal × 0.5%, rounded to cents (no minimum fee) */
+  /** Ursa Invoice platform fee (USD) — subtotal × PLATFORM_FEE_RATE, rounded to cents (no minimum fee) */
   platformFee?: number;
   /** Fee rate applied (e.g. 0.005) */
   feeRate?: number;
