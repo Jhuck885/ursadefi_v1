@@ -35,8 +35,9 @@ describe('chrome wordmark (spec-rev3)', () => {
   });
   it('Wordmark component uses transparent SVGs (no opaque light PNG box)', () => {
     const s = readFileSync('src/components/layout/Wordmark.tsx', 'utf8');
-    expect(s).toMatch(/ursa-invoice-wordmark-light\.svg/);
-    expect(s).toMatch(/ursa-invoice-wordmark-dark\.svg/);
+    expect(s).toMatch(/\$\{base\}-light\.svg/);
+    expect(s).toMatch(/\$\{base\}-dark\.svg/);
+    expect(s).toMatch(/ursa-invoice-wordmark/);
     expect(s).not.toMatch(/-light-\d+\.png/);
   });
   it('header BrandLink uses Wordmark, not BrandMark or ursa-logo raster', () => {
