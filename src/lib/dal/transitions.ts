@@ -13,7 +13,7 @@
 const RULES: Record<string, string[]> = {
   sent: ['draft'],
   overdue: ['sent'],
-  // Manual 'Mark as paid' (0008): only an open invoice. The 1% fee stays owed (paid_fee_due).
+  // Manual 'Mark as paid' (0008): only an open invoice. The platform fee stays owed (paid_fee_due).
   paid_fee_due: ['sent', 'overdue'],
   // 'settled' only when fee_paid_at IS NOT NULL: enforced in setMyInvoiceStatus (fails closed).
   minted: ['paid_fee_due', 'paid', 'activated', 'settled'],

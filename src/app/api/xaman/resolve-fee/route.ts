@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getXumm } from '@/lib/xaman.server';
-import { PLATFORM_FEE_RECEIVER, calcPlatformFee } from '@/lib/constants';
+import { PLATFORM_FEE_RECEIVER } from '@/lib/constants';
 import { assertSameOrigin } from '@/lib/session';
 import { errorStatus } from '@/lib/dal/core';
 import { getOwnedInvoice, isFeePaid, markFeePaidVerified } from '@/lib/dal/invoices';
@@ -11,7 +11,7 @@ import { decodeFeeQuote, isStaleXrpQuote, signedAtMs } from '@/lib/fee-quote';
 
 /**
  * Poll a pay-fee payload for the signed-in owner's invoice. Settles (status settled +
- * fee_paid_at + fee_tx_hash [+ fee_asset]) only after the VALIDATED XRPL tx delivers the 1% fee
+ * fee_paid_at + fee_tx_hash [+ fee_asset]) only after the VALIDATED XRPL tx delivers the platform fee
  * to PLATFORM_FEE_RECEIVER with this invoice's platform-fee memo, in the asset the server quoted
  * for this payload: mainnet RLUSD for exactly the fee, or native XRP >= the quoted drops.
  * USDC and any other asset are refused.

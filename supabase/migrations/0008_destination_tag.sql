@@ -4,7 +4,7 @@
 --    receiving wallet). The server sets it on create (crypto randomInt, retries on collision); the
 --    column default is a fallback for any other insert path. Existing rows are backfilled.
 --  * paid_manually_at: set when the owner marks an invoice paid by hand (sent/overdue -> paid_fee_due;
---    the 1% fee is still owed).
+--    the platform fee is still owed).
 
 begin;
 

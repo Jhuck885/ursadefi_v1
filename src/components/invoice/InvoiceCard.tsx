@@ -11,7 +11,7 @@ import { api } from '@/lib/data-client';
 import { useToast } from '@/components/ui/Toast';
 import { useWallet } from '@/context/WalletContext';
 import { isDemoWallet } from '@/lib/demo';
-import { MIN_MINT_USD } from '@/lib/constants';
+import { MIN_MINT_USD, PLATFORM_FEE_PERCENT_LABEL } from '@/lib/constants';
 import { isSettled, isPaidFeeDue, statusLabel } from '@/lib/invoice-status';
 
 interface Props {
@@ -397,7 +397,7 @@ export default function InvoiceCard({ invoice }: Props) {
             )}
           </>
         ) : showMintLocked ? (
-          <button onClick={() => info(feeDue ? 'Pay the platform fee on Invoices to settle — then mint unlocks.' : 'Mark Paid on Invoices, pay the 1% fee, then mint.')} className="btn-secondary text-xs px-3.5 py-1.5 opacity-70">Mint (settle first)</button>
+          <button onClick={() => info(feeDue ? 'Pay the platform fee on Invoices to settle — then mint unlocks.' : `Mark Paid on Invoices, pay the ${PLATFORM_FEE_PERCENT_LABEL} fee, then mint.`)} className="btn-secondary text-xs px-3.5 py-1.5 opacity-70">Mint (settle first)</button>
         ) : localNftId || mintSigned ? (
           <button onClick={confirmBurn} disabled={isBurning || !localNftId} className="btn-secondary text-xs px-3.5 py-1.5 bg-red-600/10 hover:bg-red-600/20 text-red-400 border-red-500/30 disabled:opacity-50">
             {isBurning ? 'Burning...' : localNftId ? 'Burn NFT' : 'Minted'}

@@ -20,7 +20,7 @@ export async function GET() {
       },
       {
         name: 'quote_platform_fee',
-        description: 'Quote 1% platform fee from USD subtotal',
+        description: `Quote ${PLATFORM_FEE_PERCENT_LABEL} platform fee from USD subtotal`,
         parameters: { subtotalUsd: 'number' },
       },
       {
@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
           fee_when: 'client_paid',
           fee_assets: ['RLUSD', 'XRP'],
           default_fee_asset: 'RLUSD',
-          unlock_on_settled: ['tax_csv', 'mint_nft'],
+          unlock_on_settled: ['csv_export', 'mint_nft'],
           tax_regions: ['US', 'Europe', 'Japan'],
           default_settlement_asset: DEFAULT_ASSET,
           settlement_assets: SETTLEMENT_ASSETS,
@@ -80,7 +80,7 @@ export async function POST(request: NextRequest) {
           label: statusLabel(status),
           paid_fee_due: isPaidFeeDue(status),
           settled: isSettled(status),
-          can_export_tax_csv: canUsePlatformFeatures(status),
+          can_export_csv: canUsePlatformFeatures(status),
           can_mint: canUsePlatformFeatures(status),
           fee_required: !canUsePlatformFeatures(status),
         });
