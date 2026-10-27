@@ -607,7 +607,7 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
           {/* Mint is hidden here: a new invoice is an unpaid draft. Minting unlocks on the invoice
               card once the invoice is paid and its platform fee is settled. */}
           {!belowMintMin && subtotal > 0 && (
-            <p className="text-[10px] text-[var(--text-muted)] text-center leading-relaxed">
+            <p className="text-[10px] text-[var(--text-3)] text-center leading-relaxed">
               Optional NFT mint becomes available on the invoice after it is paid and the platform fee is settled.
             </p>
           )}
@@ -624,7 +624,7 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
           <input id="receiver-ro" readOnly value={wallet?.address || ''} className="w-full font-mono text-xs px-3 py-2 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] text-[var(--text-secondary)]" aria-readonly="true" />
         </div>
 
-        <div className="text-[10px] text-[var(--text-muted)] text-center leading-relaxed">
+        <div className="text-[10px] text-[var(--text-3)] text-center leading-relaxed">
           Free drafts · Platform fee {PLATFORM_FEE_PERCENT_LABEL} after your client pays (Invoices · RLUSD/XRP) ·
           Min invoice ${MIN_INVOICE_USD} · Optional NFT on ${MIN_MINT_USD}+ invoices only
           {demo ? ' · Demo sandbox (local only)' : ''}
