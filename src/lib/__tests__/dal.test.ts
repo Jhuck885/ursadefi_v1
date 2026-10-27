@@ -69,11 +69,11 @@ beforeEach(() => {
   rlOk = true;
   xrpUsd = 2;
   invoices = [
-    { id: 'INV-FEE', wallet_address: A, pay_token: TOK, items: [{ qty: 1, price: 100 }], total: 101, receiver: A, status: 'paid_fee_due' },
-    { id: 'INV-A', wallet_address: A, pay_token: TOK, items: [{ qty: 1, price: 100 }], total: 101, xrp_amount: 50, receiver: A, status: 'sent' },
-    { id: 'INV-B', wallet_address: B, pay_token: TOK, items: [{ qty: 1, price: 40 }], total: 40.4, receiver: B, status: 'sent' },
-    { id: 'INV-SMALL-FEE', wallet_address: A, pay_token: TOK, items: [{ qty: 1, price: 10 }], total: 10.1, receiver: A, status: 'paid_fee_due' },
-    { id: 'INV-SMALL', wallet_address: A, pay_token: TOK, items: [{ qty: 1, price: 10 }], total: 10.1, receiver: A, status: 'sent' },
+    { id: 'INV-FEE', wallet_address: A, pay_token: TOK, items: [{ qty: 1, price: 100 }], total: 100.5, receiver: A, status: 'paid_fee_due' },
+    { id: 'INV-A', wallet_address: A, pay_token: TOK, items: [{ qty: 1, price: 100 }], total: 100.5, xrp_amount: 50, receiver: A, status: 'sent' },
+    { id: 'INV-B', wallet_address: B, pay_token: TOK, items: [{ qty: 1, price: 40 }], total: 40.2, receiver: B, status: 'sent' },
+    { id: 'INV-SMALL-FEE', wallet_address: A, pay_token: TOK, items: [{ qty: 1, price: 10 }], total: 10.05, receiver: A, status: 'paid_fee_due' },
+    { id: 'INV-SMALL', wallet_address: A, pay_token: TOK, items: [{ qty: 1, price: 10 }], total: 10.05, receiver: A, status: 'sent' },
   ];
 });
 
@@ -110,20 +110,20 @@ describe('DAL ownership scoping', () => {
 });
 
 describe('pay-math', () => {
-  it('subtotal from items, fallback total/1.01', () => {
+  it('subtotal from items, fallback total/1.005', () => {
     expect(rowSubtotal(invoices[1] as any)).toBe(100);
-    expect(rowSubtotal({ id: 'x', wallet_address: A, total: 50.5 })).toBe(50);
+    expect(rowSubtotal({ id: 'x', wallet_address: A, total: 50.25 })).toBe(50);
   });
-  it('1% fee, $25 minimum', () => {
+  it('0.5% fee, $25 minimum', () => {
     const q = feeQuote(invoices.find((i) => i.id === 'INV-FEE') as any);
-    expect(q.ok && q.feeUsd).toBe(1);
+    expect(q.ok && q.feeUsd).toBe(0.5);
     expect(feeQuote({ ...invoices[3], status: 'paid_fee_due' } as any).ok).toBe(false);
     expect(feeQuote({ ...invoices[0], status: 'burned' } as any).ok).toBe(false);
   });
   it('invoice quote uses stored destination/total', () => {
     const q = invoiceQuote(invoices[2] as any);
     expect(q.ok && q.destination).toBe(B);
-    expect(q.ok && q.total).toBe(40.4);
+    expect(q.ok && q.total).toBe(40.2);
     expect(invoiceQuote({ ...invoices[2], status: 'paid' } as any).ok).toBe(false);
   });
 });
@@ -148,7 +148,7 @@ describe('pay routes use server-loaded amounts', () => {
       post('/api/xaman/pay-fee', { invoice: { id: 'INV-FEE', subtotal: 1, total: 1, user_id: B, currency: 'RLUSD' } }),
     );
     expect(res.status).toBe(200);
-    expect((await res.json()).feeUsd).toBe(1);
+    expect((await res.json()).feeUsd).toBe(0.5);
     const memo = JSON.stringify(create.mock.calls[0][0]);
     expect(memo).not.toContain(Buffer.from(B).toString('hex').toUpperCase().slice(0, 20));
   });
@@ -161,8 +161,8 @@ describe('pay routes use server-loaded amounts', () => {
       expect(res.status).toBe(200);
       const call = create.mock.calls[0][0];
       expect(call.txjson.Amount).toMatchObject({ currency: RLUSD_CURRENCY_HEX, issuer: RLUSD_ISSUER });
-      expect(Number(call.txjson.Amount.value)).toBe(1);
-      expect(call.custom_meta.blob).toMatchObject({ kind: 'platform-fee', invoiceId: 'INV-FEE', asset: 'RLUSD', feeCents: 100 });
+      expect(Number(call.txjson.Amount.value)).toBe(0.5);
+      expect(call.custom_meta.blob).toMatchObject({ kind: 'platform-fee', invoiceId: 'INV-FEE', asset: 'RLUSD', feeCents: 50 });
     }
   });
   it('pay-fee: XRP is priced on the server from the stored fee; body amounts ignored', async () => {
@@ -172,12 +172,12 @@ describe('pay routes use server-loaded amounts', () => {
     const res = await POST(post('/api/xaman/pay-fee', { feeAsset: 'xrp', amount: '1', drops: 1, invoice: { id: 'INV-FEE', subtotal: 1e6, feeUsd: 0.01 } }));
     expect(res.status).toBe(200);
     const call = create.mock.calls[0][0];
-    expect(call.txjson.Amount).toBe('2000000'); // $1.00 fee / $0.50 = 2 XRP
+    expect(call.txjson.Amount).toBe('1000000'); // $0.50 fee / $0.50 = 1 XRP
     expect(call.txjson.Destination).not.toBe(A);
-    expect(call.custom_meta.blob).toMatchObject({ asset: 'XRP', drops: 2_000_000, feeCents: 100 });
+    expect(call.custom_meta.blob).toMatchObject({ asset: 'XRP', drops: 1_000_000, feeCents: 50 });
     expect(Math.abs(call.custom_meta.blob.quotedAt - Date.now())).toBeLessThan(5000);
     expect(call.options.expire).toBe(10);
-    expect((await res.json()).feeXrp).toBe(2);
+    expect((await res.json()).feeXrp).toBe(1);
   });
   it('pay-fee: $25 minimum enforced from DB row', async () => {
     sessionWallet = A;
@@ -193,7 +193,7 @@ describe('pay routes use server-loaded amounts', () => {
     expect(res.status).toBe(200);
     const j = await res.json();
     expect(j.destination).toBe(B);
-    expect(j.amount).toBe(40.4);
+    expect(j.amount).toBe(40.2);
     expect(create.mock.calls[0][0].txjson.Destination).toBe(B);
   });
   it('pay-invoice: unknown invoice 404', async () => {
@@ -231,12 +231,12 @@ describe('pay routes use server-loaded amounts', () => {
   });
   it('pay-invoice: XRP uses checked stored amount; refuses without price or when stale', async () => {
     const { POST } = await import('../../app/api/xaman/pay-invoice/route');
-    // INV-A: total 101, xrp_amount 50, price 2 -> live 50.5, within 10%
+    // INV-A: total 100.5, xrp_amount 50, price 2 -> live 50.25, within 10%
     let res = await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-A', payToken: TOK, assetId: 'XRP' }));
     expect(res.status).toBe(200);
     expect((await res.json()).amount).toBe(50);
     marks.length = 0;
-    xrpUsd = 1; // live 101 XRP vs stored 50 -> stale
+    xrpUsd = 1; // live 100.5 XRP vs stored 50 -> stale
     res = await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-A', payToken: TOK, assetId: 'XRP' }));
     expect(res.status).toBe(409);
     xrpUsd = null;
@@ -268,16 +268,16 @@ describe('amount integrity', () => {
     expect(checkAmounts({ ...base, items: [{ qty: 1, price: NaN }], total: 101 }).ok).toBe(false);
     expect(checkAmounts({ ...base, items: [], total: 101 }).ok).toBe(false);
   });
-  it('total must equal subtotal + 1% fee exactly, in integer cents', () => {
+  it('total must equal subtotal + 0.5% fee exactly, in integer cents', () => {
     expect(checkAmounts({ ...base, items: [{ qty: 1, price: 100 }], total: 0.01 }).ok).toBe(false);
-    expect(checkAmounts({ ...base, items: [{ qty: 1, price: 100 }], total: 101 })).toMatchObject({ ok: true, subtotalCents: 10000, feeCents: 100, totalCents: 10100 });
-    expect(checkAmounts({ ...base, items: [{ qty: 1, price: 100 }], total: 101.01 }).ok).toBe(false);
-    expect(checkAmounts({ ...base, items: [{ qty: 1, price: 100 }], total: '101.00' }).ok).toBe(true);
+    expect(checkAmounts({ ...base, items: [{ qty: 1, price: 100 }], total: 100.5 })).toMatchObject({ ok: true, subtotalCents: 10000, feeCents: 50, totalCents: 10050 });
+    expect(checkAmounts({ ...base, items: [{ qty: 1, price: 100 }], total: 100.51 }).ok).toBe(false);
+    expect(checkAmounts({ ...base, items: [{ qty: 1, price: 100 }], total: '100.50' }).ok).toBe(true);
     // float traps: 0.1 + 0.2 style sums are exact in cents
-    expect(checkAmounts({ ...base, items: [{ qty: 3, price: 10.1 }, { qty: 1, price: 0.2 }], total: 30.81 }).ok).toBe(true); // 3 x 10.10 + 0.20 = 30.50, fee 0.31
+    expect(checkAmounts({ ...base, items: [{ qty: 3, price: 10.1 }, { qty: 1, price: 0.2 }], total: 30.65 }).ok).toBe(true); // 3 x 10.10 + 0.20 = 30.50, fee 0.15
   });
   it('sub-cent prices and non-finite values are refused', () => {
-    expect(checkAmounts({ ...base, items: [{ qty: 1, price: 100.005 }], total: 101.01 }).ok).toBe(false);
+    expect(checkAmounts({ ...base, items: [{ qty: 1, price: 100.005 }], total: 100.51 }).ok).toBe(false);
     expect(checkAmounts({ ...base, items: [{ qty: 1, price: Infinity }], total: 101 }).ok).toBe(false);
     expect(checkAmounts({ ...base, items: [{ qty: -1, price: 100 }], total: 101 }).ok).toBe(false);
     expect(checkAmounts({ ...base, items: [{ qty: 1, price: 100 }], total: 'abc' }).ok).toBe(false);

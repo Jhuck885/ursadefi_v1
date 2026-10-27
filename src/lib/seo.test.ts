@@ -17,7 +17,7 @@ describe('canonical copy (section 4)', () => {
     expect(FAQ[8].rest).toMatch(/private/);
   });
   it('meta lengths match the spec (56/147/51/141)', () => {
-    expect([META.home.title.length, META.home.description.length, META.faq.title.length, META.faq.description.length]).toEqual([59, 119, 55, 145]);
+    expect([META.home.title.length, META.home.description.length, META.faq.title.length, META.faq.description.length]).toEqual([59, 132, 55, 145]);
   });
   it('Q6 says the fee is RLUSD (default) or XRP, not USDC; /help and home carry no never-claim wording', () => {
     const q6 = 'You pay the fee in RLUSD (the default) or in XRP at the live price; USDC is not accepted for the fee.';
@@ -34,7 +34,7 @@ describe('canonical copy (section 4)', () => {
     expect(all).not.toMatch(/before it marks the invoice paid/);
     expect(all).toContain('Many exchanges typically send only XRP');
     const paid = FAQ.find((f) => f.q === 'How does Ursa Invoice know an invoice is paid?')!;
-    expect(paid.lead).toContain('You can also mark an invoice paid by hand; the 1% fee is still due either way.');
+    expect(paid.lead).toContain('You can also mark an invoice paid by hand; the 0.5% fee is still due either way.');
     expect(HOW_IT_WORKS.map((h) => h.body).join(' ')).toContain('marks the invoice paid automatically');
   });
   it('never-claim words and the old XRP wording are absent', () => {
