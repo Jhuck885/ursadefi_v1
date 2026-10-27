@@ -32,7 +32,7 @@ Standard XRPL memo. All three fields are uppercase hex of UTF-8 text:
 | Key            | Meaning |
 |----------------|---------|
 | `invoice_id`   | UrsaDeFi invoice ID (`INV-…`) |
-| `wallet`       | Creator's XRPL address as known to the app (`invoice.user_id`). Informational and unauthenticated; the tx `Account` (the signer) is the authoritative payer. See [Trust model](#trust-model). |
+| `wallet`       | Seller's XRPL address as known to the app (`invoice.user_id`). Informational and unauthenticated; the tx `Account` (the signer) is the authoritative payer. See [Trust model](#trust-model). |
 | `fee_amount`   | Fee exactly as sent in the Payment `Amount`, decimal string, in `fee_currency` units. XRP amounts are converted from drops (e.g. `1234567` drops → `"1.234567"`). |
 | `fee_currency` | Asset the fee was paid in: `RLUSD` (default) or `XRP`. USDC is not accepted. |
 | `timestamp`    | ISO 8601 UTC time the fee payload was built (not the ledger close time; use the ledger's `close_time` for that). |
@@ -64,7 +64,7 @@ for (const { Memo } of tx.Memos ?? []) {
 ```
 
 To build a per-wallet history, query `account_tx` for the fee receiver (or a
-creator's account), keep Payments whose memo decodes with `type: "platform_fee"`,
+seller's account), keep Payments whose memo decodes with `type: "platform_fee"`,
 and attribute each one to its signing `Account` (see [Trust model](#trust-model)).
 
 ## Trust model

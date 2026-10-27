@@ -1,6 +1,6 @@
 # Ursa Invoice
 
-> Ursa Invoice is an invoicing app on the XRP Ledger. Ursa Invoice is for creators and freelancers who want to bill clients in US dollars and get paid on the XRP Ledger.
+> Ursa Invoice is an invoicing app on the XRP Ledger. Ursa Invoice is for small businesses and freelancers who want to bill clients in US dollars and get paid on the XRP Ledger.
 
 You sign in with Xaman, the XRPL wallet app, so there's no password. RLUSD is the default settlement asset, and USDC and XRP are also supported. The platform fee is 0.5% of the service amount, rounded to the cent, with no minimum fee. Invoices start at $25 of service amount. Your client pays the invoice total, which is the service amount plus the 0.5% fee. After your client pays, you send the 0.5% fee to Ursa Invoice as a separate XRPL payment, signed in Xaman, in RLUSD (default) or XRP. Client payments go wallet to wallet on the XRP Ledger. You sign in Xaman. Ursa Invoice doesn't receive your keys. Ursa Invoice doesn't give tax or legal advice.
 
