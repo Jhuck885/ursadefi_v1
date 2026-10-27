@@ -6,6 +6,7 @@ import { getAsset, SETTLEMENT_ASSETS, type AssetId } from '@/lib/stablecoins';
 import { useToast } from '@/components/ui/Toast';
 import { isDemoWallet } from '@/lib/demo';
 import { useWallet } from '@/context/WalletContext';
+import { XRP_PRICE_WARNING } from '@/lib/invoice-xrp-quote';
 
 interface Props {
   invoice: Invoice;
@@ -18,9 +19,8 @@ export default function PayInvoiceButton({ invoice, onPaid }: Props) {
   const demo = isDemoWallet(wallet?.address);
   const { success, error, warning, info } = useToast();
   const [busy, setBusy] = useState(false);
-  const [assetId, setAssetId] = useState<AssetId>(
-    ((invoice.currency as AssetId) || 'RLUSD') as AssetId
-  );
+  // RLUSD is the default; XRP is opt-in with a locked live quote.
+  const [assetId, setAssetId] = useState<AssetId>('RLUSD');
 
   const destination = invoice.receiver || invoice.recipient || '';
 
@@ -61,7 +61,10 @@ export default function PayInvoiceButton({ invoice, onPaid }: Props) {
           return;
         }
         if (res.status === 202) continue;
-        if (d.reason === 'expired') return;
+        if (d.reason === 'expired') {
+          if (assetId === 'XRP') info('The XRP quote expired. Tap Pay XRP again for a fresh price.');
+          return;
+        }
         if (!res.ok) {
           if (res.status !== 429) warning(d.reason || d.error || 'Payment could not be verified');
           return;
@@ -124,6 +127,9 @@ export default function PayInvoiceButton({ invoice, onPaid }: Props) {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {assetId === 'XRP' && (
+        <p className="w-full text-xs text-amber-500" data-testid="xrp-price-warning">{XRP_PRICE_WARNING()}</p>
+      )}
       <select
         value={assetId}
         onChange={(e) => setAssetId(e.target.value as AssetId)}

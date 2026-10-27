@@ -54,7 +54,7 @@ export async function fetchTaggedPayments(
     if (!Array.isArray(txs)) return null;
     return txs
       .filter((t) => t?.validated === true && t?.tx?.TransactionType === 'Payment' && t.tx.Destination === account && t.tx.DestinationTag === destinationTag)
-      .map((t) => ({ ...t.tx, hash: t.tx.hash, meta: t.meta, validated: true, close_time_iso: t.close_time_iso ?? t.tx.close_time_iso }))
+      .map((t) => ({ ...t.tx, hash: t.tx.hash, meta: t.meta, validated: true, ledger_index: Number(t.tx.ledger_index ?? t.ledger_index), close_time_iso: t.close_time_iso ?? t.tx.close_time_iso }))
       .filter((t) => {
         if (notBeforeMs === null) return true;
         const at = typeof t.close_time_iso === 'string' ? Date.parse(t.close_time_iso) : typeof t.date === 'number' ? (t.date + 946684800) * 1000 : NaN;

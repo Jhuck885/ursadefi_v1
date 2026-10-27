@@ -2,7 +2,7 @@
 import type { Invoice } from '@/types';
 import { isValidClassicAddress } from 'ripple-address-codec';
 import { PLATFORM_FEE_PERCENT_LABEL } from '@/lib/constants';
-import { EXCHANGE_TAG_LABEL, XAMAN_NO_TAG_NOTE, EXCHANGE_NO_TAG_NOTE, EXCHANGE_STEPS, EXCHANGE_STEPS_TITLE, EXCHANGE_TAG_HINT, EXCHANGE_XRP_NOTE } from '@/lib/exchange-copy';
+import { EXCHANGE_TAG_LABEL, XAMAN_NO_TAG_NOTE, EXCHANGE_NO_TAG_NOTE, EXCHANGE_STEPS, EXCHANGE_STEPS_TITLE, EXCHANGE_TAG_HINT, EXCHANGE_RLUSD_NOTE } from '@/lib/exchange-copy';
 
 export const esc = (v: unknown) =>
   String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -302,15 +302,16 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
 </table>
 
 ${isPreview ? '' : `<div class="payment-line">
-  <strong>Pay ${esc(xrpFixed)} XRP</strong> to wallet:
+  <strong>Pay ${esc(Number(total).toFixed(2))} RLUSD</strong> to wallet:
   <span style="font-family:monospace; font-size:10px;">${esc(invoice.receiver || '')}</span>
   ${tagOk ? `<br><strong>Destination tag:</strong> <span class="tag-value" style="font-family:monospace; font-size:12px;">${esc(tag)}</span>
   <span class="muted"> ${esc(EXCHANGE_TAG_HINT)}</span>` : ''}
 </div>`}
-${isPreview ? '' : `<div class="qr-section">
-  <img src="${esc(qrDataUrl)}" alt="XRP Payment QR Code" width="120" height="120" />
+${isPreview || !qrDataUrl ? '' : `<div class="qr-section">
+  <img src="${esc(qrDataUrl)}" alt="RLUSD payment QR code" width="120" height="120" />
   <p style="margin: 4px 0 0; font-size:9.5px; color:#555;">
-    Scan with Xaman • Invoice #${esc(cleanId)} • Amount locked
+    Scan with Xaman to pay ${esc(Number(total).toFixed(2))} RLUSD (recommended) to the address and tag above • Invoice #${esc(cleanId)}<br>
+    Other wallets and exchanges: send RLUSD, or XRP worth at least $${esc(Number(total).toFixed(2))} at the on-ledger price when it's validated, with destination tag ${tagOk ? esc(tag) : 'shown above'}. Matched automatically.
   </p>
 </div>`}
 
@@ -327,7 +328,7 @@ ${recvOk && !isPreview ? `<div class="exchange-box" data-testid="pay-procedure">
   <strong>${esc(EXCHANGE_STEPS_TITLE)}</strong>
   <ol>${EXCHANGE_STEPS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
   <div class="warn">${esc(EXCHANGE_NO_TAG_NOTE)}</div>
-  <div class="muted">${esc(EXCHANGE_XRP_NOTE)} Amount: <span class="mono">${esc(xrpFixed)} XRP</span>.</div>
+  <div class="muted">${esc(EXCHANGE_RLUSD_NOTE)} Amount: <span class="mono">${esc(Number(total).toFixed(2))} RLUSD</span>.</div>
 </div>` : ''}
 <script>
   document.addEventListener('click', function (e) {

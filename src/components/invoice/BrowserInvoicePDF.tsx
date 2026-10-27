@@ -2,6 +2,8 @@
 import { readDeviceProfileJson } from '@/lib/profile-save';
 import { useWallet } from '@/context/WalletContext';
 import { isPreviewId } from '@/lib/invoice-id';
+import { buildRlusdPayUri } from '@/lib/rlusd-pay-uri';
+import QRCode from 'qrcode';
 import { Invoice } from '@/types';
 import { calcPlatformFee } from '@/lib/constants';
 import { buildInvoiceHtml } from '@/lib/invoice-html';
@@ -55,18 +57,6 @@ function resolveFeeBreakdown(invoice: Invoice) {
   return { subtotal, platformFee, total };
 }
 
-export function buildPaymentUri(invoice: Invoice): string {
-  const receiver = (invoice.receiver || '').trim();
-  const amount = Number(invoice.xrpAmount || 0).toFixed(6);
-  // dt is the XRPL DestinationTag (integer). Use the invoice's 0008 tag; never the invoice id.
-  const tag = Number(invoice.destination_tag);
-  const dt = Number.isInteger(tag) && tag >= 1 && tag <= 4294967295 ? `&dt=${tag}` : '';
-  const frozen = (invoice as any).paymentUri as string | undefined;
-  // Older cached URIs put the invoice id in dt; reuse a frozen URI only if its dt is the real tag.
-  if (frozen && frozen.startsWith('xrp:') && (dt ? frozen.endsWith(dt) : !/[?&]dt=/.test(frozen))) return frozen;
-  return `xrp:${receiver}?amount=${amount}${dt}`;
-}
-
 export default function BrowserInvoicePDF({
   invoice,
   compact = false,
@@ -102,21 +92,18 @@ export default function BrowserInvoicePDF({
 
     const cleanId = String(invoice.id || '').replace(/^PREVIEW-/, '');
     const xrpFixed = Number(invoice.xrpAmount || 0).toFixed(6);
-    const paymentUri = buildPaymentUri(invoice);
-
+    // QR = RLUSD payment request (official issuer, receiver, destination tag, exact total), generated
+    // locally. Never a third-party QR service, never the pay token. No QR on previews.
     let qrDataUrl = '';
-    try {
-      const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=120x120&ecc=M&margin=4&data=${encodeURIComponent(paymentUri)}`;
-      const response = await fetch(qrApiUrl);
-      const blob = await response.blob();
-      qrDataUrl = await new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(reader.result as string);
-        reader.readAsDataURL(blob);
-      });
-    } catch (err) {
-      console.error('QR generation failed', err);
-      qrDataUrl = `https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(paymentUri)}`;
+    // Only with the server's stored total (never a local/stale one).
+    const fromServer = (invoice as Invoice & { serverTotal?: boolean }).serverTotal === true;
+    const payUri = isPreviewId(invoice.id) || !fromServer ? null : buildRlusdPayUri(invoice.receiver, invoice.destination_tag, total);
+    if (payUri) {
+      try {
+        qrDataUrl = await QRCode.toDataURL(payUri, { errorCorrectionLevel: 'M', margin: 2, width: 240 });
+      } catch (err) {
+        console.error('QR generation failed', err);
+      }
     }
 
     // Form previews (PREVIEW-<ms>) are print-only and must never be stored as invoices.
@@ -126,7 +113,6 @@ export default function BrowserInvoicePDF({
         i.id === invoice.id
           ? {
               ...i,
-              paymentUri,
               xrpAmount: Number(xrpFixed),
               subtotal,
               platformFee,
@@ -137,7 +123,6 @@ export default function BrowserInvoicePDF({
       if (!existing.find((i) => i.id === invoice.id)) {
         next.unshift({
           ...invoice,
-          paymentUri,
           xrpAmount: Number(xrpFixed),
           subtotal,
           platformFee,

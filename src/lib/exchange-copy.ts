@@ -1,19 +1,19 @@
 /** Exchange-payer copy (0008), shared by the pay page, the owner card and the PDF. */
 export const EXCHANGE_TAG_LABEL = 'Destination tag';
 export const EXCHANGE_TAG_HINT = 'Paying from an exchange (e.g. Kraken)? Enter this number in the Destination Tag field.';
-export const EXCHANGE_XRP_NOTE =
-  "Many exchanges typically send only XRP. Send XRP to this address with the destination tag, for at least the XRP amount shown. Less than the amount due isn't counted as paid; paying more is accepted.";
+export const EXCHANGE_RLUSD_NOTE =
+  "RLUSD is recommended: send at least the amount shown in RLUSD to this address with the destination tag. XRP with the destination tag is also accepted: it's valued automatically at the XRP Ledger's on-ledger XRP/USD price at the moment your payment is validated, and must be worth at least the amount due. Payments are matched automatically. Less than the amount due isn't counted as paid; paying more is accepted.";
 
 /** Step-by-step for exchange payers (VERT 1:21 PM CT). */
 export const EXCHANGE_STEPS_TITLE = 'Paying from an exchange (Kraken, etc.)';
 export const EXCHANGE_STEPS = [
-  'Choose Withdraw / Send XRP, on the XRP Ledger (XRP / XRPL) network.',
+  'Choose Withdraw / Send RLUSD (recommended) or XRP, on the XRP Ledger (XRPL) network.',
   'Paste the receiving address exactly.',
   'Enter the Destination Tag exactly as shown.',
-  'Send at least the XRP amount shown (exchange fees come on top; the amount received must be at least that amount).',
+  'Send at least the amount shown in RLUSD, or XRP worth at least that much (exchange fees come on top; the amount received must cover the amount due).',
 ] as const;
 export const EXCHANGE_NO_TAG_NOTE =
-  "Without the destination tag, the payment won't be matched to this invoice automatically. The invoice owner would have to mark it as paid by hand.";
+  "Always include the destination tag: it's how your payment is matched to this invoice automatically. A payment without it can't be linked to this invoice.";
 
 /** VERT 1:22 PM: Xaman needs no tag. */
 export const XAMAN_NO_TAG_NOTE =

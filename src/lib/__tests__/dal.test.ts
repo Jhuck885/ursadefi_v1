@@ -41,7 +41,7 @@ vi.mock('@/lib/auth-store', () => ({
   markKey: async (k: string) => void marks.push(k),
 }));
 let xrpUsd: number | null = 2;
-vi.mock('@/lib/xrp-price', () => ({ getXrpUsd: async () => xrpUsd }));
+vi.mock('@/lib/xrp-price', () => ({ getXrpUsd: async () => xrpUsd, getXrpUsdAtLedger: async () => null }));
 vi.mock('@/lib/constants', async () => {
   const m = await import('../constants');
   return { ...m, PLATFORM_FEE_RECEIVER: 'rFeeReceiverXXXXXXXXXXXXXXXXXXXX' };
@@ -49,7 +49,7 @@ vi.mock('@/lib/constants', async () => {
 
 import { getOwnedInvoice, getPayableInvoice } from '../dal/invoices';
 import { requireWallet } from '../dal/core';
-import { feeQuote, invoiceQuote, rowSubtotal, checkAmounts, xrpForUsd } from '../dal/pay-math';
+import { feeQuote, invoiceQuote, rowSubtotal, checkAmounts } from '../dal/pay-math';
 import { LEGACY_DEMO_WALLET_ADDRESS } from '../demo';
 
 const A = 'rAliceAAAAAAAAAAAAAAAAAAAAAAAAAAA';
@@ -229,19 +229,38 @@ describe('pay routes use server-loaded amounts', () => {
     expect((await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-B', payToken: TOK }))).status).toBe(409);
     expect(create).toHaveBeenCalledTimes(1);
   });
-  it('pay-invoice: XRP uses checked stored amount; refuses without price or when stale', async () => {
+  it('pay-invoice: XRP is a live 5-minute quote in exact drops from the stored total; no price -> 409', async () => {
     const { POST } = await import('../../app/api/xaman/pay-invoice/route');
-    // INV-A: total 101, xrp_amount 50, price 2 -> live 50.5, within 10%
-    let res = await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-A', payToken: TOK, assetId: 'XRP' }));
+    create.mockClear();
+    // INV-A: total $101, price $2 -> 50.5 XRP exactly; stored xrp_amount and body amounts are ignored.
+    let res = await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-A', payToken: TOK, assetId: 'XRP', amount: 1, drops: 1 }));
     expect(res.status).toBe(200);
-    expect((await res.json()).amount).toBe(50);
+    const j = await res.json();
+    expect(j.amount).toBe(50.5);
+    expect(j.drops).toBe(50_500_000);
+    expect(j.rate).toBe(2);
+    expect(j.rateSource).toBe('xrpl-amm-book');
+    const call = create.mock.calls[0][0];
+    expect(call.txjson.Amount).toBe('50500000');
+    expect(call.options.expire).toBe(5);
+    const blob = call.custom_meta.blob;
+    expect(blob).toMatchObject({ kind: 'invoice-xrp', invoiceId: 'INV-A', totalCents: 10100, drops: 50_500_000, rate: 2, source: 'xrpl-amm-book' });
+    expect(blob.expiresAt - blob.createdAt).toBe(5 * 60_000);
     marks.length = 0;
-    xrpUsd = 1; // live 101 XRP vs stored 50 -> stale
+    xrpUsd = 3; // rounded up: 101 / 3 = 33.6666666.. -> 33666667 drops
     res = await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-A', payToken: TOK, assetId: 'XRP' }));
-    expect(res.status).toBe(409);
+    expect((await res.json()).drops).toBe(33_666_667);
+    marks.length = 0;
     xrpUsd = null;
     res = await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-A', payToken: TOK, assetId: 'XRP' }));
     expect(res.status).toBe(409);
+  });
+  it('pay-invoice: RLUSD has no XRP quote blob', async () => {
+    const { POST } = await import('../../app/api/xaman/pay-invoice/route');
+    create.mockClear();
+    const res = await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-A', payToken: TOK, assetId: 'RLUSD' }));
+    expect(res.status).toBe(200);
+    expect(create.mock.calls[0][0].custom_meta).toBeUndefined();
   });
   it('pay-fee: XRP with no fresh price is refused with a clear error', async () => {
     sessionWallet = A;
@@ -282,9 +301,5 @@ describe('amount integrity', () => {
     expect(checkAmounts({ ...base, items: [{ qty: -1, price: 100 }], total: 101 }).ok).toBe(false);
     expect(checkAmounts({ ...base, items: [{ qty: 1, price: 100 }], total: 'abc' }).ok).toBe(false);
   });
-  it('xrpForUsd', () => {
-    expect(xrpForUsd(10, null).ok).toBe(false);
-    expect(xrpForUsd(10, 2)).toEqual({ ok: true, xrp: 5 });
-    expect(xrpForUsd(10, 2, 7).ok).toBe(false);
-  });
+
 });
