@@ -33,28 +33,56 @@ const SERVICE_USD = MIN_INVOICE_AMOUNT_USD;
 const FEE_USD = calcPlatformFee(SERVICE_USD);
 
 async function fundFaucet(): Promise<{ address: string; seed: string }> {
-  const res = await fetch(FAUCET, { method: 'POST', headers: { 'Content-Type': 'application/json' } });
-  if (!res.ok) throw new Error(`faucet HTTP ${res.status}`);
-  const j = (await res.json()) as { account?: { address?: string; secret?: string }; seed?: string; address?: string };
-  const address = j.account?.address || j.address;
-  const seed = j.account?.secret || j.seed;
-  if (!address || !seed) throw new Error('faucet response missing address/seed');
-  return { address, seed };
+  let lastErr: unknown;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      const res = await fetch(FAUCET, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (!res.ok) throw new Error(`faucet HTTP ${res.status}`);
+      const j = (await res.json()) as { account?: { address?: string; secret?: string }; seed?: string; address?: string };
+      const address = j.account?.address || j.address;
+      const seed = j.account?.secret || j.seed;
+      if (!address || !seed) throw new Error('faucet response missing address/seed');
+      return { address, seed };
+    } catch (e) {
+      lastErr = e;
+      await sleep(2000 * (attempt + 1));
+    }
+  }
+  throw lastErr ?? new Error('faucet failed');
 }
 
 async function sleep(ms: number) {
   await new Promise((r) => setTimeout(r, ms));
 }
 
+/** Autofill plus a wider LastLedgerSequence; validated tesSUCCESS wins over expiry races. */
 async function submitAndWait(client: Client, wallet: Wallet, tx: Record<string, unknown>) {
   const prepared = await client.autofill(tx as any);
+  const baseLls = Number((prepared as { LastLedgerSequence?: number }).LastLedgerSequence) || 0;
+  (prepared as { LastLedgerSequence: number }).LastLedgerSequence = baseLls + 40;
   const signed = wallet.sign(prepared);
-  const result = await client.submitAndWait(signed.tx_blob);
-  const meta = result.result.meta as { TransactionResult?: string } | undefined;
-  if (meta?.TransactionResult !== 'tesSUCCESS') {
+  const hash = String(signed.hash || '').toUpperCase();
+  try {
+    const result = await client.submitAndWait(signed.tx_blob);
+    const meta = result.result.meta as { TransactionResult?: string } | undefined;
+    if (meta?.TransactionResult === 'tesSUCCESS') return result;
     throw new Error(`tx failed: ${meta?.TransactionResult || 'unknown'} hash=${result.result.hash}`);
+  } catch (err) {
+    if (!hash) throw err;
+    for (let i = 0; i < 12; i++) {
+      const ledger = await requestLedgerTx(client, hash);
+      const meta = ledger?.meta as { TransactionResult?: string } | undefined;
+      if (ledger?.validated === true && meta?.TransactionResult === 'tesSUCCESS') {
+        return { result: { hash, meta, ...ledger } } as Awaited<ReturnType<Client['submitAndWait']>>;
+      }
+      await sleep(1000);
+    }
+    throw err;
   }
-  return result;
 }
 
 /** Shape-compatible with fetchLedgerTx / resolve-fee's verifyLedgerTx input. */
@@ -77,22 +105,16 @@ suite('testnet fee-leg (URSA_TESTNET_E2E=1)', () => {
       process.env.NEXT_PUBLIC_XRPL_NETWORK = 'testnet';
 
       const sellerFund = await fundFaucet();
-      await sleep(1200);
+      await sleep(2000);
       const clientFund = await fundFaucet();
-      await sleep(1200);
+      await sleep(2000);
       const feeRecvFund = await fundFaucet();
-      await sleep(1200);
+      await sleep(2000);
       const issuerFund = await fundFaucet();
-      await sleep(1500);
-
-      (globalThis as any).__URSA_FEE_LEG_ADDRESSES__ = [
-        sellerFund.address,
-        clientFund.address,
-        feeRecvFund.address,
-        issuerFund.address,
-      ];
+      await sleep(2500);
 
       process.env.URSA_TESTNET_RLUSD_ISSUER = issuerFund.address;
+      delete process.env.VERCEL_ENV;
       const feeDestination = feeRecvFund.address;
 
       const seller = Wallet.fromSeed(sellerFund.seed);
@@ -263,6 +285,6 @@ suite('testnet fee-leg (URSA_TESTNET_E2E=1)', () => {
         await client.disconnect();
       }
     },
-    180_000
+    300_000
   );
 });
