@@ -37,7 +37,7 @@ export default function Landing() {
         <p className="text-[var(--text-secondary)] text-base sm:text-lg mb-8 leading-relaxed">
           XRPL invoicing: bill in USD, settle in RLUSD.
           <br />
-          Free drafts. 0.5% when paid. No monthly fee.
+          Free drafts. 1% when paid. No monthly fee.
           <br />
           <span className="text-sm text-[var(--text-muted)]">
             RLUSD by default · USDC and XRP also supported · Sign in with Xaman

@@ -1,91 +1,91 @@
 {
-  "p1_usdc_on_xrpl.png": {
-    "post": 1,
-    "headline": "Most USDC circulates outside the XRP Ledger",
-    "alt": "Horizontal bar chart on a log scale: about 73.0 billion USDC in total versus about 5.75 million USDC on the XRP Ledger, Circle supply endpoint, 2026-10-10 3:29 PM CT.",
-    "source": "Source: [11] Circle public stablecoin supply endpoint (api.circle.com/v1/stablecoins), fields 'USDC totalAmount' and chain 'XRP', as of 2026-10-10 20:29Z (3:29 PM CT); point-in-time live figure.",
-    "values": [
-      "about 73.0 billion",
-      "about 5.75 million"
-    ],
-    "raw": {
-      "usdc_total": 72998384947,
-      "usdc_xrpl": 5754616.54
-    }
-  },
-  "p1_reserve_mix.png": {
-    "post": 1,
-    "headline": "RLUSD holds mostly T-bills directly; most of USDC's reserve sits in a government money market fund",
-    "alt": "Two 100% stacked bars. RLUSD reserve at Aug 31, 2026: U.S. Treasury bills 63.6%, government money market funds 19.1%, cash 17.2%. USDC reserve: Circle Reserve Fund 84.9%, cash 13.1%, Treasuries outside the fund 1.8%, net settlement timing 0.3%.",
-    "source": "Source: [5] RLUSD Reserve Report, asset-class table, as of August 31, 2026 (5:00pm ET); [9] USDC Reserve Report, Circle Reserve Fund and Other USDC reserve assets, as of August 31, 2026 (11:59pm UTC).",
-    "values": [
-      "63.6%",
-      "19.1%",
-      "17.2%",
-      "84.9%",
-      "13.1%",
-      "1.8%",
-      "0.3%"
-    ],
-    "raw": {
-      "rlusd": {
-        "U.S. Treasury bills": 1557070479,
-        "Government money market funds": 467625232,
-        "Cash at U.S. regulated institutions": 421617153
-      },
-      "rlusd_total": 2446312864,
-      "usdc": {
-        "Circle Reserve Fund (USDXX)": 62317374425,
-        "Cash at regulated institutions": 9591096978,
-        "Treasuries held outside the fund": 1301292779,
-        "Net settlement timing": 188768431
-      },
-      "usdc_total": 73398532613
-    }
-  },
-  "p1_fee_rev5.png": {
-    "post": 1,
-    "headline": "Your client pays you the service amount plus 0.5%; you then send the 0.5% fee to Ursa Invoice and net the service amount",
-    "alt": "Three-step money flow at three invoice sizes, in order. Client pays you $25.13 \u2192 you send $0.13 fee to Ursa Invoice \u2192 you net $25.00; client pays you $100.50 \u2192 you send $0.50 fee to Ursa Invoice \u2192 you net $100.00; client pays you $1,256.25 \u2192 you send $6.25 fee to Ursa Invoice \u2192 you net $1,250.00.",
-    "source": "Source: [2] Ursa Invoice FAQ, 'How much does Ursa Invoice cost?' and 'Who pays the 0.5% fee?', as of 2026-10-10 (accessed). Rule: 0.5% of the service amount, rounded to the cent, no minimum fee, $25 minimum invoice. Step 1 goes wallet to wallet to the address on your invoice; step 2 is a separate XRPL payment you sign in Xaman, in RLUSD by default. The $100 case is the site's own example; the others apply the same rule.",
-    "values": [
-      "25.13",
-      "0.13",
-      "25.00",
-      "100.50",
-      "0.50",
-      "100.00",
-      "1,256.25",
-      "6.25",
-      "1,250.00"
-    ],
-    "raw": {
-      "rows": [
-        [
-          25.0,
-          0.13,
-          25.13
-        ],
-        [
-          100.0,
-          0.5,
-          100.5
-        ],
-        [
-          1250.0,
-          6.25,
-          1256.25
-        ]
-      ]
-    },
-    "steps": "client pays you $25.13 \u2192 you send $0.13 fee to Ursa Invoice \u2192 you net $25.00; client pays you $100.50 \u2192 you send $0.50 fee to Ursa Invoice \u2192 you net $100.00; client pays you $1,256.25 \u2192 you send $6.25 fee to Ursa Invoice \u2192 you net $1,250.00"
-  },
-  "p2_payment_flow.png": {
-    "post": 2,
-    "headline": "A wallet payment carries the invoice's tag automatically; an exchange payment depends on the payer typing it",
-    "alt": "Flow diagram with two lanes. Xaman wallet path: payer's own XRPL account signs a payment in Xaman with amount, destination and tag from the invoice, to the invoice owner's address; Ursa Invoice marks it paid after a validated XRPL transaction. Exchange path: payer's balance sits in the exchange's hosted account; the exchange sends RLUSD or USDC if it supports withdrawing them on the XRP Ledger, otherwise XRP, and the payer types the destination tag; Ursa Invoice finds it by tag and checks the validated transaction. If the tag is missing, it is not matched automatically and the owner can mark it paid by hand, with the 0.5% fee shown as still due.",
-    "source": "Source: [1] XRPL.org, Source and Destination Tags; [2] XRPL.org, List XRP as an Exchange; [9] XRPL.org, Finality of Results; [12] Xaman Developer Docs, Payloads; [13] xaman.app; [15] Ursa Invoice FAQ; [16] Ursa Invoice home; as of 2026-10-10 (accessed). Diagram contains no figures.",
-    "values": [],
-    "raw": {}
+ "p1_usdc_on_xrpl.png": {
+  "post": 1,
+  "headline": "Most USDC circulates outside the XRP Ledger",
+  "alt": "Horizontal bar chart on a log scale: about 73.0 billion USDC in total versus about 5.75 million USDC on the XRP Ledger, Circle supply endpoint, 2026-10-10 3:29 PM CT.",
+  "source": "Source: [11] Circle public stablecoin supply endpoint (api.circle.com/v1/stablecoins), fields 'USDC totalAmount' and chain 'XRP', as of 2026-10-10 20:29Z (3:29 PM CT); point-in-time live figure.",
+  "values": [
+   "about 73.0 billion",
+   "about 5.75 million"
+  ],
+  "raw": {
+   "usdc_total": 72998384947,
+   "usdc_xrpl": 5754616.54
   }
+ },
+ "p1_reserve_mix.png": {
+  "post": 1,
+  "headline": "RLUSD holds mostly T-bills directly; most of USDC's reserve sits in a government money market fund",
+  "alt": "Two 100% stacked bars. RLUSD reserve at Aug 31, 2026: U.S. Treasury bills 63.6%, government money market funds 19.1%, cash 17.2%. USDC reserve: Circle Reserve Fund 84.9%, cash 13.1%, Treasuries outside the fund 1.8%, net settlement timing 0.3%.",
+  "source": "Source: [5] RLUSD Reserve Report, asset-class table, as of August 31, 2026 (5:00pm ET); [9] USDC Reserve Report, Circle Reserve Fund and Other USDC reserve assets, as of August 31, 2026 (11:59pm UTC).",
+  "values": [
+   "63.6%",
+   "19.1%",
+   "17.2%",
+   "84.9%",
+   "13.1%",
+   "1.8%",
+   "0.3%"
+  ],
+  "raw": {
+   "rlusd": {
+    "U.S. Treasury bills": 1557070479,
+    "Government money market funds": 467625232,
+    "Cash at U.S. regulated institutions": 421617153
+   },
+   "rlusd_total": 2446312864,
+   "usdc": {
+    "Circle Reserve Fund (USDXX)": 62317374425,
+    "Cash at regulated institutions": 9591096978,
+    "Treasuries held outside the fund": 1301292779,
+    "Net settlement timing": 188768431
+   },
+   "usdc_total": 73398532613
+  }
+ },
+ "p1_fee_rev5.png": {
+  "post": 1,
+  "headline": "Your client pays you the service amount plus 1%; you then send the 1% fee to Ursa Invoice and net the service amount",
+  "alt": "Three-step money flow at three invoice sizes, in order. Client pays you $25.25 → you send $0.25 fee to Ursa Invoice → you net $25.00; client pays you $101.00 → you send $1.00 fee to Ursa Invoice → you net $100.00; client pays you $1,262.50 → you send $12.50 fee to Ursa Invoice → you net $1,250.00.",
+  "source": "Source: [2] Ursa Invoice FAQ, 'How much does Ursa Invoice cost?' and 'Who pays the 1% fee?', as of 2026-10-10 (accessed). Rule: 1% of the service amount, rounded to the cent, no minimum fee, $25 minimum invoice. Step 1 goes wallet to wallet to the address on your invoice; step 2 is a separate XRPL payment you sign in Xaman, in RLUSD by default. The $100 case is the site's own example; the others apply the same rule.",
+  "values": [
+   "25.25",
+   "0.25",
+   "25.00",
+   "101.00",
+   "1.00",
+   "100.00",
+   "1,262.50",
+   "12.50",
+   "1,250.00"
+  ],
+  "raw": {
+   "rows": [
+    [
+     25.0,
+     0.25,
+     25.25
+    ],
+    [
+     100.0,
+     1.0,
+     101.0
+    ],
+    [
+     1250.0,
+     12.5,
+     1262.5
+    ]
+   ]
+  },
+  "steps": "client pays you $25.25 → you send $0.25 fee to Ursa Invoice → you net $25.00; client pays you $101.00 → you send $1.00 fee to Ursa Invoice → you net $100.00; client pays you $1,262.50 → you send $12.50 fee to Ursa Invoice → you net $1,250.00"
+ },
+ "p2_payment_flow.png": {
+  "post": 2,
+  "headline": "A wallet payment carries the invoice's tag automatically; an exchange payment depends on the payer typing it",
+  "alt": "Flow diagram with two lanes. Xaman wallet path: payer's own XRPL account signs a payment in Xaman with amount, destination and tag from the invoice, to the invoice owner's address; Ursa Invoice marks it paid after a validated XRPL transaction. Exchange path: payer's balance sits in the exchange's hosted account; the exchange sends RLUSD or USDC if it supports withdrawing them on the XRP Ledger, otherwise XRP, and the payer types the destination tag; Ursa Invoice finds it by tag and checks the validated transaction. If the tag is missing, it is not matched automatically and the owner can mark it paid by hand, with the 1% fee shown as still due.",
+  "source": "Source: [1] XRPL.org, Source and Destination Tags; [2] XRPL.org, List XRP as an Exchange; [9] XRPL.org, Finality of Results; [12] Xaman Developer Docs, Payloads; [13] xaman.app; [15] Ursa Invoice FAQ; [16] Ursa Invoice home; as of 2026-10-10 (accessed). Diagram contains no figures.",
+  "values": [],
+  "raw": {}
+ }
 }

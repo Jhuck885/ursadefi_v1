@@ -7,7 +7,7 @@ const base = {
   cleanId: 'INV-1', companyName: 'Ursa Consulting', companyTagline: '', companyAddress: '', companyCity: '',
   companyCountry: 'United States', companyPhone: '', companyEmail: '', companyWebsite: '', companyEin: '',
   companyLogoSrc: 'data:image/png;base64,AAAA', footerMarkSrc: 'data:image/png;base64,BBBB',
-  subtotal: 100, platformFee: 0.5, total: 100.5, xrpFixed: '71.000000', qrDataUrl: 'data:image/png;base64,QQ', autoPrint: false,
+  subtotal: 100, platformFee: 1, total: 101, xrpFixed: '71.000000', qrDataUrl: 'data:image/png;base64,QQ', autoPrint: false,
 };
 
 describe('invoice HTML', () => {
@@ -86,7 +86,7 @@ describe('invoice HTML: destination tag (0008)', () => {
 describe('invoice print brand accents', () => {
   it('teal heading, table rule, total and tag box; print-safe colors', async () => {
     const { buildInvoiceHtml } = await import('../invoice-html');
-    const html = buildInvoiceHtml({ invoice: { id: 'X', receiver: 'rABC', destination_tag: 42, items: [] } as any, cleanId: 'X', companyName: 'C', companyTagline: '', companyAddress: '', companyCity: '', companyCountry: '', companyPhone: '', companyEmail: '', companyWebsite: '', companyEin: '', companyLogoSrc: '', footerMarkSrc: '', subtotal: 100, platformFee: 0.5, total: 100.5, xrpFixed: '50', qrDataUrl: '', autoPrint: false });
+    const html = buildInvoiceHtml({ invoice: { id: 'X', receiver: 'rABC', destination_tag: 42, items: [] } as any, cleanId: 'X', companyName: 'C', companyTagline: '', companyAddress: '', companyCity: '', companyCountry: '', companyPhone: '', companyEmail: '', companyWebsite: '', companyEin: '', companyLogoSrc: '', footerMarkSrc: '', subtotal: 100, platformFee: 1, total: 101, xrpFixed: '50', qrDataUrl: '', autoPrint: false });
     expect(html).toContain('border-bottom: 2px solid #0D9488');
     expect(html).toContain('print-color-adjust: exact');
     expect(html).toContain('class="tag-value"');
