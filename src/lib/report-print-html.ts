@@ -35,7 +35,7 @@ export function reportExpenseRowHtml(e: { category: unknown; date: unknown; desc
 export function reportPrintHtml(p: { year: unknown; companyName: unknown; ein: unknown; rowsHtml: string; expHtml: string }): string {
   const bodyRows = p.rowsHtml || '<tr><td colspan="6">No settled invoices</td></tr>';
   return (
-    '<!DOCTYPE html><html><head><title>Tax Report ' + esc(p.year) + '</title>' +
+    '<!DOCTYPE html><html><head><title>Invoice Report ' + esc(p.year) + '</title>' +
     '<style>body{font-family:system-ui;padding:40px}table{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:24px}th,td{padding:8px;border-bottom:1px solid #eee;text-align:left}th{background:#f8f8f8}</style>' +
     '</head><body>' +
     '<h1>Income & Expenses - ' + esc(p.year) + '</h1>' +
