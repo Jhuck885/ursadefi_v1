@@ -14,9 +14,14 @@ describe('invoice HTML', () => {
   it('issuer logo top-left above the company name; footer uses the transparent mark', () => {
     const h = buildInvoiceHtml(base);
     expect(h.indexOf('class="company-logo"')).toBeLessThan(h.indexOf('<h1>Ursa Consulting</h1>'));
-    expect(h).toContain('<img src="data:image/png;base64,BBBB" alt="Ursa Invoice" class="footer-logo" />');
+    expect(h).toContain('<img src="data:image/png;base64,BBBB" alt="" class="footer-logo" />');
+    expect(h).toContain('Powered By Ursa');
+    expect(h).not.toContain('Powered by ursadefi.com');
+    expect(h).not.toContain('Invoiced with Ursa Invoice');
     expect(h).not.toContain('ursa-logo.png');
+    expect(h).not.toContain('ursa-invoice-wordmark');
     expect(h).not.toContain('window.print');
+    expect(h).toMatch(/\.footer-logo \{[\s\S]*height: 16px/);
   });
   it('C9 footer wording, no custody claims', () => {
     const h = buildInvoiceHtml(base);

@@ -105,12 +105,12 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
   }
   .footer-logo {
     display: block;
-    margin: 0 auto 4px auto;
-    height: 22px !important;
+    height: 16px !important;
     width: auto !important;
-    max-height: 22px !important;
-    max-width: 72px !important;
+    max-height: 16px !important;
+    max-width: 48px !important;
     object-fit: contain;
+    margin: 0;
   }
   .header {
     display: flex;
@@ -203,12 +203,15 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
   }
   .footer-brand {
     text-align: center;
-    display: flex; flex-direction: column; align-items: center;
-    margin-top: 12px;
-    font-size: 10px;
+    display: flex; flex-direction: row; justify-content: center; align-items: center;
+    gap: 8px;
+    margin-top: 16px;
+    font-size: 11px;
+    font-weight: 500;
+    color: #5D6B7E;
     page-break-inside: avoid;
   }
-  .footer-brand .powered { font-size: 9px; color: #666; margin-top: 2px; }
+  .footer-brand .powered { font-size: 11px; color: #5D6B7E; margin: 0; }
   @media print {
     body { padding: 0.25in 0.35in; }
     .company-logo {
@@ -217,7 +220,7 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
       max-width: 200px !important;
     }
     .footer-logo {
-      height: 20px !important;
+      height: 16px !important;
       max-height: 20px !important;
       max-width: 64px !important;
     }
@@ -347,8 +350,8 @@ ${recvOk && !isPreview ? `<div class="exchange-box" data-testid="pay-procedure">
 </div>
 
 <div class="footer-brand">
-  <img src="${esc(footerMarkSrc)}" alt="Ursa Invoice" class="footer-logo" />
-  <div class="powered">Powered by ursadefi.com</div>
+  <img src="${esc(footerMarkSrc)}" alt="" class="footer-logo" />
+  <div class="powered">Powered By Ursa</div>
 </div>
 
 ${autoPrint ? `<script>
