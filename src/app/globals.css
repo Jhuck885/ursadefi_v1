@@ -23,6 +23,7 @@
   --text-primary: #0f1419;
   --text-secondary: #536471;
   --text-muted: #8b98a5;
+  --text-3: #5D6B7E; /* same token Powered By Ursa uses; ≥4.5:1 on white */
 
   /* Borders & Cards */
   --border-color: #eff3f4;
@@ -61,6 +62,7 @@
   --text-primary: #e7e9ea;
   --text-secondary: #8b98a5;
   --text-muted: #71767b;
+  --text-3: #8391A5; /* same token Powered By Ursa uses; ≥4.5:1 on dark */
 
   /* Borders & Cards */
   --border-color: #2f3336;
@@ -295,6 +297,13 @@ img[src*="ursa-logo"] {
 .powered-by:hover .powered-by-mark {
   background-color: var(--text-secondary) !important;
 }
+
+/* Ursa Invoice wordmark (chrome only). Light/dark transparent SVGs from design/wordmark. */
+.wordmark .wordmark-dark { display: none; }
+.wordmark .wordmark-light { display: block; }
+.dark .wordmark .wordmark-light { display: none; }
+.dark .wordmark .wordmark-dark { display: block; }
+
 
 /* =====================================================
    Visual system A: tokens, background, header, footer, cards, type

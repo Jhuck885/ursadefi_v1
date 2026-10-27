@@ -1,7 +1,7 @@
 // Builds the printable invoice HTML. Pure: no DOM, no network, so it can be tested and sampled.
 import type { Invoice } from '@/types';
 import { isValidClassicAddress } from 'ripple-address-codec';
-import { PLATFORM_FEE_PERCENT_LABEL } from '@/lib/constants';
+import { PLATFORM_FEE_PERCENT_LABEL, LATE_FEE_MONTHLY_PERCENT_LABEL } from '@/lib/constants';
 import { EXCHANGE_TAG_LABEL, XAMAN_NO_TAG_NOTE, EXCHANGE_NO_TAG_NOTE, EXCHANGE_STEPS, EXCHANGE_STEPS_TITLE, EXCHANGE_TAG_HINT, EXCHANGE_XRP_NOTE } from '@/lib/exchange-copy';
 
 export const esc = (v: unknown) =>
@@ -344,7 +344,7 @@ ${recvOk && !isPreview ? `<div class="exchange-box" data-testid="pay-procedure">
 
 <div class="footer-text">
   Make all checks payable to ${esc(companyName)}.
-  Total due in 15 days. Overdue accounts subject to a service charge of 1% per month.<br>
+  Total due in 15 days. Overdue accounts subject to a service charge of ${LATE_FEE_MONTHLY_PERCENT_LABEL} per month.<br>
   The ${PLATFORM_FEE_PERCENT_LABEL} platform fee is collected by Ursa Invoice. Client payments go wallet to wallet on the XRP Ledger. Ursa Invoice doesn&apos;t receive your keys.<br>
   <strong>THANK YOU FOR YOUR BUSINESS!</strong>
 </div>

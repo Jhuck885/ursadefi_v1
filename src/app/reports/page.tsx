@@ -14,6 +14,7 @@ import {
 import { api } from '@/lib/data-client';
 import { isDemoWallet } from '@/lib/demo';
 import { isFeeWaived, isSettled } from '@/lib/invoice-status';
+import { PLATFORM_FEE_PERCENT_LABEL } from '@/lib/constants';
 
 type ExportFormat = 'us-iris-1099nec' | 'europe' | 'japan';
 
@@ -279,7 +280,7 @@ export default function ReportsPage() {
   const requireSettledOrAlert = (): boolean => {
     if (settledYearInvoices.length === 0) {
       alert(
-        'No settled invoices for this year. Pay the platform fee (0.5%) on paid invoices for CSV export of invoices. No monthly fee — fee only when paid.'
+        `No settled invoices for this year. Pay the platform fee (${PLATFORM_FEE_PERCENT_LABEL}) on paid invoices for CSV export of invoices. No monthly fee — fee only when paid.`
       );
       return false;
     }

@@ -7,6 +7,7 @@ import { api } from '@/lib/data-client';
 import CreateInvoiceButton from '@/components/layout/CreateInvoiceButton';
 import { useWallet } from '@/context/WalletContext';
 import { isDemoWallet } from '@/lib/demo';
+import { PLATFORM_FEE_PERCENT_LABEL } from '@/lib/constants';
 
 type Quote = { usd: number; change24h: number | null; eur: number | null; jpy: number | null } | null;
 type Quotes = { xrp: Quote; btc: Quote; stale?: boolean; asOf?: number } | null;
@@ -385,7 +386,7 @@ export default function RightSidebar() {
       <h2 className="text-xl font-bold mb-4">Year overview</h2>
       <div className="bg-[var(--bg-secondary)] rounded-xl p-4 mb-6 border border-[var(--border-color)]">
         <p className="text-sm text-[var(--text-secondary)]">Settled unlocks CSV</p>
-        <p className="text-sm text-[var(--text-muted)] mt-1">US · Europe · Japan · 0.5% when paid</p>
+        <p className="text-sm text-[var(--text-muted)] mt-1">US · Europe · Japan · {PLATFORM_FEE_PERCENT_LABEL} when paid</p>
       </div>
 
       <h3 className="text-lg font-bold mb-4">Outstanding</h3>
