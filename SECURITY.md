@@ -24,7 +24,7 @@ We will acknowledge reports as soon as practical and work on a fix before any pu
 
 ## Scope notes
 
-UrsaDeFi is **non-custodial**. User private keys are expected to remain in Xaman. Issues involving:
+Client payments go wallet to wallet on the XRP Ledger. Users sign in Xaman; Ursa Invoice doesn't receive their keys. Issues involving:
 
 - Exposure of XUMM API secrets in client bundles
 - Ability for the app to sign without user approval
