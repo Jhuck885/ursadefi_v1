@@ -1,6 +1,6 @@
 # Contributing to UrsaDeFi
 
-Thanks for helping. This project is founder-led (BDFL-style). Keep changes small, focused, and safe for a non-custodial financial UI.
+Thanks for helping. This project is founder-led (BDFL-style). Keep changes small, focused, and safe for a financial UI.
 
 ## Ground rules
 
@@ -8,7 +8,7 @@ Thanks for helping. This project is founder-led (BDFL-style). Keep changes small
 2. **One concern per PR** — bugfix, feature, or docs; not all three.
 3. **Do not commit secrets** — no API keys, seed phrases, private keys, or real `.env` files.
 4. **Do not hardcode personal fee wallets** — use `PLATFORM_FEE_RECEIVER` / env.
-5. **Preserve non-custodial behavior** — never collect or store user seeds or private keys.
+5. **Preserve behavior** — never collect or store user seeds or private keys.
 6. **Keep `main` deployable** — if CI or `npm run build` fails, fix before merge.
 
 ## Setup

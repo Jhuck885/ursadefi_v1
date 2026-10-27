@@ -1,6 +1,6 @@
 # UrsaDeFi
 
-Non-custodial XRPL invoicing for freelancers and small businesses.
+XRPL invoicing for freelancers and small businesses. Client payments go wallet to wallet on the XRP Ledger; you sign in Xaman; Ursa Invoice doesn't receive your keys.
 
 Bill in USD · settle in RLUSD (default), USDC or XRP · keys stay in [Xaman](https://xaman.app) · optional invoice NFTs on the XRP Ledger.
 
@@ -10,7 +10,7 @@ Bill in USD · settle in RLUSD (default), USDC or XRP · keys stay in [Xaman](ht
 ## What it does
 
 - Create invoices and clients
-- Connect with Xaman (no passwords; non-custodial)
+- Connect with Xaman (no passwords; wallet to wallet — Ursa Invoice doesn't receive your keys)
 - **1% platform fee, minimum invoice $25** — fee charged when an invoice is settled
 - Optional mint of paid invoices as XRPL NFTs (minimum **$50** service amount)
 - Regional tax-oriented CSV helpers (US / Europe / Japan) on the Reports page
@@ -78,7 +78,7 @@ Hosted product, trademark, and brand (**UrsaDeFi**) remain under the project own
 
 ## Security notes
 
-- Non-custodial by design: private keys never leave Xaman
+- Client payments go wallet to wallet on the XRP Ledger: you sign in Xaman; Ursa Invoice doesn't receive your keys
 - Platform fee is a normal XRPL Payment signed by the user
 - Fee destination is configuration, not a secret — but do not hardcode personal wallets in public forks; set `PLATFORM_FEE_RECEIVER` in env
 
