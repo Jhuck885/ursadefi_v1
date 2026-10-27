@@ -385,7 +385,7 @@ export default function RightSidebar() {
       <h2 className="text-xl font-bold mb-4">Tax Overview</h2>
       <div className="bg-[var(--bg-secondary)] rounded-xl p-4 mb-6 border border-[var(--border-color)]">
         <p className="text-sm text-[var(--text-secondary)]">Settled unlocks CSV</p>
-        <p className="text-sm text-[var(--text-muted)] mt-1">US · Europe · Japan · 1% when paid</p>
+        <p className="text-sm text-[var(--text-muted)] mt-1">US · Europe · Japan · 0.5% when paid</p>
       </div>
 
       <h3 className="text-lg font-bold mb-4">Outstanding</h3>

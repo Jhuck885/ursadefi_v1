@@ -8,17 +8,20 @@ import {
 } from './constants';
 import * as constants from './constants';
 
-describe('calcPlatformFee (1%, no minimum fee)', () => {
-  it('uses 1% and has no fee floor', () => {
-    expect(PLATFORM_FEE_RATE).toBe(0.01);
-    expect(PLATFORM_FEE_PERCENT_LABEL).toBe('1%');
+describe('calcPlatformFee (0.5%, no minimum fee)', () => {
+  it('uses 0.5% and has no fee floor', () => {
+    expect(PLATFORM_FEE_RATE).toBe(0.005);
+    expect(PLATFORM_FEE_PERCENT_LABEL).toBe('0.5%');
     expect((constants as Record<string, unknown>).MIN_PLATFORM_FEE_USD).toBeUndefined();
   });
-  it('$25 -> $0.25', () => expect(calcPlatformFee(25)).toBe(0.25));
-  it('$100 -> $1.00', () => expect(calcPlatformFee(100)).toBe(1));
-  it('$1,000 -> $10.00', () => expect(calcPlatformFee(1000)).toBe(10));
-  it('$123.45 -> $1.23 (cent rounding)', () => expect(calcPlatformFee(123.45)).toBe(1.23));
-  it('$10 -> $0.10 (no floor)', () => expect(calcPlatformFee(10)).toBe(0.1));
+  // half-up: $25 raw fee $0.125 → $0.13
+  it('$25 -> $0.13 (half-up from $0.125)', () => expect(calcPlatformFee(25)).toBe(0.13));
+  it('$25.01 -> $0.13', () => expect(calcPlatformFee(25.01)).toBe(0.13));
+  it('$100 -> $0.50', () => expect(calcPlatformFee(100)).toBe(0.5));
+  it('$1,000 -> $5.00', () => expect(calcPlatformFee(1000)).toBe(5));
+  it('$12,345.67 -> $61.73', () => expect(calcPlatformFee(12345.67)).toBe(61.73));
+  it('$123.45 -> $0.62 (cent rounding)', () => expect(calcPlatformFee(123.45)).toBe(0.62));
+  it('$10 -> $0.05 (no floor)', () => expect(calcPlatformFee(10)).toBe(0.05));
   it('0 / negative / NaN -> 0', () => {
     expect(calcPlatformFee(0)).toBe(0);
     expect(calcPlatformFee(-5)).toBe(0);
