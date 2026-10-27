@@ -296,6 +296,13 @@ img[src*="ursa-logo"] {
   background-color: var(--text-secondary) !important;
 }
 
+/* Ursa Invoice wordmark (chrome only). Light/dark transparent SVGs from design/wordmark. */
+.wordmark .wordmark-dark { display: none; }
+.wordmark .wordmark-light { display: block; }
+.dark .wordmark .wordmark-light { display: none; }
+.dark .wordmark .wordmark-dark { display: block; }
+
+
 /* =====================================================
    Visual system A: tokens, background, header, footer, cards, type
    ===================================================== */
