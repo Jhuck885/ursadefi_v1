@@ -383,7 +383,7 @@ export default function RightSidebar() {
       <MSTRPriceCard />
       <ConvertCard />
 
-      <h2 className="text-xl font-bold mb-4">Tax Overview</h2>
+      <h2 className="text-xl font-bold mb-4">Year overview</h2>
       <div className="bg-[var(--bg-secondary)] rounded-xl p-4 mb-6 border border-[var(--border-color)]">
         <p className="text-sm text-[var(--text-secondary)]">Settled unlocks CSV</p>
         <p className="text-sm text-[var(--text-muted)] mt-1">US · Europe · Japan · {PLATFORM_FEE_PERCENT_LABEL} when paid</p>

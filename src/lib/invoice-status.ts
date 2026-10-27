@@ -33,7 +33,7 @@ export function isSettled(status?: string | null): boolean {
   return s === 'settled' || s === 'minted';
 }
 
-/** Can export tax CSV / use completion features */
+/** Can export CSV / use completion features */
 export function canUsePlatformFeatures(status?: string | null): boolean {
   return isSettled(status);
 }
