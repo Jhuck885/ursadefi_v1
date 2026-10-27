@@ -9,7 +9,7 @@ export const X_PROFILE_URL = 'https://x.com/UrsaDeFi';
 
 export const C = {
   C1: 'Ursa Invoice is an invoicing app on the XRP Ledger.',
-  C2: 'Ursa Invoice is for creators and freelancers who want to bill clients in US dollars and get paid on the XRP Ledger.',
+  C2: 'Ursa Invoice is for small businesses and freelancers who want to bill clients in US dollars and get paid on the XRP Ledger.',
   C3: "You sign in with Xaman, the XRPL wallet app, so there's no password.",
   C4: 'RLUSD is the default settlement asset, and USDC and XRP are also supported.',
   C5: 'The platform fee is 1% of the service amount, rounded to the cent, with no minimum fee.',
@@ -56,11 +56,11 @@ export const FAQ: { q: string; lead: string; rest: string }[] = [
   {
     q: 'What is Ursa Invoice?',
     lead: 'Ursa Invoice is an invoicing app on the XRP Ledger.',
-    rest: "Ursa Invoice is for creators and freelancers who want to bill clients in US dollars and get paid on the XRP Ledger. You sign in with Xaman, the XRPL wallet app, so there's no password. RLUSD is the default settlement asset, and USDC and XRP are also supported.",
+    rest: "Ursa Invoice is for small businesses and freelancers who want to bill clients in US dollars and get paid on the XRP Ledger. You sign in with Xaman, the XRPL wallet app, so there's no password. RLUSD is the default settlement asset, and USDC and XRP are also supported.",
   },
   {
     q: 'Who is Ursa Invoice for?',
-    lead: 'Ursa Invoice is for creators and freelancers who want to bill clients in US dollars and get paid on the XRP Ledger.',
+    lead: 'Ursa Invoice is for small businesses and freelancers who want to bill clients in US dollars and get paid on the XRP Ledger.',
     rest: 'You create the invoice in US dollars, with line items for the work, and your client pays on the XRP Ledger.',
   },
   {

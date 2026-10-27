@@ -92,7 +92,7 @@ One more check applies to anyone matching payments: read what was delivered, not
 
 ## 4. Wallet payments with Xaman
 
-A wallet payment removes the shared-account problem at the sender's end. Xaman is self-custodial: funds stay on the XRP Ledger and the private keys stay on the user's device [13]. The IRS uses the same idea in its own definition: a wallet is 'a means of storing... a user's private keys to digital assets' [18].
+A wallet payment removes the shared-account problem at the sender's end. With Xaman, payments stay wallet to wallet: funds stay on the XRP Ledger and the private keys stay on the user's device [13]. The IRS uses the same idea in its own definition: a wallet is 'a means of storing... a user's private keys to digital assets' [18].
 
 Apps reach Xaman users through sign requests. The app builds a transaction template with the exact XRPL fields it needs; Xaman fills in the signer's account, the network fee and the sequence number, and shows the request for the user to sign or reject [12]. The destination, amount and tag are set by the app, not typed by the payer.
 
