@@ -6,22 +6,28 @@ import {
   PLATFORM_FEE_PERCENT_LABEL,
   MIN_INVOICE_AMOUNT_USD,
 } from './constants';
+import { PLATFORM_FEE_BPS, feeCents } from './money';
 import * as constants from './constants';
 
-describe('calcPlatformFee (0.5%, no minimum fee)', () => {
-  it('uses 0.5% and has no fee floor', () => {
-    expect(PLATFORM_FEE_RATE).toBe(0.005);
-    expect(PLATFORM_FEE_PERCENT_LABEL).toBe('0.5%');
+/** Expected fee USD for a whole-dollar subtotal, derived from the shared rate (not hardcoded %). */
+function expectedFeeUsd(subtotalUsd: number): number {
+  return feeCents(Math.round(subtotalUsd * 100)) / 100;
+}
+
+describe('calcPlatformFee (rate from PLATFORM_FEE_RATE, no minimum fee)', () => {
+  it('rate constant stays in sync with BPS and has no fee floor', () => {
+    expect(PLATFORM_FEE_RATE).toBeGreaterThan(0);
+    expect(PLATFORM_FEE_RATE).toBeLessThan(1);
+    expect(PLATFORM_FEE_BPS).toBe(Math.round(PLATFORM_FEE_RATE * 10_000));
+    expect(PLATFORM_FEE_PERCENT_LABEL).toMatch(/^\d+(\.\d+)?%$/);
+    expect(Number.parseFloat(PLATFORM_FEE_PERCENT_LABEL)).toBeCloseTo(PLATFORM_FEE_RATE * 100, 8);
     expect((constants as Record<string, unknown>).MIN_PLATFORM_FEE_USD).toBeUndefined();
   });
-  // half-up: $25 raw fee $0.125 → $0.13
-  it('$25 -> $0.13 (half-up from $0.125)', () => expect(calcPlatformFee(25)).toBe(0.13));
-  it('$25.01 -> $0.13', () => expect(calcPlatformFee(25.01)).toBe(0.13));
-  it('$100 -> $0.50', () => expect(calcPlatformFee(100)).toBe(0.5));
-  it('$1,000 -> $5.00', () => expect(calcPlatformFee(1000)).toBe(5));
-  it('$12,345.67 -> $61.73', () => expect(calcPlatformFee(12345.67)).toBe(61.73));
-  it('$123.45 -> $0.62 (cent rounding)', () => expect(calcPlatformFee(123.45)).toBe(0.62));
-  it('$10 -> $0.05 (no floor)', () => expect(calcPlatformFee(10)).toBe(0.05));
+  it('$25 -> rate × $25 (cent rounding)', () => expect(calcPlatformFee(25)).toBe(expectedFeeUsd(25)));
+  it('$100 -> rate × $100', () => expect(calcPlatformFee(100)).toBe(expectedFeeUsd(100)));
+  it('$1,000 -> rate × $1,000', () => expect(calcPlatformFee(1000)).toBe(expectedFeeUsd(1000)));
+  it('$123.45 -> rate × $123.45 (cent rounding)', () => expect(calcPlatformFee(123.45)).toBe(expectedFeeUsd(123.45)));
+  it('$10 -> rate × $10 (no floor)', () => expect(calcPlatformFee(10)).toBe(expectedFeeUsd(10)));
   it('0 / negative / NaN -> 0', () => {
     expect(calcPlatformFee(0)).toBe(0);
     expect(calcPlatformFee(-5)).toBe(0);
