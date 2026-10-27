@@ -632,7 +632,7 @@ export default function InvoicesPage() {
               Try <strong className="text-[var(--text-primary)]">Check for payment</strong> first.
             </p>
             <p className="text-sm text-[var(--text-secondary)] mb-4">
-              The invoice moves to <strong className="text-[var(--text-primary)]">Paid, fee due</strong>: the 1% platform fee is still owed, and it&apos;s recorded as marked paid manually.
+              The invoice moves to <strong className="text-[var(--text-primary)]">Paid, fee due</strong>: the 0.5% platform fee is still owed, and it&apos;s recorded as marked paid manually.
             </p>
             <div className="flex gap-3">
               <button onClick={() => setConfirmPaid(null)} className="flex-1 py-2.5 rounded-full border border-[var(--border-color)] text-sm">Cancel</button>
@@ -651,7 +651,7 @@ export default function InvoicesPage() {
             </p>
             <p className="text-sm font-semibold mb-4">
               ${calcPlatformFee(Number(feeFor.subtotal) || Number(feeFor.total) || 0).toFixed(2)}
-              <span className="text-[var(--text-muted)] font-normal"> · 1%</span>
+              <span className="text-[var(--text-muted)] font-normal"> · 0.5%</span>
             </p>
             <div role="radiogroup" aria-label="Pay the fee in" className="mb-4 grid grid-cols-2 gap-2 text-sm">
               {(['RLUSD', 'XRP'] as const).map((a) => (
