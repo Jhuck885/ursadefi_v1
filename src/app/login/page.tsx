@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useWallet } from '@/context/WalletContext';
 import XRPLConnect from '@/components/XRPLConnect';
-import Image from 'next/image';
+import Wordmark from '@/components/layout/Wordmark';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,12 +40,9 @@ export default function LoginPage() {
     <div className="relative min-h-screen flex items-center justify-center px-4 text-[var(--text-primary)]">
       <div className="relative z-10 max-w-md w-full">
         <div className="flex justify-center mb-10">
-          <div className="flex items-center gap-3">
-            <Image src="/1_ursadefi_logo.png" alt="Ursa Invoice" width={64} height={64} className="rounded-full" />
-            <div>
-              <h1 className="text-4xl font-bold tracking-tighter">Ursa Invoice</h1>
-              <p className="text-[var(--brand-primary)] text-sm -mt-1">XRPL Invoicing</p>
-            </div>
+          <div className="flex flex-col items-center gap-2">
+            <Wordmark className="h-12 w-auto" size="hero" />
+            <p className="text-[var(--brand-primary)] text-sm">XRPL Invoicing</p>
           </div>
         </div>
 
@@ -59,7 +56,7 @@ export default function LoginPage() {
         </div>
 
         <div className="text-center mt-6 text-xs text-[var(--text-secondary)]">
-          Secure • No passwords • Self-custodial
+          Wallet to wallet. Your keys stay in Xaman.
         </div>
       </div>
     </div>
