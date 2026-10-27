@@ -5,6 +5,7 @@ import PayInvoiceButton from '@/components/invoice/PayInvoiceButton';
 import ExchangePayBox from '@/components/invoice/ExchangePayBox';
 import type { Invoice } from '@/types';
 import { readAndStripPayToken, qtyText } from '@/lib/pay-link';
+import PoweredByUrsa from '@/components/brand/PoweredByUrsa';
 import { PLATFORM_FEE_PERCENT_LABEL } from '@/lib/constants';
 
 type View = {
@@ -150,12 +151,8 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
         </div>
       )}
 
-      <p className="text-center text-xs text-[var(--text-muted)] mt-10">
-        {/* Plain link to the homepage: never carries the token; no referrer is sent. */}
-        <a href="https://www.ursadefi.com/" rel="noopener noreferrer" referrerPolicy="no-referrer" className="underline">
-          Invoiced with Ursa Invoice
-        </a>
-      </p>
+      {/* Invoice document footer — bear + Powered By Ursa (spec-rev3). No wordmark. */}
+      <PoweredByUrsa />
     </main>
   );
 }
