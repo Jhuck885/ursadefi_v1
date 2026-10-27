@@ -67,7 +67,7 @@ export default function PilotSettingsPage() {
             <h1 className="text-3xl font-bold tracking-tight">Pilot</h1>
           </div>
           <p className="text-sm text-[var(--text-secondary)] mb-8">
-            Owner only. Kill switch off by default. Only allowlisted creator wallets can accept agent pay.
+            Owner only. Agent pay is off by default.
           </p>
 
           {loading && <p className="text-sm text-[var(--text-muted)]">Loading…</p>}
@@ -82,10 +82,8 @@ export default function PilotSettingsPage() {
               <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-6 space-y-4">
                 <div className="flex items-center justify-between gap-4">
                   <div>
-                    <h2 className="text-lg font-semibold">Agent pay kill switch</h2>
-                    <p className="text-xs text-[var(--text-muted)] mt-1">
-                      Env <code className="font-mono">{data.vars.enabled}</code> (source: {data.source})
-                    </p>
+                    <h2 className="text-lg font-semibold">Agent pay (pilot)</h2>
+                    <p className="text-xs text-[var(--text-muted)] mt-1">Set by the operator</p>
                   </div>
                   <span
                     className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold ${
@@ -99,16 +97,14 @@ export default function PilotSettingsPage() {
                 </div>
                 <p className="text-sm text-[var(--text-secondary)]">
                   {data.enabled
-                    ? 'Agent pay is enabled for allowlisted creator wallets only.'
-                    : 'Agent pay is blocked for everyone. This is the safe default for production until Batch 3.'}
+                    ? 'Agent pay is enabled for allowlisted seller wallets only.'
+                    : 'Agent pay is off for everyone.'}
                 </p>
               </div>
 
               <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-6 space-y-3">
-                <h2 className="text-lg font-semibold">Creator wallet allowlist</h2>
-                <p className="text-xs text-[var(--text-muted)]">
-                  Env <code className="font-mono">{data.vars.allowlist}</code> — comma-separated classic addresses.
-                </p>
+                <h2 className="text-lg font-semibold">Seller wallet allowlist</h2>
+                <p className="text-xs text-[var(--text-muted)]">Set by the operator</p>
                 {data.allowlist.length === 0 ? (
                   <p className="text-sm text-[var(--text-secondary)]">Empty. Nobody can accept agent pay even if the switch is on.</p>
                 ) : (
@@ -122,7 +118,7 @@ export default function PilotSettingsPage() {
                 )}
               </div>
 
-              <p className="text-xs text-[var(--text-muted)] leading-relaxed">{data.note}</p>
+              <p className="text-xs text-[var(--text-muted)] leading-relaxed">Set by the operator</p>
             </div>
           )}
         </div>

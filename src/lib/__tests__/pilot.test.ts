@@ -65,6 +65,25 @@ describe('isPilotCreatorAllowed / pilotDenyReason', () => {
     expect(pilotDenyReason('demo_abc', status)).toBe('invalid_wallet');
     expect(pilotDenyReason(null, status)).toBe('invalid_wallet');
   });
+  it('denies whitespace-padded / case-tweaked seller wallet (fail closed, no bypass)', () => {
+    const status = readPilotStatus('true', A);
+    expect(isPilotCreatorAllowed(` ${A} `, status)).toBe(false);
+    expect(isPilotCreatorAllowed(`\t${A}\n`, status)).toBe(false);
+    expect(pilotDenyReason(` ${A} `, status)).toBe('invalid_wallet');
+    // Classic addresses are case-sensitive; a case-tweaked twin must not match.
+    const tweaked = A.slice(0, -1) + (A.endsWith('a') ? 'A' : A.endsWith('A') ? 'a' : A.slice(-1).toLowerCase() === A.slice(-1) ? A.slice(-1).toUpperCase() : A.slice(-1).toLowerCase());
+    if (tweaked !== A && /^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(tweaked)) {
+      expect(isPilotCreatorAllowed(tweaked, status)).toBe(false);
+      expect(pilotDenyReason(tweaked, status)).toBe('not_allowlisted');
+    } else {
+      // Fallback: force a known case change on a letter inside the address body.
+      const body = A.slice(1);
+      const flipped = 'r' + body.replace(/[a-zA-Z]/, (ch) => (ch === ch.toLowerCase() ? ch.toUpperCase() : ch.toLowerCase()));
+      expect(flipped).not.toBe(A);
+      expect(isPilotCreatorAllowed(flipped, status)).toBe(false);
+      expect(pilotDenyReason(flipped, status)).toBe('not_allowlisted');
+    }
+  });
 });
 
 describe('readPilotStatus defaults (process env unset in unit call)', () => {

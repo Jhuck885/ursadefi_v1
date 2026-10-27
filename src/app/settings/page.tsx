@@ -106,7 +106,7 @@ export default function SettingsPage() {
                     Pilot
                   </h2>
                   <p className="text-sm text-[var(--text-secondary)] mt-1">
-                    Owner only. Kill switch and creator-wallet allowlist for agent pay (off by default).
+                    Owner only. Kill switch and seller-wallet allowlist for agent pay (off by default).
                   </p>
                 </div>
                 <Link

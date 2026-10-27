@@ -28,7 +28,7 @@ export async function GET() {
       allowlist: status.allowlist,
       source: 'env',
       vars: { enabled: 'X402_ENABLED', allowlist: 'X402_PILOT_WALLETS' },
-      note: 'Kill switch defaults off. Flip via deployment env — no database.',
+      note: 'Set by the operator',
     },
     { headers },
   );

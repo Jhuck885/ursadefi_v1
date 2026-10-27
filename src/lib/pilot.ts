@@ -3,7 +3,7 @@
  *
  * Env/config only — no database. Defaults fail closed:
  *   X402_ENABLED unset/false → agent pay blocked for everyone
- *   X402_PILOT_WALLETS → comma-separated creator classic addresses allowed when enabled
+ *   X402_PILOT_WALLETS → comma-separated seller classic addresses allowed when enabled
  *
  * Batch 2 wires this into x402 routes. Batch 3 flips env on Vercel for VERT's wallet.
  * Do not put facilitator names in UI copy.
@@ -31,7 +31,7 @@ export function parsePilotWallets(raw: string | undefined): Set<string> {
 export type PilotStatus = {
   /** Kill switch: false by default. */
   enabled: boolean;
-  /** Creator wallets allowed to accept agent pay when enabled. */
+  /** Seller wallets allowed to accept agent pay when enabled. */
   allowlist: string[];
 };
 
@@ -48,7 +48,7 @@ export function readPilotStatus(
 }
 
 /**
- * Whether a creator wallet may accept agent pay right now.
+ * Whether a seller wallet may accept agent pay right now.
  * Requires enabled AND wallet on allowlist. Fails closed.
  */
 export function isPilotCreatorAllowed(
