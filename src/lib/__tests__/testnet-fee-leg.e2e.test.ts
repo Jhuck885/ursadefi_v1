@@ -3,9 +3,10 @@
  *
  * Gate: URSA_TESTNET_E2E=1
  * Funds faucet wallets (seller, client, fee receiver, test RLUSD issuer),
- * client pays a $25.00 invoice, seller pays the 0.13 RLUSD platform fee via
- * buildPayFeeTxJson, then assert resolve-fee's verifyLedgerTx accepts the
- * validated tx (would mark fee paid) and both memo types are on ledger.
+ * client pays a MIN_INVOICE_AMOUNT_USD invoice, seller pays the platform fee
+ * derived from calcPlatformFee via buildPayFeeTxJson, then assert
+ * resolve-fee's verifyLedgerTx accepts the validated tx (would mark fee paid)
+ * and both memo types are on ledger. Expected fee is rate-agnostic.
  *
  * Never prints or uses the production fee receiver. Fee destination is a
  * faucet address for this run only. Test issuer via URSA_TESTNET_RLUSD_ISSUER.
@@ -18,7 +19,7 @@ vi.mock('server-only', () => ({}));
 
 import { Client, Wallet } from 'xrpl';
 import { buildPayFeeTxJson } from '../pay-fee-txjson';
-import { calcPlatformFee } from '../constants';
+import { calcPlatformFee, MIN_INVOICE_AMOUNT_USD, PLATFORM_FEE_RATE } from '../constants';
 import { RLUSD_CURRENCY_HEX } from '../stablecoins';
 import { verifyLedgerTx, hex, memoJson } from '../dal/verify-payload';
 import { FEE_MEMO_TYPE, decodeFeeMemo, fromMemoHex } from '../fee-memo';
@@ -28,8 +29,8 @@ const ENABLED = process.env.URSA_TESTNET_E2E === '1';
 const WS_CANDIDATES = ['wss://testnet.xrpl-labs.com', 'wss://s.altnet.rippletest.net:51233', 'wss://clio.altnet.rippletest.net:51233'];
 const FAUCET = 'https://faucet.altnet.rippletest.net/accounts';
 const INVOICE_ID = `INV-fee-leg-${Date.now()}`;
-const SERVICE_USD = 25;
-const FEE_USD = calcPlatformFee(SERVICE_USD); // 0.13 at 0.5%
+const SERVICE_USD = MIN_INVOICE_AMOUNT_USD;
+const FEE_USD = calcPlatformFee(SERVICE_USD);
 
 async function fundFaucet(): Promise<{ address: string; seed: string }> {
   const res = await fetch(FAUCET, { method: 'POST', headers: { 'Content-Type': 'application/json' } });
@@ -70,7 +71,7 @@ const suite = ENABLED ? describe : describe.skip;
 
 suite('testnet fee-leg (URSA_TESTNET_E2E=1)', () => {
   it(
-    'client pays $25 invoice; seller fee 0.13 RLUSD verifies and would mark fee paid',
+    'client pays min invoice; seller fee (calcPlatformFee) verifies and would mark fee paid',
     async () => {
       process.env.XRPL_NETWORK = 'testnet';
       process.env.NEXT_PUBLIC_XRPL_NETWORK = 'testnet';
@@ -99,7 +100,9 @@ suite('testnet fee-leg (URSA_TESTNET_E2E=1)', () => {
       const feeRecv = Wallet.fromSeed(feeRecvFund.seed);
       const issuer = Wallet.fromSeed(issuerFund.seed);
 
-      expect(FEE_USD).toBe(0.13);
+      expect(FEE_USD).toBe(calcPlatformFee(SERVICE_USD));
+      expect(FEE_USD).toBeGreaterThan(0);
+      expect(FEE_USD).toBeCloseTo(SERVICE_USD * PLATFORM_FEE_RATE, 1);
 
       let client: Client | null = null;
       let lastErr: unknown;

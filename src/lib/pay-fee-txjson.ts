@@ -13,7 +13,7 @@ export interface BuildPayFeeTxJsonInput {
   /** Exact Amount placed on the Payment (RLUSD issued amount or XRP drops string). */
   amount: PayFeeAmount;
   invoiceId: string;
-  /** Fee USD as quoted for the platform-fee memo (e.g. 0.13). */
+  /** Fee USD as quoted for the platform-fee memo (from calcPlatformFee). */
   feeUsd: number;
   /** Settlement asset symbol for memos: RLUSD | XRP */
   assetSymbol: string;
