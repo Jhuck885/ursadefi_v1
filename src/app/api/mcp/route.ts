@@ -10,7 +10,7 @@ import { canUsePlatformFeatures, isSettled, isPaidFeeDue, statusLabel } from '@/
  */
 export async function GET() {
   return NextResponse.json({
-    name: 'UrsaDeFi',
+    name: 'Ursa Invoice',
     version: '1.0',
     description: `${C.C1} ${C.C4} ${C.C5} ${C.C6} ${C.C9}`,
     tools: [

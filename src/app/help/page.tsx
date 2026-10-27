@@ -23,7 +23,7 @@ export default function HelpPage() {
         <ArrowLeft className="w-3.5 h-3.5" />
         Back to home
       </Link>
-      <h1 className="text-4xl font-bold tracking-tight text-[var(--text-primary)] mb-3">About UrsaDeFi</h1>
+      <h1 className="text-4xl font-bold tracking-tight text-[var(--text-primary)] mb-3">About Ursa Invoice</h1>
       <p className="text-lg leading-relaxed mb-10">
         {C.C1} {C.C4}
       </p>

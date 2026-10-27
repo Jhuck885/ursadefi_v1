@@ -502,7 +502,7 @@ export default function ProfilePage() {
           </div>
 
           <p className="text-center text-xs text-[var(--text-muted)] mt-10">
-            This company information is used on invoices you generate. Client payments go wallet to wallet on the XRP Ledger. You sign in Xaman. UrsaDeFi doesn&apos;t receive your keys.
+            This company information is used on invoices you generate. Client payments go wallet to wallet on the XRP Ledger. You sign in Xaman. Ursa Invoice doesn&apos;t receive your keys.
           </p>
         </div>
       </div>

@@ -41,7 +41,7 @@ function saveReminders(list: InvoiceReminder[]) {
 function googleCalendarUrl(inv: Invoice, remindAt: string, note: string) {
   const title = encodeURIComponent(`Follow up: Invoice ${inv.id} — ${inv.to || 'Client'}`);
   const details = encodeURIComponent(
-    `UrsaDeFi reminder\nInvoice: ${inv.id}\nAmount: $${Number(inv.total).toFixed(2)} (≈ ${Number(inv.xrpAmount).toFixed(6)} XRP)\n${note || ''}`
+    `Ursa Invoice reminder\nInvoice: ${inv.id}\nAmount: $${Number(inv.total).toFixed(2)} (≈ ${Number(inv.xrpAmount).toFixed(6)} XRP)\n${note || ''}`
   );
   const day = remindAt.replace(/-/g, '');
   const dates = `${day}/${day}`;

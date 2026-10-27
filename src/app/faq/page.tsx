@@ -15,7 +15,7 @@ export default function FaqPage() {
   return (
     <main className="max-w-3xl mx-auto px-4 py-12 text-[var(--text-secondary)]">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(faqJsonLd()) }} />
-      <h1 className="text-4xl font-bold tracking-tight text-[var(--text-primary)] mb-8">How UrsaDeFi works</h1>
+      <h1 className="text-4xl font-bold tracking-tight text-[var(--text-primary)] mb-8">How Ursa Invoice works</h1>
 
       <section id="how-it-works" className="mb-12">
         <h2 className="text-2xl font-semibold text-[var(--text-primary)] mb-4">How it works</h2>

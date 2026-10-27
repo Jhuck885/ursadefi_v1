@@ -168,7 +168,7 @@ export default function BrowserInvoicePDF({
       const body =
         resolvedMode === 'reminder'
           ? `Hi,%0A%0AThis is a friendly reminder that invoice #${cleanId} is still outstanding.%0A%0AAmount due: $${total.toFixed(2)} (services $${subtotal.toFixed(2)} + platform fee $${platformFee.toFixed(2)}; ≈ ${xrpFixed} XRP).%0A%0APlease find the invoice via the print window. Pay with Xaman when ready.%0A%0AThank you,%0A${encodeURIComponent(companyName)}`
-          : `Please find invoice #${cleanId} via UrsaDeFi (XRPL). Total due $${total.toFixed(2)} (includes transparent platform fee). Pay ${xrpFixed} XRP with Xaman.`;
+          : `Please find invoice #${cleanId} via Ursa Invoice (XRPL). Total due $${total.toFixed(2)} (includes transparent platform fee). Pay ${xrpFixed} XRP with Xaman.`;
       window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${body}`;
     }, 2200);
   };

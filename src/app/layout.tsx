@@ -18,15 +18,15 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: META.home.title,
   description: META.home.description,
-  applicationName: 'UrsaDeFi',
+  applicationName: 'Ursa Invoice',
   icons: { icon: '/ursa-logo.png', shortcut: '/ursa-logo.png', apple: '/ursa-logo.png' },
   openGraph: {
     type: 'website',
-    siteName: 'UrsaDeFi',
+    siteName: 'Ursa Invoice',
     title: META.home.title,
     description: META.home.description,
     url: `${SITE_URL}/`,
-    images: [{ url: '/ursa-logo.png', alt: 'UrsaDeFi logo' }],
+    images: [{ url: '/ursa-logo.png', alt: 'Ursa Invoice logo' }],
   },
   twitter: {
     card: 'summary',

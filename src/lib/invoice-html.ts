@@ -24,7 +24,7 @@ export interface InvoiceHtmlInput {
   companyEin: string;
   /** Issuer logo (uploaded data:image URL only). '' = none: header shows the bold business name alone. */
   companyLogoSrc: string;
-  /** UrsaDeFi footer mark: transparent PNG, black bear lines. */
+  /** Ursa Invoice footer mark: transparent PNG, black bear lines. */
   footerMarkSrc: string;
   subtotal: number;
   platformFee: number;
@@ -254,7 +254,7 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
     <strong>FOR:</strong>
     <div style="margin-top:2px; line-height:1.3;">
       ${esc(serviceDesc)}<br>
-      XRPL settlement via UrsaDeFi
+      XRPL settlement via Ursa Invoice
     </div>
   </div>
 </div>
@@ -277,7 +277,7 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
     </tr>
     <tr>
       <td>
-        UrsaDeFi platform fee
+        Ursa Invoice platform fee
         <div class="muted">${PLATFORM_FEE_PERCENT_LABEL} of services — processing & XRPL settlement</div>
       </td>
       <td class="right">1</td>
@@ -342,12 +342,12 @@ ${recvOk && !isPreview ? `<div class="exchange-box" data-testid="pay-procedure">
 <div class="footer-text">
   Make all checks payable to ${esc(companyName)}.
   Total due in 15 days. Overdue accounts subject to a service charge of 1% per month.<br>
-  The ${PLATFORM_FEE_PERCENT_LABEL} platform fee is collected by UrsaDeFi. Client payments go wallet to wallet on the XRP Ledger. UrsaDeFi doesn&apos;t receive your keys.<br>
+  The ${PLATFORM_FEE_PERCENT_LABEL} platform fee is collected by Ursa Invoice. Client payments go wallet to wallet on the XRP Ledger. Ursa Invoice doesn&apos;t receive your keys.<br>
   <strong>THANK YOU FOR YOUR BUSINESS!</strong>
 </div>
 
 <div class="footer-brand">
-  <img src="${esc(footerMarkSrc)}" alt="UrsaDeFi" class="footer-logo" />
+  <img src="${esc(footerMarkSrc)}" alt="Ursa Invoice" class="footer-logo" />
   <div class="powered">Powered by ursadefi.com</div>
 </div>
 

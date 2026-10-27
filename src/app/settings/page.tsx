@@ -85,7 +85,7 @@ export default function SettingsPage() {
           {allMsg && <p className="text-xs text-[var(--text-secondary)] text-center mt-4">{allMsg}</p>}
 
           <p className="text-xs text-[var(--text-muted)] text-center mt-8">
-            UrsaDeFi is non-custodial. Your keys stay in Xaman.
+            Ursa Invoice is non-custodial. Your keys stay in Xaman.
           </p>
         </div>
       </div>

@@ -301,7 +301,7 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
 
     if (serviceAmount < MIN_MINT_USD) {
       warning(
-        `NFT mint is optional and only available on invoices of $${MIN_MINT_USD}+. Save the draft now — no $50 fee to use UrsaDeFi.`
+        `NFT mint is optional and only available on invoices of $${MIN_MINT_USD}+. Save the draft now — no $50 fee to use Ursa Invoice.`
       );
       return;
     }
@@ -580,7 +580,7 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
             </div>
             <div className="flex justify-between text-[var(--text-secondary)]">
               <span>
-                Platform fee ({PLATFORM_FEE_PERCENT_LABEL}) — included in the client total; you send it to UrsaDeFi after your client pays
+                Platform fee ({PLATFORM_FEE_PERCENT_LABEL}) — included in the client total; you send it to Ursa Invoice after your client pays
               </span>
               <span className="text-[var(--text-primary)] font-medium">${platformFee.toFixed(2)}</span>
             </div>
@@ -614,7 +614,7 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
           {belowMintMin && subtotal > 0 && (
             <p className="text-[10px] text-[var(--text-muted)] text-center leading-relaxed">
               NFT mint is optional and only for invoices of ${MIN_MINT_USD}+.
-              It is <strong className="text-[var(--text-secondary)]">not</strong> a charge to use UrsaDeFi.
+              It is <strong className="text-[var(--text-secondary)]">not</strong> a charge to use Ursa Invoice.
             </p>
           )}
         </div>

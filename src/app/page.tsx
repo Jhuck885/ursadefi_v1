@@ -15,7 +15,7 @@ export default function Home() {
       <HomeClient />
       {/* Server-rendered summary so crawlers and AI engines that don't run JS see the facts. */}
       <section className="max-w-3xl mx-auto px-4 pb-16 text-[var(--text-secondary)]">
-        <h2 className="text-2xl font-semibold text-[var(--text-primary)] mb-3">How UrsaDeFi works</h2>
+        <h2 className="text-2xl font-semibold text-[var(--text-primary)] mb-3">How Ursa Invoice works</h2>
         <p className="mb-4">
           {C.C1} {C.C2}
         </p>
