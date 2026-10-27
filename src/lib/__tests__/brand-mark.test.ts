@@ -53,10 +53,10 @@ describe('chrome wordmark (spec-rev3)', () => {
       expect(s).not.toContain('<BrandMark');
     }
   });
-  it('invoice-html still has no Ursa Invoice wordmark header (footer PR is separate)', () => {
+  it('invoice-html still has no Ursa Invoice wordmark header (Powered By Ursa footer is #58)', () => {
     const s = readFileSync('src/lib/invoice-html.ts', 'utf8');
     expect(s).not.toMatch(/ursa-invoice-wordmark/);
-    expect(s).not.toMatch(/Powered By Ursa/); // exact casing lands in footer PR
+    // "Powered By Ursa" is intentional once #58 is in the batch (see powered-by.test.ts).
   });
   it('CSS toggles light/dark wordmark images', () => {
     const css = readFileSync('src/app/globals.css', 'utf8');
