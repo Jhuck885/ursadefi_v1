@@ -6,7 +6,7 @@ import { getOwnedInvoice, isFeePaid } from '@/lib/dal/invoices';
 import { feeQuote } from '@/lib/dal/pay-math';
 import { errorStatus } from '@/lib/dal/core';
 import { getAsset, toXrplAmount } from '@/lib/stablecoins';
-import { buildFeeMemo } from '@/lib/fee-memo';
+import { buildPayFeeTxJson } from '@/lib/pay-fee-txjson';
 import { getXrpUsd } from '@/lib/xrp-price';
 import { encodeFeeQuote, feeAssetFrom, feeDrops, FEE_PAYLOAD_EXPIRE_MIN } from '@/lib/fee-quote';
 
@@ -82,43 +82,21 @@ export async function POST(request: NextRequest) {
       feeDisplay = `${feeUsd.toFixed(2)} ${asset.symbol}`;
     }
 
-    // On-chain fee record (urn:ursadefi:fee) for the future credit tracker.
+    // On-chain fee record: dual memos via pure builder (platform-fee + urn:ursadefi:fee).
     // Proof only, no enforcement. See docs/fee-memo.md.
-    // fee_amount/fee_currency mirror the Amount actually sent (RLUSD by default).
-    const feeMemo = buildFeeMemo({
-      invoiceId: String(owned.row.id),
-      wallet: owned.wallet,
+    const txjson = buildPayFeeTxJson({
+      destination: PLATFORM_FEE_RECEIVER,
       amount: xrplAmount,
-      currency: asset.symbol,
+      invoiceId: String(owned.row.id),
+      feeUsd,
+      assetSymbol: asset.symbol,
+      wallet: owned.wallet,
     });
 
     let payload;
     try {
       payload = await getXumm().payload.create({
-        txjson: {
-          TransactionType: 'Payment',
-          Account: '',
-          Destination: PLATFORM_FEE_RECEIVER,
-          Amount: xrplAmount as any,
-          Memos: [
-            {
-              Memo: {
-                MemoType: Buffer.from('platform-fee', 'utf8').toString('hex').toUpperCase(),
-                MemoData: Buffer.from(
-                  JSON.stringify({
-                    invoiceId: owned.row.id,
-                    feeUsd,
-                    asset: asset.symbol,
-                  }),
-                  'utf8'
-                )
-                  .toString('hex')
-                  .toUpperCase(),
-              },
-            },
-            feeMemo,
-          ],
-        },
+        txjson: txjson as any,
         options: { submit: true, expire: FEE_PAYLOAD_EXPIRE_MIN },
         custom_meta: {
           blob: encodeFeeQuote({ kind: 'platform-fee', invoiceId: String(owned.row.id), asset: feeAsset, feeCents, quotedAt: Date.now(), ...(drops ? { drops } : {}) }),
