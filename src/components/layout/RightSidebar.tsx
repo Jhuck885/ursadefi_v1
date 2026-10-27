@@ -210,7 +210,7 @@ const ConvertCard = () => {
         </div>
       </div>
       <p className="text-[10px] text-[var(--text-muted)] mt-2 leading-relaxed">
-        Live rates · not a guaranteed settle quote · you never custody funds
+        Live rates. Not a guaranteed settle quote.
       </p>
     </div>
   );

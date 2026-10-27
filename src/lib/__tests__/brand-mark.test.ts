@@ -22,18 +22,22 @@ describe('header bear mark (avatar / invoice chrome mask)', () => {
 });
 
 describe('chrome wordmark (spec-rev3)', () => {
-  it('ships Designer light/dark PNGs under public/wordmark/', () => {
+  it('ships Designer transparent light/dark SVGs under public/wordmark/', () => {
     for (const f of [
-      'public/wordmark/ursa-invoice-wordmark-light-28.png',
-      'public/wordmark/ursa-invoice-wordmark-dark-28.png',
-      'public/wordmark/ursa-invoice-wordmark-light-112.png',
-      'public/wordmark/ursa-invoice-wordmark-dark-112.png',
-      'public/wordmark/ursa-wordmark-light-28.png',
-      'public/wordmark/ursa-wordmark-dark-28.png',
+      'public/wordmark/ursa-invoice-wordmark-light.svg',
+      'public/wordmark/ursa-invoice-wordmark-dark.svg',
+      'public/wordmark/ursa-wordmark-light.svg',
+      'public/wordmark/ursa-wordmark-dark.svg',
       'public/wordmark/ursa-invoice-wordmark.svg',
     ]) {
       expect(existsSync(f), f).toBe(true);
     }
+  });
+  it('Wordmark component uses transparent SVGs (no opaque light PNG box)', () => {
+    const s = readFileSync('src/components/layout/Wordmark.tsx', 'utf8');
+    expect(s).toMatch(/ursa-invoice-wordmark-light\.svg/);
+    expect(s).toMatch(/ursa-invoice-wordmark-dark\.svg/);
+    expect(s).not.toMatch(/-light-\d+\.png/);
   });
   it('header BrandLink uses Wordmark, not BrandMark or ursa-logo raster', () => {
     const s = readFileSync('src/components/layout/ClientShell.tsx', 'utf8');

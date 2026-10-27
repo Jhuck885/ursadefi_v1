@@ -56,7 +56,7 @@ export default function LoginPage() {
         </div>
 
         <div className="text-center mt-6 text-xs text-[var(--text-secondary)]">
-          Secure • No passwords • Self-custodial
+          Wallet to wallet. Your keys stay in Xaman.
         </div>
       </div>
     </div>

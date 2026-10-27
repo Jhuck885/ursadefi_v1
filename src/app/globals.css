@@ -265,7 +265,7 @@ img[src*="ursa-logo"] {
   background-color: #fff;
 }
 
-/* Ursa Invoice wordmark (chrome only). Light/dark PNGs from design/wordmark. */
+/* Ursa Invoice wordmark (chrome only). Light/dark transparent SVGs from design/wordmark. */
 .wordmark .wordmark-dark { display: none; }
 .wordmark .wordmark-light { display: block; }
 .dark .wordmark .wordmark-light { display: none; }
