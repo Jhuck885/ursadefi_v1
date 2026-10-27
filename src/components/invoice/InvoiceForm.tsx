@@ -276,7 +276,7 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
     try {
       const inv = await saveInvoice(formData);
       if (inv) {
-        success('Invoice saved as draft — free. Activate later to pay the small platform fee.');
+        success('Invoice saved as draft — free. After your client pays, send the platform fee from Invoices (RLUSD or XRP).');
         reset({
           invoiceName: '',
           to: '',
@@ -625,7 +625,7 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
         </div>
 
         <div className="text-[10px] text-[var(--text-muted)] text-center leading-relaxed">
-          Free drafts · Platform fee {PLATFORM_FEE_PERCENT_LABEL} on activate ·
+          Free drafts · Platform fee {PLATFORM_FEE_PERCENT_LABEL} after your client pays (Invoices · RLUSD/XRP) ·
           Min invoice ${MIN_INVOICE_USD} · Optional NFT on ${MIN_MINT_USD}+ invoices only
           {demo ? ' · Demo sandbox (local only)' : ''}
         </div>
