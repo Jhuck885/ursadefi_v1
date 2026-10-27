@@ -348,7 +348,7 @@ export async function setMyInvoiceStatus(id: unknown, input: Record<string, any>
   const optional: Record<string, unknown> = {};
   if (to === 'paid_fee_due') {
     // Owner-asserted payment (e.g. an exchange payment sent without the destination tag).
-    // Lands in paid_fee_due, so the 1% fee is still owed and the unpaid-fee block applies.
+    // Lands in paid_fee_due, so the 0.5% fee is still owed and the unpaid-fee block applies.
     // 0008 records it as manual (paid_manually_at); if 0008 isn't applied it's saved without it, with a warning.
     optional.paid_manually_at = new Date().toISOString();
   }
