@@ -5,7 +5,7 @@ as an operational, third-party XRP/USD quote. It is read server-side only (`src/
 cached for 60 seconds, with a 4 second timeout.
 
 Where it is used:
-- `/api/xaman/pay-fee`: converts the 0.5% platform fee to XRP when the fee is paid in XRP.
+- `/api/xaman/pay-fee`: converts the 1% platform fee to XRP when the fee is paid in XRP.
 - `/api/xaman/pay-invoice`: checks the invoice's stored `xrp_amount` is within 10% of the live conversion.
 - `/api/xaman/verify-payment`, `/api/xaman/resolve-fee`: check an XRP payment amount is within 10%.
 

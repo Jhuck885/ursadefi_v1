@@ -3,8 +3,8 @@
  * never floats. DB columns stay numeric USD; values are converted to cents at the boundary.
  */
 
-/** Platform fee in basis points (0.5% = 50 bps). Keep in sync with PLATFORM_FEE_RATE. */
-export const PLATFORM_FEE_BPS = 50;
+/** Platform fee in basis points (1% = 100 bps). Keep in sync with PLATFORM_FEE_RATE. */
+export const PLATFORM_FEE_BPS = 100;
 
 /**
  * USD (number or decimal string) -> integer cents. Returns null for non-finite, negative,
@@ -31,7 +31,7 @@ export function toCents(v: unknown): number | null {
 /** Integer cents -> USD number (for display / XRPL amount strings only). */
 export const centsToUsd = (c: number) => c / 100;
 
-/** 0.5% fee on integer cents, rounded half-up to the cent, using integer math only. */
+/** 1% fee on integer cents, rounded half-up to the cent, using integer math only. */
 export function feeCents(subtotalCents: number): number {
   if (!Number.isInteger(subtotalCents) || subtotalCents <= 0) return 0;
   return Math.floor((subtotalCents * PLATFORM_FEE_BPS + 5000) / 10000);
