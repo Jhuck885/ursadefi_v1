@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import BrandMark from '@/components/layout/BrandMark';
+import Wordmark from '@/components/layout/Wordmark';
 import { Moon, Sun } from 'lucide-react';
 import { WalletProvider, useWallet } from '@/context/WalletContext';
 import { ToastProvider } from '@/components/ui/Toast';
@@ -14,11 +14,10 @@ function BrandLink() {
   const href = isReady && wallet?.address ? '/dashboard' : '/';
 
   return (
-    <Link href={href} className="flex items-center gap-3">
-      <BrandMark className="h-8 w-8" />
-      <div className="text-xs text-[var(--text-secondary)] hidden sm:block">
-        Invoicing on the XRP Ledger
-      </div>
+    <Link href={href} className="flex items-center gap-3" aria-label="Ursa Invoice home">
+      {/* Primary wordmark in header; compact alternate under sm for dense chrome (spec-rev3). */}
+      <Wordmark className="h-7 w-auto hidden sm:inline-flex" size="header" />
+      <Wordmark className="h-7 w-auto sm:hidden" size="compact" />
     </Link>
   );
 }
