@@ -19,14 +19,14 @@ export const POSTS: PostMeta[] = [
     title: 'Getting Paid in Stablecoins: What Small Businesses Should Know',
     date: '2026-10-10',
     summary:
-      'How RLUSD and USDC are backed, how they settle on the XRP Ledger, and how Ursa Invoice invoices use them',
+      'How RLUSD and USDC are backed, how they settle on the XRP Ledger, and how Ursa Invoice uses them',
   },
   {
     slug: 'exchange-vs-wallet-payments-on-xrpl',
     title: 'Exchange vs Wallet Payments on XRPL: Why Destination Tags Matter',
     date: '2026-10-10',
     summary:
-      'How shared exchange accounts tell customers apart, what a missing tag costs, and how Ursa Invoice invoices handle both payment paths',
+      'How shared exchange accounts tell customers apart, what a missing tag costs, and how Ursa Invoice handles both payment paths',
   },
 ];
 

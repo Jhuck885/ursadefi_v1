@@ -98,8 +98,13 @@ describe('robots.txt / sitemap.xml / llms.txt', () => {
 });
 
 describe('C9 wording in API routes and profile', () => {
-  it('no custody absolutes or tax-CSV/mint unlock promises in src/app/api or the profile page', () => {
-    const files = [...walk('src/app/api').filter((f) => !f.includes('__tests__')), 'src/app/profile/page.tsx'];
+  it('no custody absolutes or tax-CSV/mint unlock promises in src/app/api, profile, settings, or InvoiceCard', () => {
+    const files = [
+      ...walk('src/app/api').filter((f) => !f.includes('__tests__')),
+      'src/app/profile/page.tsx',
+      'src/app/settings/page.tsx',
+      'src/components/invoice/InvoiceCard.tsx',
+    ];
     expect(files.length).toBeGreaterThan(5);
     for (const f of files) {
       const t = readFileSync(f, 'utf8');
@@ -107,6 +112,18 @@ describe('C9 wording in API routes and profile', () => {
         expect([f, bad.test(t)]).toEqual([f, false]);
       }
     }
+  });
+  it('settings and profile reuse C9 key-handling wording', () => {
+    const c9 = "Client payments go wallet to wallet on the XRP Ledger. You sign in Xaman. Ursa Invoice doesn't receive your keys.";
+    const settings = readFileSync('src/app/settings/page.tsx', 'utf8');
+    const profile = readFileSync('src/app/profile/page.tsx', 'utf8');
+    expect(settings).toContain(c9.replace("'", '&apos;'));
+    expect(profile).toContain(c9.replace("'", '&apos;'));
+  });
+  it('nft-metadata name is Ursa Invoice ${id}, not doubled Invoice', () => {
+    const t = readFileSync('src/app/api/nft-metadata/[id]/route.ts', 'utf8');
+    expect(t).toContain('const name = `Ursa Invoice ${id}`;');
+    expect(t).not.toMatch(/Ursa Invoice Invoice/);
   });
 });
 

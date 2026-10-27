@@ -18,7 +18,7 @@ export async function GET(
     const description = searchParams.get('description') || '';
     const xrpAmount = searchParams.get('xrp') || '';
 
-    const name = `Ursa Invoice Invoice ${id}`;
+    const name = `Ursa Invoice ${id}`;
     const descParts = [
       `XRPL invoice from Ursa Invoice.`,
       `Amount: $${total} USD.`,

@@ -2,7 +2,7 @@
 
 # Exchange vs Wallet Payments on XRPL: Why Destination Tags Matter
 
-*How shared exchange accounts tell customers apart, what a missing tag costs, and how Ursa Invoice invoices handle both payment paths*
+*How shared exchange accounts tell customers apart, what a missing tag costs, and how Ursa Invoice handles both payment paths*
 
 By VERT ([@UrsaDeFi](https://x.com/UrsaDeFi))
 
@@ -98,7 +98,7 @@ Apps reach Xaman users through sign requests. The app builds a transaction templ
 
 For Xaman's own service fees, see Xaman's official fee page before sending a large payment [14].
 
-## 5. How Ursa Invoice invoices handle both
+## 5. How Ursa Invoice handles both
 
 Ursa Invoice (www.ursadefi.com) is an XRPL invoicing app. Users bill in USD; clients pay in RLUSD by default, and USDC or XRP are also accepted. Fees: 1% platform fee, no minimum fee, and invoices must be at least $25. Sign-in is with Xaman. Payers paying from an exchange use destination tags. [15][16]
 

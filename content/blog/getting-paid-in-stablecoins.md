@@ -2,7 +2,7 @@
 
 # Getting Paid in Stablecoins: What Small Businesses Should Know
 
-*How RLUSD and USDC are backed, how they settle on the XRP Ledger, and how Ursa Invoice invoices use them*
+*How RLUSD and USDC are backed, how they settle on the XRP Ledger, and how Ursa Invoice uses them*
 
 By VERT ([@UrsaDeFi](https://x.com/UrsaDeFi))
 
