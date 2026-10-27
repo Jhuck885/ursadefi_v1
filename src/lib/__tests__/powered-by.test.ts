@@ -16,12 +16,13 @@ describe('invoice Powered By Ursa footer (spec-rev3)', () => {
     expect(s).not.toMatch(/Invoiced with/);
   });
 
-  it('CSS centers muted 16px bear + label', () => {
+  it('CSS centers rev3 --text-3 16px bear + label (WCAG contrast)', () => {
     const css = readFileSync('src/app/globals.css', 'utf8');
     expect(css).toMatch(/\.powered-by \{[^}]*justify-content: center/);
     expect(css).toMatch(/\.powered-by-mark \{[^}]*width: 16px/);
     expect(css).toMatch(/\.powered-by-mark \{[^}]*height: 16px/);
-    expect(css).toMatch(/color: var\(--text-muted\)/);
+    expect(css).toMatch(/\.powered-by \{[^}]*color: #5D6B7E/);
+    expect(css).toMatch(/\.dark \.powered-by \{\s*color: #8391A5/);
   });
 
   it('print HTML footer uses exact "Powered By Ursa" beside bear, no wordmark', () => {
