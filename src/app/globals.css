@@ -23,6 +23,7 @@
   --text-primary: #0f1419;
   --text-secondary: #536471;
   --text-muted: #8b98a5;
+  --text-3: #5D6B7E; /* same token Powered By Ursa uses; ≥4.5:1 on white */
 
   /* Borders & Cards */
   --border-color: #eff3f4;
@@ -61,6 +62,7 @@
   --text-primary: #e7e9ea;
   --text-secondary: #8b98a5;
   --text-muted: #71767b;
+  --text-3: #8391A5; /* same token Powered By Ursa uses; ≥4.5:1 on dark */
 
   /* Borders & Cards */
   --border-color: #2f3336;
@@ -264,6 +266,44 @@ img[src*="ursa-logo"] {
 .dark .brand-mark {
   background-color: #fff;
 }
+
+/* Invoice /pay powered-by footer (spec-rev3): bear 16px + "Powered By Ursa".
+ * Contrast: light uses rev3 --text-3 #5D6B7E (5.43:1 on #FFFFFF); dark uses #8391A5 (≥4.5:1). */
+.powered-by {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2.5rem;
+  font: 500 13px/20px inherit;
+  color: #5D6B7E; /* rev3 text-3; 5.43:1 on white */
+  text-decoration: none;
+}
+.dark .powered-by {
+  color: #8391A5; /* rev3 dark text-3; ≥4.5:1 on dark surfaces */
+}
+.powered-by:hover {
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+.powered-by-mark {
+  width: 16px;
+  height: 16px;
+  background-color: #5D6B7E !important;
+}
+.dark .powered-by-mark {
+  background-color: #8391A5 !important;
+}
+.powered-by:hover .powered-by-mark {
+  background-color: var(--text-secondary) !important;
+}
+
+/* Ursa Invoice wordmark (chrome only). Light/dark transparent SVGs from design/wordmark. */
+.wordmark .wordmark-dark { display: none; }
+.wordmark .wordmark-light { display: block; }
+.dark .wordmark .wordmark-light { display: none; }
+.dark .wordmark .wordmark-dark { display: block; }
+
 
 /* =====================================================
    Visual system A: tokens, background, header, footer, cards, type

@@ -114,7 +114,7 @@ describe('pay-math', () => {
     expect(rowSubtotal(invoices[1] as any)).toBe(100);
     expect(rowSubtotal({ id: 'x', wallet_address: A, total: 50.25 })).toBe(50);
   });
-  it('0.5% fee, $25 minimum', () => {
+  it('platform fee quote, $25 minimum', () => {
     const q = feeQuote(invoices.find((i) => i.id === 'INV-FEE') as any);
     expect(q.ok && q.feeUsd).toBe(0.5);
     expect(feeQuote({ ...invoices[3], status: 'paid_fee_due' } as any).ok).toBe(false);
@@ -268,7 +268,7 @@ describe('amount integrity', () => {
     expect(checkAmounts({ ...base, items: [{ qty: 1, price: NaN }], total: 101 }).ok).toBe(false);
     expect(checkAmounts({ ...base, items: [], total: 101 }).ok).toBe(false);
   });
-  it('total must equal subtotal + 0.5% fee exactly, in integer cents', () => {
+  it('total must equal subtotal + platform fee exactly, in integer cents', () => {
     expect(checkAmounts({ ...base, items: [{ qty: 1, price: 100 }], total: 0.01 }).ok).toBe(false);
     expect(checkAmounts({ ...base, items: [{ qty: 1, price: 100 }], total: 100.5 })).toMatchObject({ ok: true, subtotalCents: 10000, feeCents: 50, totalCents: 10050 });
     expect(checkAmounts({ ...base, items: [{ qty: 1, price: 100 }], total: 100.51 }).ok).toBe(false);

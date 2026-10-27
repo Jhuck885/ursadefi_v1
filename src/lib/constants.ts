@@ -37,6 +37,9 @@ export function calcPlatformFee(subtotalUsd: number): number {
 /** Fee rate displayed as percent string for invoices */
 export const PLATFORM_FEE_PERCENT_LABEL = '0.5%';
 
+/** Late service charge on overdue accounts (monthly). Not the platform fee. */
+export const LATE_FEE_MONTHLY_PERCENT_LABEL = '1%';
+
 /**
  * Validate an invoice's service subtotal (USD, before platform fee).
  * Returns an error message, or null when the amount is acceptable.
