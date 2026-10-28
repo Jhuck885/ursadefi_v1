@@ -18,7 +18,9 @@ describe('xrpl-network', () => {
   it('testnet config', () => {
     process.env.XRPL_NETWORK = 'testnet';
     const c = serverXrplNetwork();
-    expect(c.nodeUrl).toBe('wss://s.altnet.rippletest.net:51233');
+    // Public Ripple altnet RPC times out from many hosts; xrpl-labs is the reachable testnet node.
+    expect(c.nodeUrl).toBe('wss://testnet.xrpl-labs.com');
+    expect(c.rpcUrl).toBe('https://testnet.xrpl-labs.com/');
     expect(c.explorerBase).toBe('https://test.bithomp.com/explorer');
     expect(c.label).toBe('XRPL Testnet');
   });

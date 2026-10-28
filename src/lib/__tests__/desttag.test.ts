@@ -1,15 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('server-only', () => ({}));
-const inv = vi.hoisted(() => ({ row: null as any, marked: [] as string[], clash: false, recorded: undefined as string | null | undefined, noUpdate: false }));
+const inv = vi.hoisted(() => ({ row: null as any, marked: [] as string[], clash: false, recorded: undefined as string | null | undefined, noUpdate: false, lastPayer: null as string | null }));
 vi.mock('../dal/invoices', () => ({
   getPayableInvoice: async (id: string, tok: string) => {
     if (tok !== 'TOK' || !inv.row || id !== inv.row.id) { const { DalError } = await import('../dal/core'); throw new DalError(404, 'Invoice not found'); }
     return inv.row;
   },
-  markInvoicePaidVerified: async (_id: string, txid: string) => {
+  markInvoicePaidVerified: async (_id: string, txid: string, _payer?: string | null) => {
     if (inv.clash) { inv.clash = false; const { DalError } = await import('../dal/core'); throw new DalError(409, 'used'); }
-    if (inv.noUpdate) return false; inv.marked.push(txid); return true;
+    if (inv.noUpdate) return false; inv.marked.push(txid); inv.lastPayer = _payer ?? null; return true;
   },
+  getPaymentTxHash: async () => inv.recorded ?? inv.marked[inv.marked.length - 1] ?? null,
 }));
 vi.mock('../dal/core', async () => {
   class DalError extends Error { constructor(public status: number, m: string) { super(m); } }
@@ -58,7 +59,7 @@ describe('verifyLedgerTx: DestinationTag match and exchange amount policy', () =
 describe('scanForTaggedPayment (Check for payment)', () => {
   const row = { id: 'INV-X', wallet_address: 'rOwner', receiver: R, status: 'sent', destination_tag: TAG, items: [{ qty: 1, price: 100 }], total: 100.5, created_at: '2026-10-10T17:00:00Z' };
   const deps = (txs: any[] | null) => ({ fetchTaggedPayments: vi.fn(async () => txs), getXrpUsd: async () => 2, getPaymentTxHash: async () => inv.recorded ?? inv.marked[inv.marked.length - 1] ?? null });
-  beforeEach(() => { inv.row = { ...row }; inv.marked = []; inv.clash = false; inv.recorded = undefined; inv.noUpdate = false; });
+  beforeEach(() => { inv.row = { ...row }; inv.marked = []; inv.clash = false; inv.recorded = undefined; inv.noUpdate = false; inv.lastPayer = null; });
 
   it('token-scoped: wrong token is 404, no ledger call', async () => {
     const d = deps([]);
@@ -67,7 +68,7 @@ describe('scanForTaggedPayment (Check for payment)', () => {
   });
   it('finds a validated tagged XRP payment (overpaid) and marks it paid', async () => {
     const r = await scanForTaggedPayment('INV-X', 'TOK', deps([xrpTx('60000000')]));
-    expect(r).toEqual({ paid: true, txid: H('A'), asset: 'XRP' });
+    expect(r).toMatchObject({ paid: true, txid: H('A'), asset: 'XRP', payer: 'human' });
     expect(inv.marked).toEqual([H('A')]);
   });
   it('underpaid -> not paid, nothing marked', async () => {
@@ -92,7 +93,7 @@ describe('scanForTaggedPayment (Check for payment)', () => {
 describe('SuperGrok F1-F3', () => {
   const row = { id: 'INV-X', wallet_address: 'rOwner', receiver: R, status: 'sent', destination_tag: TAG, items: [{ qty: 1, price: 100 }], total: 100.5, created_at: '2026-10-10T17:00:00Z' };
   const floor = Date.parse(row.created_at) - 5 * 60_000;
-  beforeEach(() => { inv.row = { ...row }; inv.marked = []; inv.clash = false; inv.recorded = undefined; inv.noUpdate = false; });
+  beforeEach(() => { inv.row = { ...row }; inv.marked = []; inv.clash = false; inv.recorded = undefined; inv.noUpdate = false; inv.lastPayer = null; });
   it('F1: tag-only match before created_at-5min (or unknown time) is refused; memo match unaffected', () => {
     const e = { ...base, destinationTag: TAG, allowOverpay: true, notBeforeMs: floor };
     expect(verifyLedgerTx(xrpTx('60000000', { at: '2026-10-10T16:50:00Z' }), e)).toMatchObject({ ok: false, reason: 'payment predates invoice' });

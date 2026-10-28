@@ -3,8 +3,7 @@
  * Server code reads XRPL_NETWORK; client components read NEXT_PUBLIC_XRPL_NETWORK
  * (Next.js only inlines NEXT_PUBLIC_* into the browser bundle). Both default to mainnet.
  *
- * TODO: RLUSD/USDC issuers in src/lib/stablecoins.ts are MAINNET only.
- * Testnet issuers are not configured; testnet mode does not support stablecoin flows yet.
+ * RLUSD testnet issuer: see RLUSD_TESTNET_ISSUER / effectiveRlusdIssuer().
  */
 export type XrplNetwork = 'mainnet' | 'testnet';
 
@@ -27,8 +26,9 @@ const CONFIGS: Record<XrplNetwork, XrplNetworkConfig> = {
   },
   testnet: {
     network: 'testnet',
-    nodeUrl: 'wss://s.altnet.rippletest.net:51233',
-    rpcUrl: 'https://s.altnet.rippletest.net:51234',
+    // Ripple altnet RPC times out from many hosts; xrpl-labs is the reachable public testnet JSON-RPC.
+    nodeUrl: 'wss://testnet.xrpl-labs.com',
+    rpcUrl: 'https://testnet.xrpl-labs.com/',
     explorerBase: 'https://test.bithomp.com/explorer',
     label: 'XRPL Testnet',
   },

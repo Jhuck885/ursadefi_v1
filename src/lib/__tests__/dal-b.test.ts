@@ -799,7 +799,7 @@ describe('public payer view /api/pay/invoice', () => {
     expect(res.headers.get('Referrer-Policy')).toBe('no-referrer');
     expect(res.headers.get('Cache-Control')).toBe('no-store');
     const { invoice } = await res.json();
-    expect(Object.keys(invoice).sort()).toEqual(['currency', 'description', 'destinationTag', 'dueDate', 'fee', 'id', 'items', 'payable', 'payee', 'receiver', 'status', 'subtotal', 'total', 'xrpAmount', 'issuerLogo'].sort());
+    expect(Object.keys(invoice).sort()).toEqual(['currency', 'description', 'destinationTag', 'dueDate', 'fee', 'id', 'items', 'network', 'paidBy', 'payable', 'payee', 'receiver', 'status', 'subtotal', 'total', 'xrpAmount', 'issuerLogo'].sort());
     expect(invoice.issuerLogo).toBeNull();
     expect(JSON.stringify(invoice)).not.toContain('wallet_address');
     expect(invoice).toMatchObject({ id: 'INV-B', payee: 'Bob LLC', status: 'sent', payable: true, currency: 'USD', subtotal: 40, fee: 0.2, total: 40.2 });

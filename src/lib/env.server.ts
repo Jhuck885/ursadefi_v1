@@ -27,7 +27,21 @@ export const serverEnv = {
   },
   supabaseUrl(): string {
     const v = required('SUPABASE_URL');
-    if (!/^https:\/\//.test(v)) throw new MissingEnvError('SUPABASE_URL', 'must be an https URL');
+    // Local Batch 2 e2e: PostgREST on loopback is http. Allowed only when XRPL is testnet
+    // and VERCEL_ENV is not production (same guard shape as effectiveRlusdIssuer).
+    const localHttp =
+      /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/i.test(v) &&
+      process.env.VERCEL_ENV !== 'production' &&
+      (() => {
+        try {
+          return parseXrplNetwork(process.env.XRPL_NETWORK) === 'testnet';
+        } catch {
+          return false;
+        }
+      })();
+    if (!/^https:\/\//.test(v) && !localHttp) {
+      throw new MissingEnvError('SUPABASE_URL', 'must be an https URL');
+    }
     return v;
   },
   supabaseSecretKey: () => required('SUPABASE_SECRET_KEY'),
