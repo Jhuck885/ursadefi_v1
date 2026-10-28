@@ -1,23 +1,14 @@
 import { RLUSD_CURRENCY_HEX, RLUSD_ISSUER, RLUSD_TESTNET_ISSUER, USDC_CURRENCY_HEX, USDC_ISSUER } from '../stablecoins';
-import { parseXrplNetwork } from '../xrpl-network';
+import { isNonProdTestnetEnv } from '../xrpl-network';
 
 /**
  * Network-keyed RLUSD issuer.
- * - production (VERCEL_ENV=production) or non-testnet → always mainnet Ripple issuer
- * - testnet + non-production:
- *     URSA_TESTNET_RLUSD_ISSUER override if a valid classic address (labeled test issuer)
- *     else Ripple's official testnet RLUSD issuer (RLUSD_TESTNET_ISSUER)
- * Override is never honored on production or mainnet (same guard as before).
+ * - Fail closed to mainnet Ripple issuer unless isNonProdTestnetEnv() (VERCEL_ENV set + not production + XRPL_NETWORK=testnet).
+ * - On that gated testnet path: URSA_TESTNET_RLUSD_ISSUER override if a valid classic address, else RLUSD_TESTNET_ISSUER.
+ * VERCEL_ENV unset never honors the override (self-hosted prod footgun).
  */
 export function effectiveRlusdIssuer(): string {
-  if (typeof process !== 'undefined' && process.env.VERCEL_ENV === 'production') return RLUSD_ISSUER;
-  let net: string;
-  try {
-    net = parseXrplNetwork(typeof process !== 'undefined' ? process.env.XRPL_NETWORK : undefined);
-  } catch {
-    return RLUSD_ISSUER;
-  }
-  if (net !== 'testnet') return RLUSD_ISSUER;
+  if (!isNonProdTestnetEnv()) return RLUSD_ISSUER;
   const o = (typeof process !== 'undefined' && process.env.URSA_TESTNET_RLUSD_ISSUER || '').trim();
   if (o && /^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(o)) return o;
   return RLUSD_TESTNET_ISSUER;

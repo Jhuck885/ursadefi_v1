@@ -35,7 +35,7 @@ describe('effectiveRlusdIssuer (network-keyed testnet)', () => {
   it('override on mainnet is ignored', () => {
     setEnv('URSA_TESTNET_RLUSD_ISSUER', OVERRIDE);
     setEnv('XRPL_NETWORK', 'mainnet');
-    setEnv('VERCEL_ENV', undefined);
+    setEnv('VERCEL_ENV', 'development');
     expect(effectiveRlusdIssuer()).toBe(RLUSD_ISSUER);
   });
 
@@ -46,24 +46,38 @@ describe('effectiveRlusdIssuer (network-keyed testnet)', () => {
     expect(effectiveRlusdIssuer()).toBe(RLUSD_ISSUER);
   });
 
-  it('testnet non-prod without override gives Ripple testnet issuer', () => {
-    setEnv('URSA_TESTNET_RLUSD_ISSUER', undefined);
-    setEnv('XRPL_NETWORK', 'testnet');
-    setEnv('VERCEL_ENV', undefined);
-    expect(effectiveRlusdIssuer()).toBe(RLUSD_TESTNET_ISSUER);
-  });
-
-  it('testnet non-prod with override gives the labeled test issuer', () => {
+  it('override with VERCEL_ENV unset fails closed even on testnet', () => {
     setEnv('URSA_TESTNET_RLUSD_ISSUER', OVERRIDE);
     setEnv('XRPL_NETWORK', 'testnet');
     setEnv('VERCEL_ENV', undefined);
+    expect(effectiveRlusdIssuer()).toBe(RLUSD_ISSUER);
+  });
+
+  it('override with empty VERCEL_ENV fails closed even on testnet', () => {
+    setEnv('URSA_TESTNET_RLUSD_ISSUER', OVERRIDE);
+    setEnv('XRPL_NETWORK', 'testnet');
+    setEnv('VERCEL_ENV', '');
+    expect(effectiveRlusdIssuer()).toBe(RLUSD_ISSUER);
+  });
+
+  it('testnet + development without override gives Ripple testnet issuer', () => {
+    setEnv('URSA_TESTNET_RLUSD_ISSUER', undefined);
+    setEnv('XRPL_NETWORK', 'testnet');
+    setEnv('VERCEL_ENV', 'development');
+    expect(effectiveRlusdIssuer()).toBe(RLUSD_TESTNET_ISSUER);
+  });
+
+  it('testnet + preview with override gives the labeled test issuer', () => {
+    setEnv('URSA_TESTNET_RLUSD_ISSUER', OVERRIDE);
+    setEnv('XRPL_NETWORK', 'testnet');
+    setEnv('VERCEL_ENV', 'preview');
     expect(effectiveRlusdIssuer()).toBe(OVERRIDE);
   });
 
-  it('invalid override on testnet falls back to Ripple testnet issuer', () => {
+  it('invalid override on gated testnet falls back to Ripple testnet issuer', () => {
     setEnv('URSA_TESTNET_RLUSD_ISSUER', 'not-an-address');
     setEnv('XRPL_NETWORK', 'testnet');
-    setEnv('VERCEL_ENV', undefined);
+    setEnv('VERCEL_ENV', 'development');
     expect(effectiveRlusdIssuer()).toBe(RLUSD_TESTNET_ISSUER);
   });
 });

@@ -109,9 +109,9 @@ describe('agent tag-scan (Batch 2)', () => {
     inv.noUpdate = false;
     inv.lastPayer = null;
     process.env.XRPL_NETWORK = 'testnet';
+    process.env.VERCEL_ENV = 'development';
     process.env.X402_ENABLED = 'true';
     process.env.X402_PILOT_WALLETS = OWNER;
-    delete process.env.VERCEL_ENV;
     delete process.env.URSA_TESTNET_RLUSD_ISSUER;
   });
 
