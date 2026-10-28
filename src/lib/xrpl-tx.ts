@@ -11,7 +11,7 @@ export async function fetchLedgerTx(txid: string, fetchImpl: typeof fetch = fetc
   try {
     const res = await fetchImpl(serverXrplNetwork().rpcUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'User-Agent': 'UrsaInvoice/1.0' },
       body: JSON.stringify({ method: 'tx', params: [{ transaction: txid, binary: false, api_version: 1 }] }),
       signal: AbortSignal.timeout(6000),
       cache: 'no-store',
@@ -40,7 +40,7 @@ export async function fetchTaggedPayments(
   try {
     const res = await fetchImpl(serverXrplNetwork().rpcUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'User-Agent': 'UrsaInvoice/1.0' },
       body: JSON.stringify({
         method: 'account_tx',
         params: [{ account, ledger_index_min: -1, ledger_index_max: -1, limit, forward: false, binary: false, api_version: 1 }],
