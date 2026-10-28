@@ -23,24 +23,37 @@ function CopyButton({ value, label }: { value: string; label: string }) {
   );
 }
 
-/** Automatic checks: on open, then every minute while the tab is visible, up to 20 minutes
- * (well inside the server's 20 checks / 10 min per IP + invoice). The button stays for impatient payers. */
-export const AUTO_CHECK_MS = 60_000;
-export const AUTO_CHECK_MAX = 20;
+/** Automatic checks: on open, then about every 10s while the tab is visible, up to 15 times
+ * (~2.5 min). Capped so auto traffic stays ≤ PAY_CHECK_LIMIT.max − 5 and the manual
+ * "Check for payment" button is never locked out (20 / 600s per IP+invoice). */
+export const AUTO_CHECK_MS = 10_000;
+export const AUTO_CHECK_MAX = 15;
 
 export type CheckReply = { paid?: boolean; reason?: string; shortfall?: { asset: string; received: string; receivedUsd: number; shortUsd: number; price?: number } };
-/** Payer-facing message for a not-yet-paid result. */
-export function checkMessage(d: CheckReply): string {
+/** Payer-facing message for a not-yet-paid result.
+ * `autoChecking: false` after the auto-check cap — do not claim the page keeps checking. */
+export function checkMessage(d: CheckReply, opts?: { autoChecking?: boolean }): string {
+  const auto = opts?.autoChecking !== false;
+  const keep = auto
+    ? 'this page keeps checking automatically.'
+    : 'Press Check for payment to look again.';
+  const keepThin = auto
+    ? 'this page keeps checking.'
+    : 'Press Check for payment to look again.';
   const s = d.shortfall;
   if (d.reason === 'underpaid' && s) {
     const what = s.asset === 'XRP' ? `${s.received} XRP (worth $${s.receivedUsd.toFixed(2)} at the on-ledger price${s.price ? ` of $${s.price.toFixed(4)}` : ''} when it was validated)` : `${s.received} RLUSD`;
     return `Received ${what}, short $${s.shortUsd.toFixed(2)}. Underpayments aren't counted as paid; contact the invoice sender to settle the difference.`;
   }
   if (d.reason === 'underpaid') return 'A payment with this tag was found, but it is less than the amount due.';
-  if (d.reason && /too thin/.test(d.reason)) return 'An XRP payment with this tag was found. The XRP market was too thin at that moment to value it automatically yet; this page keeps checking. For a fixed amount, pay in RLUSD (recommended).';
-  if (d.reason && /ledger price/.test(d.reason)) return 'An XRP payment with this tag was found. Its value is being checked against the XRP Ledger price; this page keeps checking automatically.';
+  if (d.reason && /too thin/.test(d.reason)) {
+    return `An XRP payment with this tag was found. The XRP market was too thin at that moment to value it automatically yet; ${keepThin} For a fixed amount, pay in RLUSD (recommended).`;
+  }
+  if (d.reason && /ledger price/.test(d.reason)) {
+    return `An XRP payment with this tag was found. Its value is being checked against the XRP Ledger price; ${keep}`;
+  }
   if (d.reason === 'only RLUSD or XRP payments are accepted') return 'A payment with this tag was found, but only RLUSD or XRP payments are accepted.';
-  return 'No matching payment found yet. Exchanges can take a few minutes; this page keeps checking automatically.';
+  return `No matching payment found yet. Exchanges can take a few minutes; ${keep}`;
 }
 
 /**
@@ -69,6 +82,8 @@ export default function ExchangePayBox({
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const doneRef = useRef(false);
+  /** False after AUTO_CHECK_MAX so pending copy stops claiming the page keeps checking. */
+  const autoCheckingRef = useRef(autoCheck !== false);
   // Callers pass inline callbacks; keep the latest in a ref so the auto-check timer isn't reset on re-render.
   const onPaidRef = useRef(onPaid);
   onPaidRef.current = onPaid;
@@ -92,7 +107,7 @@ export default function ExchangePayBox({
         const p = d.payer === 'agent' || d.payer === 'human' ? d.payer : null;
         onPaidRef.current?.(p);
       } else if (res.ok) {
-        setMsg(checkMessage(d));
+        setMsg(checkMessage(d, { autoChecking: autoCheckingRef.current }));
       } else {
         if (res.status === 404 || res.status === 409) doneRef.current = true; // not payable: stop auto checks
         if (!auto || res.status !== 429) setMsg(res.status === 429 ? 'Too many checks. Try again in a few minutes.' : d.error || 'Could not check right now.');
@@ -106,11 +121,13 @@ export default function ExchangePayBox({
 
   useEffect(() => {
     if (!token || !destinationTag || !receiver || autoCheck === false) return;
+    autoCheckingRef.current = true;
     let n = 0;
     const tick = () => {
       if (doneRef.current || n >= AUTO_CHECK_MAX) return;
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       n += 1;
+      if (n >= AUTO_CHECK_MAX) autoCheckingRef.current = false;
       void check(true);
     };
     tick();

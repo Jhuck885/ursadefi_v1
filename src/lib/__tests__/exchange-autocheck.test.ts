@@ -5,6 +5,9 @@ import { PAY_CHECK_LIMIT } from '../auth-store';
 
 describe('pay page automatic tag check', () => {
   it('auto checks stay inside the server rate limit (leaving room for the button)', () => {
+    // Batch 2: ~every 10s, cap 15 → min(ceil(600s/10s)+1, 15) = 15 ≤ max−5 = 15
+    expect(AUTO_CHECK_MS).toBe(10_000);
+    expect(AUTO_CHECK_MAX).toBe(15);
     const perWindow = Math.ceil((PAY_CHECK_LIMIT.windowSec * 1000) / AUTO_CHECK_MS) + 1;
     expect(Math.min(perWindow, AUTO_CHECK_MAX)).toBeLessThanOrEqual(PAY_CHECK_LIMIT.max - 5);
   });
@@ -20,5 +23,23 @@ describe('pay page automatic tag check', () => {
   });
   it('thin market: pending, keeps checking, recommends RLUSD', () => {
     expect(checkMessage({ reason: 'XRP payment found; the XRP market was too thin at that moment to value it automatically, will retry' })).toMatch(/keeps checking.*RLUSD \(recommended\)/);
+  });
+  it('after auto-check cap: tell them to press Check for payment (no forever claim)', () => {
+    const none = checkMessage({ reason: 'no payment with this destination tag yet' }, { autoChecking: false });
+    expect(none).toMatch(/Press Check for payment to look again/);
+    expect(none).not.toMatch(/keeps checking/);
+    const price = checkMessage(
+      { reason: 'XRP payment found; its ledger price is not available yet, will retry' },
+      { autoChecking: false },
+    );
+    expect(price).toMatch(/Press Check for payment to look again/);
+    expect(price).not.toMatch(/keeps checking/);
+    const thin = checkMessage(
+      { reason: 'XRP payment found; the XRP market was too thin at that moment to value it automatically, will retry' },
+      { autoChecking: false },
+    );
+    expect(thin).toMatch(/Press Check for payment to look again/);
+    expect(thin).toMatch(/RLUSD \(recommended\)/);
+    expect(thin).not.toMatch(/keeps checking/);
   });
 });
