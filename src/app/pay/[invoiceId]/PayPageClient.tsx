@@ -180,6 +180,7 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
               receiver={view.receiver}
               destinationTag={view.destinationTag}
               amountUsd={view.total}
+              xrpAvailable={view.xrpAvailable === true}
               onPaid={(payer) => {
                 setPaid(true);
                 const paidBy = payer === 'agent' || payer === 'human' ? payer : 'human';

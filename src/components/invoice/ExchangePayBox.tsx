@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { XAMAN_NO_TAG_NOTE, EXCHANGE_NO_TAG_NOTE, EXCHANGE_STEPS, EXCHANGE_STEPS_TITLE, EXCHANGE_TAG_HINT, EXCHANGE_TAG_LABEL, EXCHANGE_RLUSD_NOTE, STAY_SAFE_TITLE, STAY_SAFE_TIPS } from '@/lib/exchange-copy';
+import { XAMAN_NO_TAG_NOTE, EXCHANGE_NO_TAG_NOTE, EXCHANGE_STEPS_TITLE, EXCHANGE_TAG_HINT, EXCHANGE_TAG_LABEL, STAY_SAFE_TITLE, STAY_SAFE_TIPS, exchangeStepsFor, exchangeRlusdNoteFor } from '@/lib/exchange-copy';
 
 function CopyButton({ value, label }: { value: string; label: string }) {
   const [done, setDone] = useState(false);
@@ -68,17 +68,23 @@ export default function ExchangePayBox({
   amountUsd,
   onPaid,
   autoCheck = true,
+  /** When false (XRP quote refused), exchange steps/note are RLUSD-only. Default true keeps XRP copy (owner card / normal pay). */
+  xrpAvailable = true,
 }: {
   invoiceId: string;
   token: string | null | undefined;
   receiver: string;
   destinationTag: number | null | undefined;
-  /** Invoice total; exchange payments are RLUSD only (1 RLUSD = 1 USD). */
+  /** Invoice total in USD; exchange instructions quote RLUSD 1:1 (and XRP when offered). */
   amountUsd: number | null | undefined;
   onPaid?: (payer?: 'agent' | 'human' | null) => void;
   /** Check the ledger automatically while open (default on). */
   autoCheck?: boolean;
+  xrpAvailable?: boolean;
 }) {
+  const offerXrp = xrpAvailable === true;
+  const steps = exchangeStepsFor(offerXrp);
+  const rlusdNote = exchangeRlusdNoteFor(offerXrp);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const doneRef = useRef(false);
@@ -158,7 +164,7 @@ export default function ExchangePayBox({
       <div>
         <div className="text-xs font-semibold text-[var(--text-primary)]">{EXCHANGE_STEPS_TITLE}</div>
         <ol className="list-decimal pl-5 text-xs text-[var(--text-secondary)] space-y-0.5 mt-1">
-          {EXCHANGE_STEPS.map((s) => <li key={s}>{s}</li>)}
+          {steps.map((s) => <li key={s}>{s}</li>)}
         </ol>
         <p className="text-xs text-amber-500 mt-1">{EXCHANGE_NO_TAG_NOTE}</p>
       </div>
@@ -169,8 +175,8 @@ export default function ExchangePayBox({
         </ul>
       </div>
       <p className="text-xs text-[var(--text-muted)]">
-        {EXCHANGE_RLUSD_NOTE}
-        {amountUsd ? <> Amount: <span className="font-mono">{amountUsd.toFixed(2)} RLUSD</span><CopyButton value={amountUsd.toFixed(2)} label="amount" />.</> : null}
+        {rlusdNote}
+        {amountUsd ? <> Amount: <span className="font-mono">{amountUsd.toFixed(2)} RLUSD</span><CopyButton value={amountUsd.toFixed(2)} label="amount" /></> : null}
       </p>
       {token && (
         <button

@@ -25,3 +25,25 @@ export const STAY_SAFE_TIPS = [
   "Copy the address and tag only from this invoice, never from your transaction history. Scammers send tiny look-alike payments hoping you'll copy their address.",
   'If your exchange saves withdrawal addresses, check that the destination tag matches this invoice before you send. A saved address may keep an older tag.',
 ] as const;
+
+/** Exchange steps when XRP quote is refused (pay-page fallback): RLUSD only. */
+export const EXCHANGE_STEPS_RLUSD_ONLY = [
+  'Choose Withdraw / Send RLUSD on the XRP Ledger (XRPL) network.',
+  'Paste the receiving address exactly.',
+  'Enter the Destination Tag exactly as shown.',
+  'Send at least the RLUSD amount shown.',
+] as const;
+
+/** Closing note when XRP is not offered on the pay page. No XRP acceptance sentence. */
+export const EXCHANGE_RLUSD_NOTE_ONLY =
+  "Send at least the amount shown in RLUSD to this address with the destination tag. Payments are matched automatically. Less than the amount due isn't counted as paid; paying more is accepted.";
+
+/** Pick exchange steps/note for the pay box. `offerXrp === false` → RLUSD-only (quote refused). */
+export function exchangeStepsFor(offerXrp: boolean): readonly string[] {
+  return offerXrp ? EXCHANGE_STEPS : EXCHANGE_STEPS_RLUSD_ONLY;
+}
+
+export function exchangeRlusdNoteFor(offerXrp: boolean): string {
+  return offerXrp ? EXCHANGE_RLUSD_NOTE : EXCHANGE_RLUSD_NOTE_ONLY;
+}
+
