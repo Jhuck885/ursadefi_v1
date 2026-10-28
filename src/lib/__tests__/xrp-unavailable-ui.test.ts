@@ -13,11 +13,14 @@ describe('pay page RLUSD-only when XRP quote refused', () => {
   it('shows only RLUSD and the plain fallback line when xrpAvailable is false', () => {
     expect(btn).toContain('XRP_UNAVAILABLE_MESSAGE');
     expect(btn).toContain('data-testid="xrp-unavailable"');
-    expect(btn).toMatch(/offerXrp \? SETTLEMENT_ASSETS : \['RLUSD'\]/);
     expect(btn).toMatch(/\{XRP_UNAVAILABLE_MESSAGE\}/);
     expect(XRP_UNAVAILABLE_MESSAGE).toBe(
       "XRP isn't available for this invoice right now. Pay in RLUSD.",
     );
+    // Should: static RLUSD label (no single-option dropdown) when XRP unavailable
+    expect(btn).toContain('data-testid="pay-asset-label"');
+    expect(btn).toMatch(/offerXrp \? \([\s\S]*data-testid="pay-asset"/);
+    expect(btn).toMatch(/: \(\s*<span[\s\S]*data-testid="pay-asset-label"/);
   });
 
   it('PayPageClient passes xrpAvailable from the pay invoice API (fail closed)', () => {

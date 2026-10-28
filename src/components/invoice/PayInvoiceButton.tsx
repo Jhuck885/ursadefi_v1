@@ -148,18 +148,27 @@ export default function PayInvoiceButton({ invoice, onPaid, xrpAvailable }: Prop
           {XRP_UNAVAILABLE_MESSAGE}
         </p>
       )}
-      <select
-        value={offerXrp ? assetId : 'RLUSD'}
-        onChange={(e) => setAssetId(e.target.value as AssetId)}
-        className="text-xs bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-full px-3 py-1.5"
-        data-testid="pay-asset"
-      >
-        {assets.map((id) => (
-          <option key={id} value={id}>
-            {getAsset(id).symbol}
-          </option>
-        ))}
-      </select>
+      {offerXrp ? (
+        <select
+          value={assetId}
+          onChange={(e) => setAssetId(e.target.value as AssetId)}
+          className="text-xs bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-full px-3 py-1.5"
+          data-testid="pay-asset"
+        >
+          {assets.map((id) => (
+            <option key={id} value={id}>
+              {getAsset(id).symbol}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <span
+          className="text-xs bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-full px-3 py-1.5"
+          data-testid="pay-asset-label"
+        >
+          RLUSD
+        </span>
+      )}
       <button
         type="button"
         onClick={pay}
