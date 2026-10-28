@@ -62,7 +62,7 @@ export default function ExchangePayBox({
   destinationTag: number | null | undefined;
   /** Invoice total; exchange payments are RLUSD only (1 RLUSD = 1 USD). */
   amountUsd: number | null | undefined;
-  onPaid?: () => void;
+  onPaid?: (payer?: 'agent' | 'human' | null) => void;
   /** Check the ledger automatically while open (default on). */
   autoCheck?: boolean;
 }) {
@@ -89,7 +89,8 @@ export default function ExchangePayBox({
       if (res.ok && d.paid) {
         doneRef.current = true;
         setMsg('Payment found and verified on the XRP Ledger. This invoice is paid.');
-        onPaidRef.current?.();
+        const p = d.payer === 'agent' || d.payer === 'human' ? d.payer : null;
+        onPaidRef.current?.(p);
       } else if (res.ok) {
         setMsg(checkMessage(d));
       } else {
@@ -160,11 +161,12 @@ export default function ExchangePayBox({
           onClick={() => check(false)}
           disabled={busy}
           className="px-4 py-1.5 text-xs font-medium border border-[var(--border-color)] hover:bg-[var(--bg-secondary)] rounded-full transition disabled:opacity-50"
+          data-testid="check-payment"
         >
           {busy ? 'Checking…' : 'Check for payment'}
         </button>
       )}
-      {msg && <p className="text-xs text-[var(--text-secondary)]">{msg}</p>}
+      {msg && <p className="text-xs text-[var(--text-secondary)]" data-testid="check-msg">{msg}</p>}
     </div>
   );
 }

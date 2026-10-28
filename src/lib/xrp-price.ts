@@ -2,6 +2,11 @@ import 'server-only';
 import { serverXrplNetwork } from './xrpl-network';
 import { RLUSD_CURRENCY_HEX, RLUSD_ISSUER } from './stablecoins';
 import { PRICE_LIMITS, evaluateReadings, parseAmm, parseBook, type PriceVerdict, type Reading } from './xrpl-price-core';
+import {
+  assessXrpQuote,
+  marketFromLiquidity,
+  type XrpQuoteRefusal,
+} from './invoice-xrp-quote';
 
 /**
  * XRP/USD from the XRP Ledger (XRP/RLUSD AMM + order book), validated ledgers only, mainnet only.
@@ -116,6 +121,50 @@ export async function getXrpUsd(fetchImpl: typeof fetch = fetch): Promise<number
   const v = await getXrpPriceVerdict(fetchImpl);
   if (!v.ok) console.warn('xrpl price refused:', v.reason);
   return v.ok ? v.price : null;
+}
+
+/**
+ * Invoice-sized XRP quote gate. Runs the same ledger reads as getXrpPriceVerdict, then refuses
+ * when (a) no AMM/book, (b) depth < N× invoice, or (c) spread/slippage too wide. Any RPC throw
+ * → rpc_error (fail closed).
+ */
+export async function getXrpQuoteEligibility(
+  invoiceUsd: number,
+  fetchImpl: typeof fetch = fetch,
+  now = Date.now(),
+): Promise<{ ok: true; price: number } | { ok: false; reason: XrpQuoteRefusal }> {
+  if (!(invoiceUsd > 0) || !Number.isFinite(invoiceUsd)) return { ok: false, reason: 'rpc_error' };
+  try {
+    if (serverXrplNetwork().network !== 'mainnet') return { ok: false, reason: 'no_liquidity' };
+    const rpc = makeRpc(fetchImpl);
+    const v = await rpc('ledger', { ledger_index: 'validated' });
+    const top = Number(v?.ledger_index ?? v?.ledger?.ledger_index);
+    if (v?.validated !== true || !Number.isSafeInteger(top) || top <= 0) {
+      return { ok: false, reason: 'rpc_error' };
+    }
+    const idx = Array.from({ length: PRICE_LIMITS.READINGS }, (_, i) => top - i * PRICE_LIMITS.LEDGER_STEP);
+    const readings = await Promise.all(idx.map((l) => readAt(rpc, l)));
+    const verdict = evaluateReadings(readings, baseline, now);
+    if (!verdict.ok) {
+      const r = verdict.reason;
+      if (/AMM|order book|empty|no AMM|crossed/i.test(r)) return { ok: false, reason: 'no_liquidity' };
+      if (/spread/i.test(r)) return { ok: false, reason: 'spread_too_wide' };
+      if (/depth/i.test(r)) return { ok: false, reason: 'insufficient_depth' };
+      return { ok: false, reason: 'rpc_error' };
+    }
+    const newest = readings[0];
+    const market = marketFromLiquidity(newest.amm, newest.asks, newest.bids, invoiceUsd, PRICE_LIMITS.DEPTH_BAND);
+    market.depthUsd = Math.min(market.depthUsd, verdict.minDepthUsd);
+    const a = assessXrpQuote(invoiceUsd, market);
+    if (!a.ok) return a;
+    cache = { price: verdict.price, at: now };
+    baseline = { price: verdict.price, at: now };
+    last = verdict;
+    return { ok: true, price: verdict.price };
+  } catch (e) {
+    console.warn('xrpl quote eligibility error:', (e as Error)?.message || e);
+    return { ok: false, reason: 'rpc_error' };
+  }
 }
 
 /** Test hook. */

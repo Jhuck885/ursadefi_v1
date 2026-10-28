@@ -131,6 +131,7 @@ export default function InvoicesPage() {
               fee_waived_at: row.fee_waived_at ?? localCopy.fee_waived_at ?? null,
               pay_token: row.pay_token ?? null,
               destination_tag: row.destination_tag ?? null,
+              payer: row.payer === 'agent' || row.payer === 'human' ? row.payer : null,
             } as Invoice;
           });
 

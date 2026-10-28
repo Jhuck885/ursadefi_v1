@@ -63,3 +63,152 @@ export function isLateForQuote(q: InvoiceXrpQuote, validatedAtMs: number | null)
 
 export const XRP_PRICE_WARNING = (min = XRP_QUOTE_WINDOW_MIN) =>
   `XRP's price moves; this amount is locked for ${min} minutes. For a stable amount, pay in RLUSD (recommended).`;
+
+/**
+ * Live XRP quote refusal (pay path). Named constants live here so spread / depth / slippage
+ * policy is one place. Conservative defaults: tighter than the global PRICE_LIMITS spread,
+ * invoice-relative depth, and a hard fill-slippage cap. Fail closed on any RPC / parse error.
+ */
+/** Max (ask − bid) / mid in basis points. 50 bps = 0.5%. */
+export const XRP_QUOTE_MAX_SPREAD_BPS = 50;
+/** Max average-fill slippage vs mid to cover the invoice size, in basis points. 75 bps = 0.75%. */
+export const XRP_QUOTE_MAX_SLIPPAGE_BPS = 75;
+/** Near-mid depth on each side must be at least this multiple of the invoice USD. */
+export const XRP_QUOTE_MIN_DEPTH_MULTIPLE = 5;
+
+export const XRP_UNAVAILABLE_MESSAGE =
+  "XRP isn't available for this invoice right now. Pay in RLUSD.";
+
+export type XrpQuoteRefusal =
+  | 'no_liquidity'
+  | 'insufficient_depth'
+  | 'spread_too_wide'
+  | 'slippage_too_wide'
+  | 'rpc_error';
+
+/** Market snapshot used to decide whether we will lock an XRP quote for this invoice. */
+export type XrpQuoteMarket = {
+  hasAmm: boolean;
+  hasBook: boolean;
+  /** RLUSD per XRP mid. */
+  mid: number;
+  spreadBps: number;
+  /** Thinner-side USD depth near mid (book + AMM). */
+  depthUsd: number;
+  /** Slippage (bps) to buy enough XRP to cover invoiceUsd; Infinity if the book/pool cannot fill. */
+  fillSlippageBps: number;
+};
+
+export type XrpQuoteAssessment = { ok: true } | { ok: false; reason: XrpQuoteRefusal };
+
+/**
+ * Refuse to price XRP for this invoice when (a) no AMM or book liquidity, (b) depth at the
+ * invoice size is too small, or (c) spread / slippage is too wide. `market === null` or
+ * `rpcError` → fail closed.
+ */
+export function assessXrpQuote(
+  invoiceUsd: number,
+  market: XrpQuoteMarket | null,
+  rpcError = false,
+): XrpQuoteAssessment {
+  if (rpcError || market === null) return { ok: false, reason: 'rpc_error' };
+  if (!(invoiceUsd > 0) || !Number.isFinite(invoiceUsd)) return { ok: false, reason: 'rpc_error' };
+  // (a) need both an AMM pool and an order book
+  if (!market.hasAmm || !market.hasBook) return { ok: false, reason: 'no_liquidity' };
+  if (!(market.mid > 0) || !Number.isFinite(market.mid)) return { ok: false, reason: 'no_liquidity' };
+  if (!Number.isFinite(market.spreadBps) || !Number.isFinite(market.depthUsd)) {
+    return { ok: false, reason: 'no_liquidity' };
+  }
+  // (c) spread
+  if (market.spreadBps > XRP_QUOTE_MAX_SPREAD_BPS) return { ok: false, reason: 'spread_too_wide' };
+  // (b) depth must cover N × invoice (filling the invoice must not exhaust the book/pool)
+  if (market.depthUsd < invoiceUsd * XRP_QUOTE_MIN_DEPTH_MULTIPLE) {
+    return { ok: false, reason: 'insufficient_depth' };
+  }
+  // (c) slippage / cannot fill
+  if (!Number.isFinite(market.fillSlippageBps) || market.fillSlippageBps > XRP_QUOTE_MAX_SLIPPAGE_BPS) {
+    return { ok: false, reason: 'slippage_too_wide' };
+  }
+  return { ok: true };
+}
+
+/**
+ * Walk ask levels (price ascending, `usd` = RLUSD notional) to cover `invoiceUsd`.
+ * Returns VWAP slippage vs mid in bps, or Infinity if the book cannot fill (exhausts).
+ */
+export function fillSlippageBps(
+  asks: { price: number; usd: number }[],
+  mid: number,
+  invoiceUsd: number,
+): number {
+  if (!(mid > 0) || !(invoiceUsd > 0) || !Number.isFinite(mid) || !Number.isFinite(invoiceUsd)) {
+    return Number.POSITIVE_INFINITY;
+  }
+  let left = invoiceUsd;
+  let notional = 0;
+  let pxUsd = 0;
+  for (const lvl of asks) {
+    if (!(lvl.price > 0) || !(lvl.usd > 0)) continue;
+    const take = Math.min(left, lvl.usd);
+    notional += take;
+    pxUsd += lvl.price * take;
+    left -= take;
+    if (left <= 1e-9) break;
+  }
+  if (left > 1e-6 || notional <= 0) return Number.POSITIVE_INFINITY;
+  const vwap = pxUsd / notional;
+  return ((vwap - mid) / mid) * 10_000;
+}
+
+/**
+ * Build a quote-market snapshot from AMM + book levels (pure; unit-tested).
+ * `depthBand` is the fraction around mid used for near-mid depth (same idea as PRICE_LIMITS.DEPTH_BAND).
+ */
+export function marketFromLiquidity(
+  amm: { xrp: number; rlusd: number } | null,
+  asks: { price: number; usd: number }[],
+  bids: { price: number; usd: number }[],
+  invoiceUsd: number,
+  depthBand = 0.02,
+): XrpQuoteMarket {
+  const hasAmm = !!(amm && amm.xrp > 0 && amm.rlusd > 0);
+  const ask0 = asks[0]?.price;
+  const bid0 = bids[0]?.price;
+  const hasBook = !!(ask0 && bid0 && ask0 > 0 && bid0 > 0);
+  if (!hasBook) {
+    return {
+      hasAmm,
+      hasBook: false,
+      mid: 0,
+      spreadBps: Number.POSITIVE_INFINITY,
+      depthUsd: 0,
+      fillSlippageBps: Number.POSITIVE_INFINITY,
+    };
+  }
+  const mid = (ask0! + bid0!) / 2;
+  const spreadBps = ((ask0! - bid0!) / mid) * 10_000;
+  // Near-mid book depth + constant-product AMM band depth (same formula as ammDepthUsd).
+  let ammUp = 0;
+  let ammDown = 0;
+  if (hasAmm && amm) {
+    ammUp = amm.rlusd * (Math.sqrt(1 + depthBand) - 1);
+    ammDown = amm.rlusd * (1 - Math.sqrt(1 - depthBand));
+  }
+  const askDepth =
+    ammUp + asks.filter((l) => l.price <= mid * (1 + depthBand)).reduce((s, l) => s + l.usd, 0);
+  const bidDepth =
+    ammDown + bids.filter((l) => l.price >= mid * (1 - depthBand)).reduce((s, l) => s + l.usd, 0);
+  const depthUsd = Math.min(askDepth, bidDepth);
+  // Fill walks asks; fold in AMM up-band as a synthetic top-of-book level at mid*(1+band/2).
+  const fillAsks = hasAmm && ammUp > 0
+    ? [{ price: mid * (1 + depthBand / 2), usd: ammUp }, ...asks]
+    : asks;
+  return {
+    hasAmm,
+    hasBook: true,
+    mid,
+    spreadBps,
+    depthUsd,
+    fillSlippageBps: fillSlippageBps(fillAsks, mid, invoiceUsd),
+  };
+}

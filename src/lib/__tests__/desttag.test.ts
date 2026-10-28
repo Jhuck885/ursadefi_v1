@@ -1,15 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('server-only', () => ({}));
-const inv = vi.hoisted(() => ({ row: null as any, marked: [] as string[], clash: false, recorded: undefined as string | null | undefined, noUpdate: false }));
+const inv = vi.hoisted(() => ({ row: null as any, marked: [] as string[], clash: false, recorded: undefined as string | null | undefined, noUpdate: false, lastPayer: null as string | null }));
 vi.mock('../dal/invoices', () => ({
   getPayableInvoice: async (id: string, tok: string) => {
     if (tok !== 'TOK' || !inv.row || id !== inv.row.id) { const { DalError } = await import('../dal/core'); throw new DalError(404, 'Invoice not found'); }
     return inv.row;
   },
-  markInvoicePaidVerified: async (_id: string, txid: string) => {
+  markInvoicePaidVerified: async (_id: string, txid: string, _payer?: string | null) => {
     if (inv.clash) { inv.clash = false; const { DalError } = await import('../dal/core'); throw new DalError(409, 'used'); }
-    if (inv.noUpdate) return false; inv.marked.push(txid); return true;
+    if (inv.noUpdate) return false; inv.marked.push(txid); inv.lastPayer = _payer ?? null; return true;
   },
+  getPaymentTxHash: async () => inv.recorded ?? inv.marked[inv.marked.length - 1] ?? null,
 }));
 vi.mock('../dal/core', async () => {
   class DalError extends Error { constructor(public status: number, m: string) { super(m); } }
@@ -62,7 +63,7 @@ describe('verifyLedgerTx: DestinationTag match and exchange amount policy', () =
 describe('scanForTaggedPayment (Check for payment)', () => {
   const row = { id: 'INV-X', wallet_address: 'rOwner', receiver: R, status: 'sent', destination_tag: TAG, items: [{ qty: 1, price: 100 }], total: 100.5, created_at: '2026-10-10T17:00:00Z' };
   const deps = (txs: any[] | null) => ({ fetchTaggedPayments: vi.fn(async () => txs), getPaymentTxHash: async () => inv.recorded ?? inv.marked[inv.marked.length - 1] ?? null, getXrpUsdAtLedger: async () => null, claimXrpValuation: async () => true });
-  beforeEach(() => { inv.row = { ...row }; inv.marked = []; inv.clash = false; inv.recorded = undefined; inv.noUpdate = false; });
+  beforeEach(() => { inv.row = { ...row }; inv.marked = []; inv.clash = false; inv.recorded = undefined; inv.noUpdate = false; inv.lastPayer = null; });
 
   it('token-scoped: wrong token is 404, no ledger call', async () => {
     const d = deps([]);
@@ -71,7 +72,7 @@ describe('scanForTaggedPayment (Check for payment)', () => {
   });
   it('finds a validated tagged RLUSD payment (overpaid) and marks it paid', async () => {
     const r = await scanForTaggedPayment('INV-X', 'TOK', deps([tx('120')]));
-    expect(r).toEqual({ paid: true, txid: H('A'), asset: 'RLUSD' });
+    expect(r).toEqual({ paid: true, txid: H('A'), asset: 'RLUSD', payer: 'human' });
     expect(inv.marked).toEqual([H('A')]);
   });
   it('underpaid -> not paid, nothing marked', async () => {
@@ -96,7 +97,7 @@ describe('scanForTaggedPayment (Check for payment)', () => {
 describe('SuperGrok F1-F3', () => {
   const row = { id: 'INV-X', wallet_address: 'rOwner', receiver: R, status: 'sent', destination_tag: TAG, items: [{ qty: 1, price: 100 }], total: 100.5, created_at: '2026-10-10T17:00:00Z' };
   const floor = Date.parse(row.created_at) - 5 * 60_000;
-  beforeEach(() => { inv.row = { ...row }; inv.marked = []; inv.clash = false; inv.recorded = undefined; inv.noUpdate = false; });
+  beforeEach(() => { inv.row = { ...row }; inv.marked = []; inv.clash = false; inv.recorded = undefined; inv.noUpdate = false; inv.lastPayer = null; });
   it('F1: tag-only match before created_at-5min (or unknown time) is refused; memo match unaffected', () => {
     const e = { ...base, destinationTag: TAG, allowOverpay: true, notBeforeMs: floor };
     expect(verifyLedgerTx(tx('120', { at: '2026-10-10T16:50:00Z' }), e)).toMatchObject({ ok: false, reason: 'payment predates invoice' });
@@ -148,7 +149,7 @@ describe('0008 migration', () => {
 
 describe('tag path: XRP valued at the payment ledger price', () => {
   const row = { id: 'INV-X', wallet_address: 'rOwner', receiver: R, status: 'sent', destination_tag: TAG, items: [{ qty: 1, price: 25 }], total: 25.13, created_at: '2026-10-10T17:00:00Z' };
-  beforeEach(() => { inv.row = { ...row }; inv.marked = []; inv.clash = false; inv.recorded = undefined; inv.noUpdate = false; });
+  beforeEach(() => { inv.row = { ...row }; inv.marked = []; inv.clash = false; inv.recorded = undefined; inv.noUpdate = false; inv.lastPayer = null; });
   const run = (txs: any[], price: number | null, seen: number[] = [], o: { depth?: number; claim?: boolean } = {}) =>
     scanForTaggedPayment('INV-X', 'TOK', {
       fetchTaggedPayments: async () => txs,
@@ -168,7 +169,7 @@ describe('tag path: XRP valued at the payment ledger price', () => {
   it('exact XRP at the ledger price is paid; price looked up at the tx\'s own ledger', async () => {
     const seen: number[] = [];
     const r = await run([x('10052000', { ledger: 98_765_432 })], 2.5, seen);
-    expect(r).toMatchObject({ paid: true, asset: 'XRP', price: 2.5 });
+    expect(r).toMatchObject({ paid: true, asset: 'XRP', price: 2.5, payer: 'human' });
     expect(seen).toEqual([98_765_432]);
     expect(inv.marked).toEqual([H('A')]);
   });

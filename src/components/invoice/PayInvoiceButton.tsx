@@ -1,26 +1,38 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Invoice } from '@/types';
 import { getAsset, SETTLEMENT_ASSETS, type AssetId } from '@/lib/stablecoins';
 import { useToast } from '@/components/ui/Toast';
 import { isDemoWallet } from '@/lib/demo';
 import { useWallet } from '@/context/WalletContext';
-import { XRP_PRICE_WARNING } from '@/lib/invoice-xrp-quote';
+import { XRP_PRICE_WARNING, XRP_UNAVAILABLE_MESSAGE } from '@/lib/invoice-xrp-quote';
 
 interface Props {
   invoice: Invoice;
   /** Called once the server has verified the payment (status -> paid_fee_due). */
   onPaid?: () => void;
+  /**
+   * When false, hide XRP (and USDC) and show RLUSD-only with a short fallback line.
+   * Undefined is treated as false (fail closed) so a missing flag never offers a bad XRP quote.
+   */
+  xrpAvailable?: boolean;
 }
 
-export default function PayInvoiceButton({ invoice, onPaid }: Props) {
+export default function PayInvoiceButton({ invoice, onPaid, xrpAvailable }: Props) {
   const { wallet } = useWallet();
   const demo = isDemoWallet(wallet?.address);
   const { success, error, warning, info } = useToast();
   const [busy, setBusy] = useState(false);
   // RLUSD is the default; XRP is opt-in with a locked live quote.
   const [assetId, setAssetId] = useState<AssetId>('RLUSD');
+  // Fail closed: missing/false → RLUSD only (Must: refuse XRP when liquidity/depth/spread fail).
+  const offerXrp = xrpAvailable === true;
+  const assets: AssetId[] = offerXrp ? SETTLEMENT_ASSETS : ['RLUSD'];
+
+  useEffect(() => {
+    if (!offerXrp && assetId !== 'RLUSD') setAssetId('RLUSD');
+  }, [offerXrp, assetId]);
 
   const destination = invoice.receiver || invoice.recipient || '';
 
@@ -30,7 +42,7 @@ export default function PayInvoiceButton({ invoice, onPaid }: Props) {
       const res = await fetch('/api/xaman/enable-trustline', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ assetId }),
+        body: JSON.stringify({ assetId: offerXrp ? assetId : 'RLUSD' }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'TrustSet failed');
@@ -88,10 +100,11 @@ export default function PayInvoiceButton({ invoice, onPaid }: Props) {
       return;
     }
 
+    const payAsset: AssetId = offerXrp ? assetId : 'RLUSD';
     setBusy(true);
     try {
       const check = await fetch(
-        `/api/xrpl/trustline?account=${encodeURIComponent(destination)}&asset=${assetId}`
+        `/api/xrpl/trustline?account=${encodeURIComponent(destination)}&asset=${payAsset}`
       );
       const line = await check.json();
 
@@ -110,7 +123,7 @@ export default function PayInvoiceButton({ invoice, onPaid }: Props) {
           // Server loads amount and destination from the stored invoice.
           invoiceId: invoice.id,
           payToken: invoice.pay_token, // required: unguessable per-invoice token (0005)
-          assetId,
+          assetId: payAsset,
         }),
       });
       const data = await res.json();
@@ -127,15 +140,21 @@ export default function PayInvoiceButton({ invoice, onPaid }: Props) {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {assetId === 'XRP' && (
+      {offerXrp && assetId === 'XRP' && (
         <p className="w-full text-xs text-amber-500" data-testid="xrp-price-warning">{XRP_PRICE_WARNING()}</p>
       )}
+      {!offerXrp && (
+        <p className="w-full text-xs text-[var(--text-secondary)]" data-testid="xrp-unavailable">
+          {XRP_UNAVAILABLE_MESSAGE}
+        </p>
+      )}
       <select
-        value={assetId}
+        value={offerXrp ? assetId : 'RLUSD'}
         onChange={(e) => setAssetId(e.target.value as AssetId)}
         className="text-xs bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-full px-3 py-1.5"
+        data-testid="pay-asset"
       >
-        {SETTLEMENT_ASSETS.map((id) => (
+        {assets.map((id) => (
           <option key={id} value={id}>
             {getAsset(id).symbol}
           </option>
@@ -147,16 +166,16 @@ export default function PayInvoiceButton({ invoice, onPaid }: Props) {
         disabled={busy}
         className="btn-secondary text-xs px-3.5 py-1.5 disabled:opacity-50"
       >
-        {busy ? 'Opening…' : `Pay ${getAsset(assetId).symbol}`}
+        {busy ? 'Opening…' : `Pay ${getAsset(offerXrp ? assetId : 'RLUSD').symbol}`}
       </button>
-      {getAsset(assetId).kind === 'issued' && (
+      {getAsset(offerXrp ? assetId : 'RLUSD').kind === 'issued' && (
         <button
           type="button"
           onClick={enableTrustline}
           disabled={busy}
           className="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] underline"
         >
-          Enable {getAsset(assetId).symbol} on my wallet
+          Enable {getAsset(offerXrp ? assetId : 'RLUSD').symbol} on my wallet
         </button>
       )}
     </div>

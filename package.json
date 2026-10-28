@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "next lint",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "agent-pay": "node scripts/agent-pay.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.8.0",

@@ -8,7 +8,8 @@ import { makeXrpQuote, XRP_QUOTE_WINDOW_MIN, type InvoiceXrpQuote } from '@/lib/
 import { errorStatus } from '@/lib/dal/core';
 import { assertSameOrigin } from '@/lib/session';
 import { AuthStoreUnavailable, clientIp, consumeAttempt, hasRecentKey, markKey } from '@/lib/auth-store';
-import { getXrpUsd } from '@/lib/xrp-price';
+import { getXrpQuoteEligibility } from '@/lib/xrp-price';
+import { XRP_UNAVAILABLE_MESSAGE } from '@/lib/invoice-xrp-quote';
 
 
 /**
@@ -64,10 +65,23 @@ export async function POST(request: NextRequest) {
     let xrpQuote: InvoiceXrpQuote | null = null;
     if (asset.id === 'XRP') {
       // Live quote locked for XRP_QUOTE_WINDOW_MIN: exact drops from the stored total, rounded up.
+      // Refuse (RLUSD-only) when liquidity / depth / spread / slippage fail — fail closed on RPC error.
       const a = checkAmounts(row);
       if (!a.ok) return NextResponse.json({ error: a.error }, { status: 400 });
-      xrpQuote = makeXrpQuote(invoiceId, a.totalCents, await getXrpUsd());
-      if (!xrpQuote) return NextResponse.json({ error: 'XRP price unavailable right now. Pay in RLUSD, or try again shortly.' }, { status: 409 });
+      const elig = await getXrpQuoteEligibility(quote.total);
+      if (!elig.ok) {
+        return NextResponse.json(
+          { error: XRP_UNAVAILABLE_MESSAGE, xrpAvailable: false, reason: elig.reason },
+          { status: 409 },
+        );
+      }
+      xrpQuote = makeXrpQuote(invoiceId, a.totalCents, elig.price);
+      if (!xrpQuote) {
+        return NextResponse.json(
+          { error: XRP_UNAVAILABLE_MESSAGE, xrpAvailable: false, reason: 'rpc_error' },
+          { status: 409 },
+        );
+      }
       amount = xrpQuote.drops / 1e6;
     }
 

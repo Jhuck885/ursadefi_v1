@@ -46,6 +46,8 @@ export interface Invoice {
   fee_waived_at?: string | null;
   /** How the client settled */
   settlement_rail?: SettlementRail;
+  /** 0012: 'agent' | 'human' when server-verified */
+  payer?: 'agent' | 'human' | null;
   created_at?: string;
   user_id?: string;
   status?: string;

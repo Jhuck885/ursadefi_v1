@@ -1,4 +1,4 @@
-// TODO(xrpl-network): issuers below are MAINNET. Testnet issuers are not configured; see src/lib/xrpl-network.ts.
+// Testnet RLUSD issuer: RLUSD_TESTNET_ISSUER (effectiveRlusdIssuer picks it on testnet non-prod).
 /**
  * XRPL settlement assets for UrsaDeFi invoices.
  * Native XRP plus issued stablecoins (trustline required).
@@ -22,8 +22,14 @@ export interface IssuedAsset {
 // NOTE(review 2026-10-07): issuer addresses below match Ripple's RLUSD and Circle's USDC
 // documentation. The "NYDFS-regulated" wording in ASSETS.RLUSD.notes was not verified.
 
-/** Ripple USD — official XRPL issuer */
+/** Ripple USD — official XRPL mainnet issuer */
 export const RLUSD_ISSUER = 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De';
+/**
+ * Ripple USD — official XRPL testnet issuer (Ripple docs / tryrlusd).
+ * Used as the default when XRPL_NETWORK=testnet and VERCEL_ENV != production.
+ * Override with URSA_TESTNET_RLUSD_ISSUER for a clearly labeled local test issuer.
+ */
+export const RLUSD_TESTNET_ISSUER = 'rQhWct2fv4Vc4KRjRgMrxa8xPN9Zx9iLKV';
 export const RLUSD_CURRENCY_HEX = '524C555344000000000000000000000000000000';
 
 /** Circle USDC — official XRPL issuer */
