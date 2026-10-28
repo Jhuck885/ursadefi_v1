@@ -26,6 +26,8 @@ type View = {
   issuerLogo?: string | null;
   paidBy?: 'agent' | 'human' | null;
   network?: 'mainnet' | 'testnet';
+  /** False when XRP quote is refused (liquidity/depth/spread); UI is RLUSD-only. */
+  xrpAvailable?: boolean;
 };
 
 const usd = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? '—' : `$${n.toFixed(2)}`);
@@ -93,8 +95,8 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
   return (
     <main className="max-w-xl mx-auto px-4 py-10">
       <h1 className="text-2xl font-semibold mb-1">Pay invoice</h1>
-      <p className="text-xs text-[var(--text-muted)] mb-2 break-all">{invoiceId}</p>
-      <p className="text-xs text-[var(--text-muted)] mb-6">
+      <p className="text-xs text-[var(--text-muted)] mb-2 [overflow-wrap:anywhere]">{invoiceId}</p>
+      <p className="text-xs text-[var(--text-muted)] mb-6 break-normal [overflow-wrap:normal] [word-break:normal]">
         This link is private. Don&apos;t share or post it: anyone with it can view and pay this invoice.
       </p>
 
@@ -108,12 +110,12 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
               // eslint-disable-next-line @next/next/no-img-element
               <img src={view.issuerLogo} alt={`${view.payee || 'Issuer'} logo`} className="block h-auto w-auto max-h-16 max-w-[220px] object-contain" />
             ) : (
-              <div className="text-lg font-bold">{view.payee || 'Ursa Invoice user'}</div>
+              <div className="text-lg font-bold">{view.payee || 'Seller'}</div>
             )}
           </div>
           <div className="flex justify-between text-sm">
             <span className="text-[var(--text-secondary)]">From</span>
-            <span>{view.payee || 'Ursa Invoice user'}</span>
+            <span>{view.payee || 'Seller'}</span>
           </div>
           {view.dueDate && (
             <div className="flex justify-between text-sm">
@@ -165,7 +167,7 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
             </p>
           )}
           {view.payable && !paid && invoiceForButton ? (
-            <PayInvoiceButton invoice={invoiceForButton} onPaid={() => setPaid(true)} />
+            <PayInvoiceButton invoice={invoiceForButton} onPaid={() => setPaid(true)} xrpAvailable={view.xrpAvailable === true} />
           ) : (
             !paid && view.paidBy !== 'agent' && (
               <p className="text-sm text-[var(--text-muted)]">This invoice is not open for payment.</p>
@@ -177,7 +179,8 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
               token={token}
               receiver={view.receiver}
               destinationTag={view.destinationTag}
-              xrpAmount={view.xrpAmount}
+              amountUsd={view.total}
+              xrpAvailable={view.xrpAvailable === true}
               onPaid={(payer) => {
                 setPaid(true);
                 const paidBy = payer === 'agent' || payer === 'human' ? payer : 'human';

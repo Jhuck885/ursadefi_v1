@@ -9,10 +9,9 @@ import { useWallet } from '@/context/WalletContext';
 import { isDemoWallet } from '@/lib/demo';
 import { PLATFORM_FEE_PERCENT_LABEL } from '@/lib/constants';
 
-type Quote = { usd: number; change24h: number | null; eur: number | null; jpy: number | null } | null;
-type Quotes = { xrp: Quote; btc: Quote; stale?: boolean; asOf?: number } | null;
+type Quotes = { xrp: { usd: number } | null } | null;
 
-/** One shared poll of our own /api/quotes/crypto (server-side CoinGecko, cached) for all cards. */
+/** One shared poll of our own /api/quotes/crypto (XRPL on-ledger price, cached) for the cards. */
 let shared: { at: number; p: Promise<Quotes> } | null = null;
 function loadQuotes(): Promise<Quotes> {
   if (shared && Date.now() - shared.at < 30_000) return shared.p;
@@ -28,7 +27,7 @@ function useQuotes() {
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     let live = true;
-    const run = () => loadQuotes().then((v) => { if (live) { if (v) setQ(v); setLoading(false); } });
+    const run = () => loadQuotes().then((v) => { if (live) { setQ(v); setLoading(false); } });
     run();
     const id = setInterval(run, 60000);
     return () => { live = false; clearInterval(id); };
@@ -36,182 +35,46 @@ function useQuotes() {
   return { q, loading };
 }
 
-const PriceCard = ({ coin, label }: { coin: 'xrp' | 'btc'; label: string }) => {
+/** XRP/USD from the XRP Ledger (XRP/RLUSD AMM + order book). Nothing without a ledger source is shown. */
+const XRPPriceCard = () => {
   const { q, loading } = useQuotes();
-  const price = q?.[coin]?.usd ?? null;
-  const change = q?.[coin]?.change24h ?? null;
-  const coinId = coin === 'btc' ? 'bitcoin' : 'ripple';
-  const delayed = !!q?.stale && price != null;
-
-  if (loading) {
-    return (
-      <div className="mb-4 p-4 bg-[var(--bg-secondary)] rounded-xl border border-[var(--border-color)]">
-        <div className="text-sm text-[var(--text-secondary)]">{label} Price (Live)</div>
-        <div className="text-[var(--text-secondary)] text-sm">Loading...</div>
-      </div>
-    );
-  }
-
-  const isUp = change !== null && change > 0;
-  const arrow = isUp ? '↑' : '↓';
-  const color = isUp ? 'text-green-500' : 'text-red-500';
-
+  const price = q?.xrp?.usd ?? null;
   return (
     <div className="mb-4 p-4 bg-[var(--bg-secondary)] rounded-xl border border-[var(--border-color)]">
-      <div className="text-sm text-[var(--text-secondary)] mb-1">{label} Price (Live)</div>
+      <div className="text-sm text-[var(--text-secondary)] mb-1">XRP</div>
       <div className="text-2xl font-bold text-[var(--text-primary)]">
-        {price != null ? `$${price.toFixed(coinId === 'bitcoin' ? 0 : 4)}` : '$—.--'}
-        {change !== null && (
-          <span className={`ml-2 text-lg ${color}`}>
-            {arrow} {Math.abs(change).toFixed(2)}%
-          </span>
-        )}
+        {loading ? <span className="text-sm text-[var(--text-secondary)]">Loading...</span> : price != null ? `$${price.toFixed(4)}` : '$—.--'}
       </div>
-      <div className="text-xs text-[var(--text-secondary)] mt-1">
-        {delayed ? <span className="text-amber-500" title="Live price temporarily unavailable; showing the last price">Delayed · </span> : null}
-        Powered by CoinGecko
-      </div>
+      <div className="text-xs text-[var(--text-secondary)] mt-1">XRPL on-ledger price</div>
     </div>
   );
 };
 
-/** MicroStrategy / Strategy (NASDAQ: MSTR) — BTC proxy equity */
-const MSTRPriceCard = () => {
-  const [price, setPrice] = useState<number | null>(null);
-  const [change, setChange] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchPrice = async () => {
-      try {
-        const res = await fetch('/api/quotes/mstr');
-        if (res.ok) {
-          const data = await res.json();
-          setPrice(typeof data.price === 'number' ? data.price : null);
-          setChange(typeof data.changePct === 'number' ? data.changePct : null);
-        } else {
-          setPrice(null);
-          setChange(null);
-        }
-      } catch (err) {
-        console.error('MSTR price fetch failed', err);
-        setPrice(null);
-        setChange(null);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchPrice();
-    const interval = setInterval(fetchPrice, 60000);
-    return () => clearInterval(interval);
-  }, []);
-
-  if (loading) {
-    return (
-      <div className="mb-4 p-4 bg-[var(--bg-secondary)] rounded-xl border border-[var(--border-color)]">
-        <div className="text-sm text-[var(--text-secondary)]">MicroStrategy (MSTR)</div>
-        <div className="text-[var(--text-secondary)] text-sm">Loading...</div>
-      </div>
-    );
-  }
-
-  const isUp = change !== null && change > 0;
-  const arrow = isUp ? '↑' : '↓';
-  const color = isUp ? 'text-green-500' : change !== null ? 'text-red-500' : 'text-[var(--text-muted)]';
-
-  return (
-    <div className="mb-4 p-4 bg-[var(--bg-secondary)] rounded-xl border border-[var(--border-color)]">
-      <div className="text-sm text-[var(--text-secondary)] mb-1">MicroStrategy (MSTR)</div>
-      <div className="text-2xl font-bold text-[var(--text-primary)]">
-        ${price != null ? price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—.--'}
-        {change !== null && (
-          <span className={`ml-2 text-lg ${color}`}>
-            {arrow} {Math.abs(change).toFixed(2)}%
-          </span>
-        )}
-      </div>
-      <div className="text-xs text-[var(--text-secondary)] mt-1">NASDAQ · Strategy / BTC treasury</div>
-    </div>
-  );
-};
-
-const XRPPriceCard = () => <PriceCard coin="xrp" label="XRP" />;
-const BTCPriceCard = () => <PriceCard coin="btc" label="BTC" />;
-
-type Region = 'us' | 'europe' | 'japan';
-
-/** Indicative convert: bill USD → settlement assets + regional fiat display */
+/** Indicative USD -> XRP at the XRPL on-ledger price. */
 const ConvertCard = () => {
   const [usd, setUsd] = useState('100');
-  const [region, setRegion] = useState<Region>('us');
-
   const { q } = useQuotes();
   const xrpUsd = q?.xrp?.usd ?? null;
-  const btcUsd = q?.btc?.usd ?? null;
-  // USD per EUR / per JPY, derived from the XRP cross rates.
-  const eurUsd = q?.xrp?.usd && q?.xrp?.eur ? q.xrp.usd / q.xrp.eur : null;
-  const jpyUsd = q?.xrp?.usd && q?.xrp?.jpy ? q.xrp.usd / q.xrp.jpy : null;
-
   const amount = parseFloat(usd) || 0;
   const xrpOut = xrpUsd && xrpUsd > 0 ? amount / xrpUsd : null;
-  const btcOut = btcUsd && btcUsd > 0 ? amount / btcUsd : null;
-  const usdcOut = amount;
-  const localFiat =
-    region === 'europe' && eurUsd
-      ? amount / eurUsd
-      : region === 'japan' && jpyUsd
-        ? amount / jpyUsd
-        : amount;
-  const localLabel = region === 'europe' ? 'EUR' : region === 'japan' ? 'JPY' : 'USD';
-
   return (
     <div className="mb-4 p-4 bg-[var(--bg-secondary)] rounded-xl border border-[var(--border-color)]">
       <div className="text-sm text-[var(--text-secondary)] mb-2">Convert (indicative)</div>
-      <div className="flex gap-2 mb-3">
-        <input
-          type="number"
-          min="0"
-          step="0.01"
-          value={usd}
-          onChange={(e) => setUsd(e.target.value)}
-          className="flex-1 bg-[var(--bg-primary)] border border-[var(--border-color)] rounded-lg px-3 py-2 text-sm"
-          placeholder="USD"
-        />
-        <select
-          value={region}
-          onChange={(e) => setRegion(e.target.value as Region)}
-          className="bg-[var(--bg-primary)] border border-[var(--border-color)] rounded-lg px-2 py-2 text-xs"
-        >
-          <option value="us">US</option>
-          <option value="europe">EU</option>
-          <option value="japan">JP</option>
-        </select>
-      </div>
-      <div className="space-y-1.5 text-sm">
-        <div className="flex justify-between">
-          <span className="text-[var(--text-muted)]">≈ XRP</span>
-          <span className="font-mono">{xrpOut != null ? xrpOut.toFixed(4) : '—'}</span>
-        </div>
-        <div className="flex justify-between">
-          <span className="text-[var(--text-muted)]">≈ USDC</span>
-          <span className="font-mono">{usdcOut.toFixed(2)}</span>
-        </div>
-        <div className="flex justify-between">
-          <span className="text-[var(--text-muted)]">≈ BTC</span>
-          <span className="font-mono">{btcOut != null ? btcOut.toFixed(6) : '—'}</span>
-        </div>
-        <div className="flex justify-between border-t border-[var(--border-color)] pt-1.5 mt-1">
-          <span className="text-[var(--text-muted)]">Region ({localLabel})</span>
-          <span className="font-mono">
-            {region === 'us'
-              ? `$${amount.toFixed(2)}`
-              : localFiat.toLocaleString(undefined, { maximumFractionDigits: region === 'japan' ? 0 : 2 })}
-          </span>
-        </div>
+      <input
+        type="number"
+        min="0"
+        step="0.01"
+        value={usd}
+        onChange={(e) => setUsd(e.target.value)}
+        className="w-full mb-3 bg-[var(--bg-primary)] border border-[var(--border-color)] rounded-lg px-3 py-2 text-sm"
+        placeholder="USD"
+      />
+      <div className="flex justify-between text-sm">
+        <span className="text-[var(--text-muted)]">≈ XRP</span>
+        <span className="font-mono">{xrpOut != null ? xrpOut.toFixed(4) : '—'}</span>
       </div>
       <p className="text-[10px] text-[var(--text-muted)] mt-2 leading-relaxed">
-        Live rates. Not a guaranteed settle quote.
+        XRPL on-ledger price · not a guaranteed settle quote
       </p>
     </div>
   );
@@ -379,8 +242,6 @@ export default function RightSidebar() {
   return (
     <div className="p-6 h-full overflow-y-auto text-[var(--text-primary)]">
       <XRPPriceCard />
-      <BTCPriceCard />
-      <MSTRPriceCard />
       <ConvertCard />
 
       <h2 className="text-xl font-bold mb-4">Year overview</h2>

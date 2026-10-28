@@ -3,6 +3,7 @@ import { assertSameOrigin } from '@/lib/session';
 import { errorStatus } from '@/lib/dal/core';
 import { getPayerView } from '@/lib/dal/invoices';
 import { AuthStoreUnavailable, PAY_VIEW_LIMIT, PAY_VIEW_PREFIX, clientIp, consumeAttempt } from '@/lib/auth-store';
+import { getXrpQuoteEligibility } from '@/lib/xrp-price';
 
 export const dynamic = 'force-dynamic';
 const headers = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow' };
@@ -37,7 +38,17 @@ export async function POST(request: Request) {
   }
   try {
     const invoice = await getPayerView(invoiceId, body?.token);
-    return NextResponse.json({ invoice }, { headers });
+    // Fail closed: any eligibility / RPC error → XRP hidden (RLUSD-only UI).
+    let xrpAvailable = false;
+    try {
+      if (invoice.payable && invoice.total && invoice.total > 0) {
+        const elig = await getXrpQuoteEligibility(invoice.total);
+        xrpAvailable = elig.ok;
+      }
+    } catch {
+      xrpAvailable = false;
+    }
+    return NextResponse.json({ invoice: { ...invoice, xrpAvailable } }, { headers });
   } catch (e) {
     const status = errorStatus(e);
     return NextResponse.json({ error: status === 404 ? 'Invoice not found' : 'Temporarily unavailable' }, { status: status === 500 ? 503 : status, headers });

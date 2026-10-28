@@ -97,8 +97,9 @@ function baseRow(over: Record<string, unknown> = {}) {
 describe('agent tag-scan (Batch 2)', () => {
   const deps = (txs: any[] | null) => ({
     fetchTaggedPayments: vi.fn(async () => txs),
-    getXrpUsd: async () => 2,
     getPaymentTxHash: async () => inv.recorded ?? inv.marked[inv.marked.length - 1] ?? null,
+    getXrpUsdAtLedger: async () => null,
+    claimXrpValuation: async () => true,
   });
 
   beforeEach(() => {

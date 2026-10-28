@@ -599,7 +599,7 @@ export default function InvoicesPage() {
                               token={['sent', 'overdue'].includes(String(inv.status || '').toLowerCase()) ? inv.pay_token : null}
                               receiver={inv.receiver}
                               destinationTag={inv.destination_tag}
-                              xrpAmount={Number(inv.xrpAmount) || null}
+                              amountUsd={Number(inv.total) || null}
                               onPaid={() => updateLocalInvoice(inv.id, { status: 'paid_fee_due' })}
                             />
                           </div>

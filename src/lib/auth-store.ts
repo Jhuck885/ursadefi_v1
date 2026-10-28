@@ -151,6 +151,9 @@ export const PAY_VIEW_PREFIX = 'payview:';
 /** Exchange-payment check (/api/pay/check): 20 per 10 min per IP+invoice, 10-min lockout. */
 export const PAY_CHECK_LIMIT: RateLimit = { max: 20, windowSec: 10 * 60, lockoutSec: 10 * 60 };
 export const PAY_CHECK_PREFIX = 'paycheck:';
+/** Tag-path XRP valuation: one run per INVOICE per 60 s, shared across IPs and instances. */
+export const XRP_VALUATION_LIMIT: RateLimit = { max: 1, windowSec: 60, lockoutSec: 0 };
+export const XRP_VALUATION_PREFIX = 'xrpval:';
 
 export async function consumeAttempt(key: string, limit: RateLimit = RATE_LIMIT): Promise<{ ok: boolean; retryAfterSec: number }> {
   if ((await countSince(`lock:${key}`, limit.lockoutSec)) > 0) {

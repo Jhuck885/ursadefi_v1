@@ -232,7 +232,6 @@ suite('testnet fee-leg (URSA_TESTNET_E2E=1)', () => {
           invoiceId: INVOICE_ID,
           destination: feeDestination,
           usd: FEE_USD,
-          xrpUsd: null,
           memoType: 'platform-fee',
           asset: 'RLUSD',
         });

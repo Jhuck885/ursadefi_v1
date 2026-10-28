@@ -41,3 +41,21 @@ export function feeCents(subtotalCents: number): number {
 export function lineCents(qty: number, priceCents: number): number {
   return Math.round(qty * priceCents);
 }
+
+/**
+ * XRPL issued-currency value string (decimal or exponent form, any precision: "25.2531", "2.5253e1",
+ * "1e-3") -> integer cents ROUNDED DOWN. Exact (BigInt digit shifting, no floats). Null for negatives,
+ * junk, or out-of-range values. Used only where overpayment is accepted (tag path).
+ */
+export function floorCentsIssued(v: unknown): number | null {
+  if (typeof v !== 'string') return null;
+  const m = /^(\d{1,40})(?:\.(\d{1,40}))?(?:[eE]([+-]?\d{1,3}))?$/.exec(v.trim());
+  if (!m) return null;
+  const frac = m[2] ?? '';
+  const exp = Number(m[3] ?? 0) - frac.length + 2; // power of ten to apply to the digit string, in cents
+  if (exp < -120 || exp > 40) return null;
+  const digits = BigInt(m[1] + frac);
+  const cents = exp >= 0 ? digits * BigInt(10) ** BigInt(exp) : digits / BigInt(10) ** BigInt(-exp);
+  if (cents > BigInt(10) ** BigInt(15)) return null;
+  return Number(cents);
+}
