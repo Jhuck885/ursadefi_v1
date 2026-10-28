@@ -28,8 +28,9 @@ Safeguards (fail closed; constants in `PRICE_LIMITS`):
 
 Where it is used:
 - `/api/xaman/pay-invoice`: the XRP quote for an invoice (exact drops, rounded up, locked 5 minutes).
-- `/api/xaman/pay-fee`: the 1% platform fee when paid in XRP.
+- `/api/xaman/pay-fee`: converts the 0.5% platform fee to XRP when the fee is paid in XRP (quote locked 5 minutes).
 - `/api/quotes/crypto`: the dashboard's "XRPL on-ledger price" card (display only).
+- `/api/xaman/verify-payment`, `/api/xaman/resolve-fee`: honor the locked XRP quote drops when present.
 
 If the price is refused, XRP quotes return 409 with a message to pay in RLUSD. RLUSD never depends on it.
 Exchange (destination-tag) payments are RLUSD only. It isn't an oracle and isn't used for accounting or tax records.

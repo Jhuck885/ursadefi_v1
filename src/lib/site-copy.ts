@@ -3,37 +3,47 @@
  * section 4 and canonical sentences C1-C15, word for word; Q6 fee-asset line per SuperGrok PR #19 B1.
  * VERT confirmed the fee story (C7-C8) at 09:14 CT on 10/10/2026. SuperGrok CLEAR pending this pass.
  * Change a fact here first; the pages, FAQPage JSON-LD and meta all read from this file.
+ * Fee percent strings come from PLATFORM_FEE_PERCENT_LABEL (SSOT in constants.ts).
  */
+import { PLATFORM_FEE_PERCENT_LABEL, calcPlatformFee } from './constants';
+
 export const SITE_URL = 'https://www.ursadefi.com';
 export const X_PROFILE_URL = 'https://x.com/UrsaDeFi';
 
+const FEE = PLATFORM_FEE_PERCENT_LABEL;
+/** FAQ example: fee on a $100 service amount (derived from PLATFORM_FEE_RATE). */
+const EXAMPLE_SUBTOTAL = 100;
+const EXAMPLE_FEE = calcPlatformFee(EXAMPLE_SUBTOTAL);
+const EXAMPLE_FEE_USD = EXAMPLE_FEE.toFixed(2);
+const EXAMPLE_TOTAL_USD = (EXAMPLE_SUBTOTAL + EXAMPLE_FEE).toFixed(2);
+
 export const C = {
   C1: 'Ursa Invoice is an invoicing app on the XRP Ledger.',
-  C2: 'Ursa Invoice is for creators and freelancers who want to bill clients in US dollars and get paid on the XRP Ledger.',
+  C2: 'Ursa Invoice is for small businesses and freelancers who want to bill clients in US dollars and get paid on the XRP Ledger.',
   C3: "You sign in with Xaman, the XRPL wallet app, so there's no password.",
   C4: 'RLUSD is the default settlement asset, and USDC and XRP are also supported.',
-  C5: 'The platform fee is 1% of the service amount, rounded to the cent, with no minimum fee.',
+  C5: `The platform fee is ${FEE} of the service amount, rounded to the cent, with no minimum fee.`,
   C6: 'Invoices start at $25 of service amount.',
-  C7: 'Your client pays the invoice total, which is the service amount plus the 1% fee.',
-  C8: 'After your client pays, you send the 1% fee to Ursa Invoice as a separate XRPL payment, signed in Xaman, in RLUSD (default) or XRP.',
+  C7: `Your client pays the invoice total, which is the service amount plus the ${FEE} fee.`,
+  C8: `After your client pays, you send the ${FEE} fee to Ursa Invoice as a separate XRPL payment, signed in Xaman, in RLUSD (default) or XRP.`,
   C9: "Client payments go wallet to wallet on the XRP Ledger. You sign in Xaman. Ursa Invoice doesn't receive your keys.",
   C12: 'If your client pays in XRP, the XRP amount is based on a live XRP/USD price.',
   C13: 'To receive RLUSD or USDC, your wallet needs a trust line for that token.',
   C15: "Ursa Invoice doesn't give tax or legal advice.",
-} as const;
+};
 
 export const META = {
   home: {
     title: 'Ursa Invoice: XRPL invoicing — bill in USD, settle in RLUSD',
     description:
-      'Ursa Invoice is XRPL invoicing: bill in USD, settle in RLUSD. Also USDC or XRP. Sign in with Xaman. 1% fee, no minimum.',
+      `Ursa Invoice is XRPL invoicing: bill in USD, settle in RLUSD. Also USDC or XRP. Use Xaman to sign in. ${FEE} fee, $25 invoice minimum.`,
   },
   faq: {
     title: 'Ursa Invoice FAQ: fees, Xaman sign-in and XRPL payments',
     description:
-      'How Ursa Invoice works: sign in with Xaman, bill in US dollars and get paid on the XRP Ledger. 1% fee with no minimum fee. Invoices start at $25.',
+      `How Ursa Invoice works: sign in with Xaman, bill in US dollars & get paid on the XRP Ledger. ${FEE} fee with no minimum fee. Invoices start at $25.`,
   },
-} as const;
+};
 
 /** 4.1 How it works (three steps). */
 export const HOW_IT_WORKS: { title: string; body: string }[] = [
@@ -43,11 +53,11 @@ export const HOW_IT_WORKS: { title: string; body: string }[] = [
   },
   {
     title: 'Your client pays on the XRP Ledger.',
-    body: 'Your client pays by approving an XRPL payment in Xaman for the invoice total. RLUSD is the default settlement asset, and USDC and XRP are also supported. Ursa Invoice checks the XRP Ledger and marks the invoice paid automatically once the payment appears in a validated XRPL transaction. You can also mark an invoice paid by hand; the 1% fee is still due either way.',
+    body: `Your client pays by approving an XRPL payment in Xaman for the invoice total. RLUSD is the default settlement asset, and USDC and XRP are also supported. Ursa Invoice checks the XRP Ledger and marks the invoice paid automatically once the payment appears in a validated XRPL transaction. You can also mark an invoice paid by hand; the ${FEE} fee is still due either way.`,
   },
   {
-    title: 'Settle the 1% fee.',
-    body: 'After your client pays, you send the 1% fee to Ursa Invoice as a separate XRPL payment, signed in Xaman, in RLUSD (default) or XRP. The platform fee is 1% of the service amount, rounded to the cent, with no minimum fee.',
+    title: `Settle the ${FEE} fee.`,
+    body: `After your client pays, you send the ${FEE} fee to Ursa Invoice as a separate XRPL payment, signed in Xaman, in RLUSD (default) or XRP. The platform fee is ${FEE} of the service amount, rounded to the cent, with no minimum fee.`,
   },
 ];
 
@@ -56,11 +66,11 @@ export const FAQ: { q: string; lead: string; rest: string }[] = [
   {
     q: 'What is Ursa Invoice?',
     lead: 'Ursa Invoice is an invoicing app on the XRP Ledger.',
-    rest: "Ursa Invoice is for creators and freelancers who want to bill clients in US dollars and get paid on the XRP Ledger. You sign in with Xaman, the XRPL wallet app, so there's no password. RLUSD is the default settlement asset, and USDC and XRP are also supported.",
+    rest: "Ursa Invoice is for small businesses and freelancers who want to bill clients in US dollars and get paid on the XRP Ledger. You sign in with Xaman, the XRPL wallet app, so there's no password. RLUSD is the default settlement asset, and USDC and XRP are also supported.",
   },
   {
     q: 'Who is Ursa Invoice for?',
-    lead: 'Ursa Invoice is for creators and freelancers who want to bill clients in US dollars and get paid on the XRP Ledger.',
+    lead: 'Ursa Invoice is for small businesses and freelancers who want to bill clients in US dollars and get paid on the XRP Ledger.',
     rest: 'You create the invoice in US dollars, with line items for the work, and your client pays on the XRP Ledger.',
   },
   {
@@ -75,13 +85,13 @@ export const FAQ: { q: string; lead: string; rest: string }[] = [
   },
   {
     q: 'How much does Ursa Invoice cost?',
-    lead: 'The platform fee is 1% of the service amount, rounded to the cent, with no minimum fee.',
-    rest: 'Invoices start at $25 of service amount. For example, on a $100 service amount the fee is $1.00.',
+    lead: `The platform fee is ${FEE} of the service amount, rounded to the cent, with no minimum fee.`,
+    rest: `Invoices start at $25 of service amount. For example, on a $${EXAMPLE_SUBTOTAL} service amount the fee is $${EXAMPLE_FEE_USD}.`,
   },
   {
-    q: 'Who pays the 1% fee?',
-    lead: 'Your client pays the invoice total, which is the service amount plus the 1% fee.',
-    rest: 'After your client pays, you send the 1% fee to Ursa Invoice as a separate XRPL payment, signed in Xaman, in RLUSD (default) or XRP. For example, on a $100 service amount your client pays $101.00, and you then send the $1.00 fee. You pay the fee in RLUSD (the default) or in XRP at the live price; USDC is not accepted for the fee.',
+    q: `Who pays the ${FEE} fee?`,
+    lead: `Your client pays the invoice total, which is the service amount plus the ${FEE} fee.`,
+    rest: `After your client pays, you send the ${FEE} fee to Ursa Invoice as a separate XRPL payment, signed in Xaman, in RLUSD (default) or XRP. For example, on a $${EXAMPLE_SUBTOTAL} service amount your client pays $${EXAMPLE_TOTAL_USD}, and you then send the $${EXAMPLE_FEE_USD} fee. You pay the fee in RLUSD (the default) or in XRP at the live price; USDC is not accepted for the fee.`,
   },
   {
     q: 'Is there a minimum invoice amount?',
@@ -101,7 +111,7 @@ export const FAQ: { q: string; lead: string; rest: string }[] = [
   },
   {
     q: 'How does Ursa Invoice know an invoice is paid?',
-    lead: 'Ursa Invoice checks the XRP Ledger and marks the invoice paid automatically once the payment appears in a validated XRPL transaction. You can also mark an invoice paid by hand; the 1% fee is still due either way.',
+    lead: `Ursa Invoice checks the XRP Ledger and marks the invoice paid automatically once the payment appears in a validated XRPL transaction. You can also mark an invoice paid by hand; the ${FEE} fee is still due either way.`,
     rest: 'A payment is counted only once it appears in a validated ledger transaction.',
   },
   {
@@ -122,7 +132,7 @@ export const FAQ: { q: string; lead: string; rest: string }[] = [
   {
     q: 'Can my client pay from an exchange like Kraken?',
     lead: 'Yes: each invoice has its own XRPL destination tag for exchange payments.',
-    rest: "Paying with Xaman (scanning the QR code or tapping Pay) needs no tag, because the app adds it automatically; the tag is only for exchanges or other wallets. RLUSD is recommended for exchange payments: your client withdraws RLUSD on the XRP Ledger network, pastes the receiving address, enters the destination tag exactly and sends at least the amount shown. XRP sent with the destination tag is also accepted: Ursa Invoice values it at the XRP Ledger's on-ledger XRP/USD price at the moment the payment was validated, and it must be worth at least the amount due. Ursa Invoice finds the payment by its destination tag, checks it against a validated XRPL transaction and marks the invoice paid automatically. Less than the amount due isn't counted as paid; paying more is accepted. The destination tag is required: it's how the payment is matched to the invoice. The 1% fee is still owed either way.",
+    rest: `Paying with Xaman (scanning the QR code or tapping Pay) needs no tag, because the app adds it automatically; the tag is only for exchanges or other wallets. RLUSD is recommended for exchange payments: your client withdraws RLUSD on the XRP Ledger network, pastes the receiving address, enters the destination tag exactly and sends at least the amount shown. XRP sent with the destination tag is also accepted: Ursa Invoice values it at the XRP Ledger's on-ledger XRP/USD price at the moment the payment was validated, and it must be worth at least the amount due. Ursa Invoice finds the payment by its destination tag, checks it against a validated XRPL transaction and marks the invoice paid automatically. Less than the amount due isn't counted as paid; paying more is accepted. The destination tag is required: it's how the payment is matched to the invoice. The ${FEE} fee is still owed either way.`,
   },
   {
     q: 'Does Ursa Invoice give tax advice?',

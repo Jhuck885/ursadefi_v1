@@ -7,6 +7,7 @@ import { api } from '@/lib/data-client';
 import CreateInvoiceButton from '@/components/layout/CreateInvoiceButton';
 import { useWallet } from '@/context/WalletContext';
 import { isDemoWallet } from '@/lib/demo';
+import { PLATFORM_FEE_PERCENT_LABEL } from '@/lib/constants';
 
 type Quotes = { xrp: { usd: number } | null } | null;
 
@@ -73,7 +74,7 @@ const ConvertCard = () => {
         <span className="font-mono">{xrpOut != null ? xrpOut.toFixed(4) : '—'}</span>
       </div>
       <p className="text-[10px] text-[var(--text-muted)] mt-2 leading-relaxed">
-        XRPL on-ledger price · not a guaranteed settle quote · you never custody funds
+        XRPL on-ledger price · not a guaranteed settle quote
       </p>
     </div>
   );
@@ -243,10 +244,10 @@ export default function RightSidebar() {
       <XRPPriceCard />
       <ConvertCard />
 
-      <h2 className="text-xl font-bold mb-4">Tax Overview</h2>
+      <h2 className="text-xl font-bold mb-4">Year overview</h2>
       <div className="bg-[var(--bg-secondary)] rounded-xl p-4 mb-6 border border-[var(--border-color)]">
         <p className="text-sm text-[var(--text-secondary)]">Settled unlocks CSV</p>
-        <p className="text-sm text-[var(--text-muted)] mt-1">US · Europe · Japan · 1% when paid</p>
+        <p className="text-sm text-[var(--text-muted)] mt-1">US · Europe · Japan · {PLATFORM_FEE_PERCENT_LABEL} when paid</p>
       </div>
 
       <h3 className="text-lg font-bold mb-4">Outstanding</h3>

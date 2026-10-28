@@ -30,7 +30,7 @@ const tx = (value: string, o: Record<string, any> = {}) => ({
   DestinationTag: o.tag ?? TAG, Amount: rl(value), close_time_iso: o.at ?? '2026-10-10T18:00:00Z', meta: { TransactionResult: o.result ?? 'tesSUCCESS', delivered_amount: o.delivered ?? rl(value) },
 });
 const xrpTx = (drops: string, o: Record<string, any> = {}) => ({ ...tx('0', o), Amount: drops, meta: { TransactionResult: 'tesSUCCESS', delivered_amount: drops } });
-const base = { txid: H('A'), invoiceId: 'INV-X', destination: R, usd: 101, memoType: 'ursadefi-invoice' as const };
+const base = { txid: H('A'), invoiceId: 'INV-X', destination: R, usd: 100.5, memoType: 'ursadefi-invoice' as const };
 
 describe('verifyLedgerTx: DestinationTag match and exchange amount policy', () => {
   it('tag range', () => {
@@ -38,9 +38,9 @@ describe('verifyLedgerTx: DestinationTag match and exchange amount policy', () =
     for (const b of [0, -1, 4294967296, 1.5, '5', null]) expect(isDestinationTag(b)).toBe(false);
   });
   it('matches by tag when there is no memo; wrong or missing tag is refused', () => {
-    expect(verifyLedgerTx(tx('101'), { ...base, destinationTag: TAG }).ok).toBe(true);
-    expect(verifyLedgerTx(tx('101', { tag: TAG + 1 }), { ...base, destinationTag: TAG })).toMatchObject({ ok: false, reason: 'wrong invoice' });
-    expect(verifyLedgerTx(tx('101'), { ...base, destinationTag: null })).toMatchObject({ ok: false, reason: 'wrong invoice' });
+    expect(verifyLedgerTx(tx('100.5'), { ...base, destinationTag: TAG }).ok).toBe(true);
+    expect(verifyLedgerTx(tx('100.5', { tag: TAG + 1 }), { ...base, destinationTag: TAG })).toMatchObject({ ok: false, reason: 'wrong invoice' });
+    expect(verifyLedgerTx(tx('100.5'), { ...base, destinationTag: null })).toMatchObject({ ok: false, reason: 'wrong invoice' });
   });
   it('underpayment refused; overpayment accepted only with allowOverpay', () => {
     const e = { ...base, destinationTag: TAG };
@@ -51,16 +51,16 @@ describe('verifyLedgerTx: DestinationTag match and exchange amount policy', () =
   it('stablecoin by tag: cents equality, or more with allowOverpay; issuer still checked', () => {
     const st = (v: string, iss = RLUSD_ISSUER) => ({ ...tx('0'), Amount: { currency: RLUSD_CURRENCY_HEX, issuer: iss, value: v }, meta: { TransactionResult: 'tesSUCCESS', delivered_amount: { currency: RLUSD_CURRENCY_HEX, issuer: iss, value: v } } });
     const e = { ...base, destinationTag: TAG };
-    expect(verifyLedgerTx(st('101'), e).ok).toBe(true);
-    expect(verifyLedgerTx(st('100.99'), { ...e, allowOverpay: true })).toMatchObject({ reason: 'underpaid' });
+    expect(verifyLedgerTx(st('100.5'), e).ok).toBe(true);
+    expect(verifyLedgerTx(st('100.49'), { ...e, allowOverpay: true })).toMatchObject({ reason: 'underpaid' });
     expect(verifyLedgerTx(st('120'), { ...e, allowOverpay: true }).ok).toBe(true);
     expect(verifyLedgerTx(st('120'), e).ok).toBe(false);
-    expect(verifyLedgerTx(st('101', 'rFakeIssuerXXXXXXXXXXXXXXXXXXXXXX'), e).ok).toBe(false);
+    expect(verifyLedgerTx(st('100.5', 'rFakeIssuerXXXXXXXXXXXXXXXXXXXXXX'), e).ok).toBe(false);
   });
 });
 
 describe('scanForTaggedPayment (Check for payment)', () => {
-  const row = { id: 'INV-X', wallet_address: 'rOwner', receiver: R, status: 'sent', destination_tag: TAG, items: [{ qty: 1, price: 100 }], total: 101, created_at: '2026-10-10T17:00:00Z' };
+  const row = { id: 'INV-X', wallet_address: 'rOwner', receiver: R, status: 'sent', destination_tag: TAG, items: [{ qty: 1, price: 100 }], total: 100.5, created_at: '2026-10-10T17:00:00Z' };
   const deps = (txs: any[] | null) => ({ fetchTaggedPayments: vi.fn(async () => txs), getPaymentTxHash: async () => inv.recorded ?? inv.marked[inv.marked.length - 1] ?? null, getXrpUsdAtLedger: async () => null, claimXrpValuation: async () => true });
   beforeEach(() => { inv.row = { ...row }; inv.marked = []; inv.clash = false; inv.recorded = undefined; inv.noUpdate = false; });
 
@@ -81,7 +81,7 @@ describe('scanForTaggedPayment (Check for payment)', () => {
   });
   it('a tx hash already used elsewhere is skipped; the next valid one is used', async () => {
     inv.clash = true;
-    const r = await scanForTaggedPayment('INV-X', 'TOK', deps([tx('101', { hash: H('B') }), tx('101', { hash: H('C') })]));
+    const r = await scanForTaggedPayment('INV-X', 'TOK', deps([tx('100.5', { hash: H('B') }), tx('100.5', { hash: H('C') })]));
     expect(r).toMatchObject({ paid: true, txid: H('C') });
   });
   it('ledger down -> 503; no tag (0008 not applied) -> 409; not payable -> 409', async () => {
@@ -94,7 +94,7 @@ describe('scanForTaggedPayment (Check for payment)', () => {
 });
 
 describe('SuperGrok F1-F3', () => {
-  const row = { id: 'INV-X', wallet_address: 'rOwner', receiver: R, status: 'sent', destination_tag: TAG, items: [{ qty: 1, price: 100 }], total: 101, created_at: '2026-10-10T17:00:00Z' };
+  const row = { id: 'INV-X', wallet_address: 'rOwner', receiver: R, status: 'sent', destination_tag: TAG, items: [{ qty: 1, price: 100 }], total: 100.5, created_at: '2026-10-10T17:00:00Z' };
   const floor = Date.parse(row.created_at) - 5 * 60_000;
   beforeEach(() => { inv.row = { ...row }; inv.marked = []; inv.clash = false; inv.recorded = undefined; inv.noUpdate = false; });
   it('F1: tag-only match before created_at-5min (or unknown time) is refused; memo match unaffected', () => {
@@ -105,7 +105,7 @@ describe('SuperGrok F1-F3', () => {
     expect(verifyLedgerTx(noTime, e).ok).toBe(false);
     expect(ledgerCloseMs({ date: 0 })).toBe(946684800000);
     const memoHex = (s: string) => Buffer.from(s).toString('hex').toUpperCase();
-    const memoTx = { ...tx('101', { at: '2020-01-01T00:00:00Z' }), Memos: [{ Memo: { MemoType: memoHex('ursadefi-invoice'), MemoData: memoHex(JSON.stringify({ invoiceId: 'INV-X' })) } }] };
+    const memoTx = { ...tx('100.5', { at: '2020-01-01T00:00:00Z' }), Memos: [{ Memo: { MemoType: memoHex('ursadefi-invoice'), MemoData: memoHex(JSON.stringify({ invoiceId: 'INV-X' })) } }] };
     expect(verifyLedgerTx(memoTx, { ...base, destinationTag: TAG, notBeforeMs: floor }).ok).toBe(true);
   });
   it('F1: fetchTaggedPayments drops txs before the floor', async () => {
@@ -119,7 +119,7 @@ describe('SuperGrok F1-F3', () => {
     expect(verifyLedgerTx(xrpTx('999000000'), { ...base, destinationTag: TAG, allowOverpay: true })).toMatchObject({ ok: false, reason: 'XRP needs a server quote' });
     let r = await scanForTaggedPayment('INV-X', 'TOK', { fetchTaggedPayments: async () => [xrpTx('999000000')], getPaymentTxHash: async () => H('A'), getXrpUsdAtLedger: async () => null, claimXrpValuation: async () => true });
     expect(r).toMatchObject({ paid: false, reason: expect.stringMatching(/ledger price is not available/) });
-    const usdc = { ...tx('101'), Amount: { currency: USDC_CURRENCY_HEX, issuer: USDC_ISSUER, value: '101' }, meta: { TransactionResult: 'tesSUCCESS', delivered_amount: { currency: USDC_CURRENCY_HEX, issuer: USDC_ISSUER, value: '101' } } };
+    const usdc = { ...tx('100.5'), Amount: { currency: USDC_CURRENCY_HEX, issuer: USDC_ISSUER, value: '100.5' }, meta: { TransactionResult: 'tesSUCCESS', delivered_amount: { currency: USDC_CURRENCY_HEX, issuer: USDC_ISSUER, value: '100.5' } } };
     r = await scanForTaggedPayment('INV-X', 'TOK', { fetchTaggedPayments: async () => [usdc], getPaymentTxHash: async () => H('A'), getXrpUsdAtLedger: async () => ({ price: 2, ledgerIndex: 1, minDepthUsd: 1e9 }), claimXrpValuation: async () => true });
     expect(r).toMatchObject({ paid: false, reason: 'only RLUSD or XRP payments are accepted' });
     expect(inv.marked).toEqual([]);

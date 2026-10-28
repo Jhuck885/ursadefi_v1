@@ -3,6 +3,7 @@ import { readFileSync, readdirSync, statSync } from 'fs';
 import { join } from 'path';
 const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : /\.tsx?$/.test(f) ? [p] : []; });
 import { C, FAQ, HOW_IT_WORKS, META, faqJsonLd, siteJsonLd, faqAnswer, ldJson, SITE_URL } from './site-copy';
+import { PLATFORM_FEE_PERCENT_LABEL } from './constants';
 import robots, { CRAWLERS } from '../app/robots';
 import sitemap from '../app/sitemap';
 import { qtyText } from './pay-link';
@@ -16,8 +17,13 @@ describe('canonical copy (section 4)', () => {
     expect(FAQ[8].rest).not.toMatch(/Held/);
     expect(FAQ[8].rest).toMatch(/private/);
   });
-  it('meta lengths match the spec (56/147/51/141)', () => {
-    expect([META.home.title.length, META.home.description.length, META.faq.title.length, META.faq.description.length]).toEqual([59, 119, 55, 145]);
+  it('meta titles match the spec; descriptions carry the fee label and $25 minimum', () => {
+    expect(META.home.title.length).toBe(59);
+    expect(META.faq.title.length).toBe(55);
+    expect(META.home.description).toContain(PLATFORM_FEE_PERCENT_LABEL);
+    expect(META.faq.description).toContain(PLATFORM_FEE_PERCENT_LABEL);
+    expect(META.home.description).toContain('$25');
+    expect(META.faq.description).toContain('$25');
   });
   it('Q6 says the fee is RLUSD (default) or XRP, not USDC; /help and home carry no never-claim wording', () => {
     const q6 = 'You pay the fee in RLUSD (the default) or in XRP at the live price; USDC is not accepted for the fee.';
@@ -35,7 +41,7 @@ describe('canonical copy (section 4)', () => {
     expect(all).toContain('RLUSD is recommended for exchange payments');
     expect(all).not.toMatch(/typically send only XRP/);
     const paid = FAQ.find((f) => f.q === 'How does Ursa Invoice know an invoice is paid?')!;
-    expect(paid.lead).toContain('You can also mark an invoice paid by hand; the 1% fee is still due either way.');
+    expect(paid.lead).toContain(`You can also mark an invoice paid by hand; the ${PLATFORM_FEE_PERCENT_LABEL} fee is still due either way.`);
     expect(HOW_IT_WORKS.map((h) => h.body).join(' ')).toContain('marks the invoice paid automatically');
   });
   it('never-claim words and the old XRP wording are absent', () => {

@@ -7,6 +7,7 @@ import BlogIndex, { metadata as indexMeta } from '@/app/blog/page';
 import BlogPost, { generateMetadata } from '@/app/blog/[slug]/page';
 import sitemap from '@/app/sitemap';
 import { siteJsonLd } from '@/lib/site-copy';
+import { PLATFORM_FEE_PERCENT_LABEL } from '@/lib/constants';
 import { POSTS, getPostBody, readPostMarkdown, articleJsonLd } from './posts';
 import { parseInline, parseMarkdown, safeHref } from './markdown';
 import registry from '../../../content/blog/charts_registry.json';
@@ -37,10 +38,10 @@ describe('blog', () => {
 
   it('post 1 rev5: Exhibit 6 is the money-flow chart and section 4 says the owner nets the service amount', () => {
     const md = readPostMarkdown('getting-paid-in-stablecoins');
-    expect(md).toContain('**Exhibit 6. Your client pays you the service amount plus 1%; you then send the 1% fee to Ursa Invoice and net the service amount**');
+    expect(md).toContain(`**Exhibit 6. Your client pays you the service amount plus ${PLATFORM_FEE_PERCENT_LABEL}; you then send the ${PLATFORM_FEE_PERCENT_LABEL} fee to Ursa Invoice and net the service amount**`);
     expect(md).toContain('(assets/p1_fee_rev5.png)');
     expect(md).not.toContain('p1_fee.png');
-    expect(md).toContain('you then send the 1% fee to Ursa Invoice as a separate XRPL payment signed in Xaman, in RLUSD by default, and net the service amount');
+    expect(md).toContain(`you then send the ${PLATFORM_FEE_PERCENT_LABEL} fee to Ursa Invoice as a separate XRPL payment signed in Xaman, in RLUSD by default, and net the service amount`);
     const img = getPostBody('getting-paid-in-stablecoins').find((b) => b.t === 'img' && b.src.endsWith('p1_fee_rev5.png'));
     expect(img).toBeTruthy();
     expect((registry as Record<string, { alt: string }>)['p1_fee.png']).toBeUndefined();

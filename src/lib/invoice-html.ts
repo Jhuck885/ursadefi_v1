@@ -1,7 +1,7 @@
 // Builds the printable invoice HTML. Pure: no DOM, no network, so it can be tested and sampled.
 import type { Invoice } from '@/types';
 import { isValidClassicAddress } from 'ripple-address-codec';
-import { PLATFORM_FEE_PERCENT_LABEL } from '@/lib/constants';
+import { PLATFORM_FEE_PERCENT_LABEL, LATE_FEE_MONTHLY_PERCENT_LABEL } from '@/lib/constants';
 import { EXCHANGE_TAG_LABEL, XAMAN_NO_TAG_NOTE, EXCHANGE_NO_TAG_NOTE, EXCHANGE_STEPS, EXCHANGE_STEPS_TITLE, EXCHANGE_TAG_HINT, EXCHANGE_RLUSD_NOTE } from '@/lib/exchange-copy';
 
 export const esc = (v: unknown) =>
@@ -105,12 +105,12 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
   }
   .footer-logo {
     display: block;
-    margin: 0 auto 4px auto;
-    height: 22px !important;
+    height: 16px !important;
     width: auto !important;
-    max-height: 22px !important;
-    max-width: 72px !important;
+    max-height: 16px !important;
+    max-width: 48px !important;
     object-fit: contain;
+    margin: 0;
   }
   .header {
     display: flex;
@@ -203,12 +203,15 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
   }
   .footer-brand {
     text-align: center;
-    display: flex; flex-direction: column; align-items: center;
-    margin-top: 12px;
-    font-size: 10px;
+    display: flex; flex-direction: row; justify-content: center; align-items: center;
+    gap: 8px;
+    margin-top: 16px;
+    font-size: 11px;
+    font-weight: 500;
+    color: #5D6B7E;
     page-break-inside: avoid;
   }
-  .footer-brand .powered { font-size: 9px; color: #666; margin-top: 2px; }
+  .footer-brand .powered { font-size: 11px; color: #5D6B7E; margin: 0; }
   @media print {
     body { padding: 0.25in 0.35in; }
     .company-logo {
@@ -217,7 +220,7 @@ export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
       max-width: 200px !important;
     }
     .footer-logo {
-      height: 20px !important;
+      height: 16px !important;
       max-height: 20px !important;
       max-width: 64px !important;
     }
@@ -342,14 +345,14 @@ ${recvOk && !isPreview ? `<div class="exchange-box" data-testid="pay-procedure">
 
 <div class="footer-text">
   Make all checks payable to ${esc(companyName)}.
-  Total due in 15 days. Overdue accounts subject to a service charge of 1% per month.<br>
+  Total due in 15 days. Overdue accounts subject to a service charge of ${LATE_FEE_MONTHLY_PERCENT_LABEL} per month.<br>
   The ${PLATFORM_FEE_PERCENT_LABEL} platform fee is collected by Ursa Invoice. Client payments go wallet to wallet on the XRP Ledger. Ursa Invoice doesn&apos;t receive your keys.<br>
   <strong>THANK YOU FOR YOUR BUSINESS!</strong>
 </div>
 
 <div class="footer-brand">
-  <img src="${esc(footerMarkSrc)}" alt="Ursa Invoice" class="footer-logo" />
-  <div class="powered">Powered by ursadefi.com</div>
+  <img src="${esc(footerMarkSrc)}" alt="" class="footer-logo" />
+  <div class="powered">Powered By Ursa</div>
 </div>
 
 ${autoPrint ? `<script>

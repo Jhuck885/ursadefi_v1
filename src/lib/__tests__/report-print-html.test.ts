@@ -22,7 +22,7 @@ describe('Reports print HTML escapes every value', () => {
     expect(h.match(/<script>/g)).toHaveLength(1);
     expect(h).toContain('<script>window.onload=');
     expect(h).toContain('<p><strong>' + SAFE + '</strong><br>EIN: ' + SAFE + '</p>');
-    expect(h).toContain('<title>Tax Report ' + SAFE + '</title>');
+    expect(h).toContain('<title>Invoice Report ' + SAFE + '</title>');
   });
   it('plain values render exactly as before', () => {
     expect(reportInvoiceRowHtml({ id: 'INV-1', date: '10/10/2026', to: 'Acme', usd: '25.00', xrp: '17.8571', status: 'settled' })).toBe(

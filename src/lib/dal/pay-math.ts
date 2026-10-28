@@ -34,7 +34,7 @@ export type Amounts = { ok: true; subtotal: number; total: number; subtotalCents
 /**
  * Validates stored amounts in integer cents, from server data only.
  * Line prices must be whole cents; qty finite and >= 0 (fractional allowed, line rounded to the cent).
- * total must equal subtotal + 1% fee exactly, in cents.
+ * total must equal subtotal + platform fee exactly, in cents.
  */
 export function checkAmounts(row: InvoiceRow): Amounts | { ok: false; error: string } {
   const items = Array.isArray(row.items) ? row.items : [];

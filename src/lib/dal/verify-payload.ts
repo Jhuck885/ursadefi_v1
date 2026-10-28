@@ -1,5 +1,24 @@
 import { RLUSD_CURRENCY_HEX, RLUSD_ISSUER, USDC_CURRENCY_HEX, USDC_ISSUER } from '../stablecoins';
+import { parseXrplNetwork } from '../xrpl-network';
 import { floorCentsIssued, toCents } from '../money';
+import { XRP_TOLERANCE } from './pay-math';
+
+/**
+ * Opt-in testnet RLUSD issuer (classic address). URSA_TESTNET_RLUSD_ISSUER is
+ * honored only when the server XRPL network is testnet and VERCEL_ENV is not
+ * production; otherwise the mainnet Ripple issuer is used.
+ */
+export function effectiveRlusdIssuer(): string {
+  const o = (typeof process !== 'undefined' && process.env.URSA_TESTNET_RLUSD_ISSUER || '').trim();
+  if (!o || !/^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(o)) return RLUSD_ISSUER;
+  if (typeof process !== 'undefined' && process.env.VERCEL_ENV === 'production') return RLUSD_ISSUER;
+  try {
+    if (parseXrplNetwork(process.env.XRPL_NETWORK) !== 'testnet') return RLUSD_ISSUER;
+  } catch {
+    return RLUSD_ISSUER;
+  }
+  return o;
+}
 
 /**
  * Payment verification (SuperGrok PR #14 C1).
@@ -123,7 +142,7 @@ export function verifyLedgerTx(r: Record<string, any> | null | undefined, e: Led
   const cur = String(d?.currency || '').toUpperCase();
   const iss = String(d?.issuer || '');
   const asset =
-    cur === RLUSD_CURRENCY_HEX && iss === RLUSD_ISSUER ? 'RLUSD' : cur === USDC_CURRENCY_HEX && iss === USDC_ISSUER ? 'USDC' : null;
+    cur === RLUSD_CURRENCY_HEX && iss === effectiveRlusdIssuer() ? 'RLUSD' : cur === USDC_CURRENCY_HEX && iss === USDC_ISSUER ? 'USDC' : null;
   if (!asset) return { ok: false, reason: 'wrong currency or issuer' };
   // Integer cents: delivered value must be exact whole cents equal to the expected amount.
   // Tag path (allowOverpay): any XRPL decimal form, rounded DOWN to the cent, must be >= total.
@@ -151,7 +170,7 @@ function verifyQuotedAsset(d: unknown, e: LedgerExpect): Verdict {
   if (!o || typeof o !== 'object' || Array.isArray(o) || typeof o.value !== 'string' || typeof o.currency !== 'string' || typeof o.issuer !== 'string') {
     return { ok: false, reason: 'wrong currency or issuer' };
   }
-  if (String(o.currency).toUpperCase() !== RLUSD_CURRENCY_HEX || o.issuer !== RLUSD_ISSUER) return { ok: false, reason: 'wrong currency or issuer' };
+  if (String(o.currency).toUpperCase() !== RLUSD_CURRENCY_HEX || o.issuer !== effectiveRlusdIssuer()) return { ok: false, reason: 'wrong currency or issuer' };
   const got = toCents(o.value);
   const want = toCents(Math.round(e.usd * 100) / 100);
   if (got === null || want === null) return { ok: false, reason: 'wrong delivered amount' };
