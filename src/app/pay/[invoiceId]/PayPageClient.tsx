@@ -24,6 +24,10 @@ type View = {
   xrpAmount?: number | null;
   destinationTag?: number | null;
   issuerLogo?: string | null;
+  paidBy?: 'agent' | 'human' | null;
+  network?: 'mainnet' | 'testnet';
+  /** False when XRP quote is refused (liquidity/depth/spread); UI is RLUSD-only. */
+  xrpAvailable?: boolean;
 };
 
 const usd = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? '—' : `$${n.toFixed(2)}`);
@@ -63,7 +67,11 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
           setErr(res.status === 404 ? 'Invoice not found. Check the link with the sender.' : d.error || 'Could not load the invoice.');
           return;
         }
-        setView(d.invoice as View);
+        const inv = d.invoice as View;
+        setView(inv);
+        if (!inv.payable || inv.paidBy === 'agent' || inv.paidBy === 'human') {
+          if (String(inv.status || '').includes('paid') || inv.paidBy === 'agent' || inv.paidBy === 'human') setPaid(true);
+        }
       } catch {
         setErr('Could not load the invoice.');
       }
@@ -87,8 +95,8 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
   return (
     <main className="max-w-xl mx-auto px-4 py-10">
       <h1 className="text-2xl font-semibold mb-1">Pay invoice</h1>
-      <p className="text-xs text-[var(--text-muted)] mb-2 break-all">{invoiceId}</p>
-      <p className="text-xs text-[var(--text-muted)] mb-6">
+      <p className="text-xs text-[var(--text-muted)] mb-2 [overflow-wrap:anywhere]">{invoiceId}</p>
+      <p className="text-xs text-[var(--text-muted)] mb-6 break-normal [overflow-wrap:normal] [word-break:normal]">
         This link is private. Don&apos;t share or post it: anyone with it can view and pay this invoice.
       </p>
 
@@ -102,12 +110,12 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
               // eslint-disable-next-line @next/next/no-img-element
               <img src={view.issuerLogo} alt={`${view.payee || 'Issuer'} logo`} className="block h-auto w-auto max-h-16 max-w-[220px] object-contain" />
             ) : (
-              <div className="text-lg font-bold">{view.payee || 'Ursa Invoice user'}</div>
+              <div className="text-lg font-bold">{view.payee || 'Seller'}</div>
             )}
           </div>
           <div className="flex justify-between text-sm">
             <span className="text-[var(--text-secondary)]">From</span>
-            <span>{view.payee || 'Ursa Invoice user'}</span>
+            <span>{view.payee || 'Seller'}</span>
           </div>
           {view.dueDate && (
             <div className="flex justify-between text-sm">
@@ -129,13 +137,41 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
               <tr className="font-semibold"><td className="py-2">Total ({view.currency})</td><td className="py-2 text-right">{usd(view.total)}</td></tr>
             </tbody>
           </table>
-          <div className="text-sm">
-            Status: <span className="font-medium">{paid ? 'Paid' : view.status.replace(/_/g, ' ')}</span>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span>
+              Status:{' '}
+              <span className="font-medium">{paid || view.paidBy ? 'Paid' : view.status.replace(/_/g, ' ')}</span>
+            </span>
+            {view.paidBy === 'agent' && (
+              <span
+                className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                style={{ background: '#CCEFEC', color: '#0D6B63', border: '1px solid rgba(20,184,166,0.45)' }}
+                data-testid="agent-chip"
+              >
+                Agent
+              </span>
+            )}
+            {view.network === 'testnet' && (
+              <span
+                className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                style={{ color: '#7A4A00', border: '1px solid #D4A017', background: 'rgba(212,160,23,0.12)' }}
+                data-testid="testnet-pill"
+              >
+                Testnet
+              </span>
+            )}
           </div>
+          {view.network === 'testnet' && (
+            <p className="text-xs text-[var(--text-3)]" data-testid="testnet-funds-note">
+              Test funds. No real value.
+            </p>
+          )}
           {view.payable && !paid && invoiceForButton ? (
-            <PayInvoiceButton invoice={invoiceForButton} onPaid={() => setPaid(true)} />
+            <PayInvoiceButton invoice={invoiceForButton} onPaid={() => setPaid(true)} xrpAvailable={view.xrpAvailable === true} />
           ) : (
-            !paid && <p className="text-sm text-[var(--text-muted)]">This invoice is not open for payment.</p>
+            !paid && view.paidBy !== 'agent' && (
+              <p className="text-sm text-[var(--text-muted)]">This invoice is not open for payment.</p>
+            )
           )}
           {view.payable && !paid && (
             <ExchangePayBox
@@ -143,11 +179,30 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
               token={token}
               receiver={view.receiver}
               destinationTag={view.destinationTag}
-              xrpAmount={view.xrpAmount}
-              onPaid={() => setPaid(true)}
+              amountUsd={view.total}
+              xrpAvailable={view.xrpAvailable === true}
+              onPaid={(payer) => {
+                setPaid(true);
+                const paidBy = payer === 'agent' || payer === 'human' ? payer : 'human';
+                setView((v) => (v ? { ...v, paidBy, payable: false, status: 'paid_fee_due' } : v));
+              }}
             />
           )}
-          {paid && <p className="text-sm text-green-500">Payment verified on the XRP Ledger. Thank you!</p>}
+          {paid && view.paidBy === 'agent' && (
+            <div
+              className="rounded-xl border p-3 text-sm space-y-1"
+              style={{ borderColor: 'rgba(20,184,166,0.45)', background: 'rgba(20,184,166,0.08)' }}
+              data-testid="paid-by-agent"
+            >
+              <div className="font-semibold text-[var(--text-primary)]">Paid by agent</div>
+              <p className="text-xs text-[var(--text-secondary)]">
+                An agent paid this invoice on the XRP Ledger. Payment verified.
+              </p>
+            </div>
+          )}
+          {paid && view.paidBy !== 'agent' && (
+            <p className="text-sm text-green-500">Payment verified on the XRP Ledger. Thank you!</p>
+          )}
         </div>
       )}
 

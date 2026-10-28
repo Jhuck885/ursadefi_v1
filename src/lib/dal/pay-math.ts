@@ -22,9 +22,6 @@ export const PAYABLE_INVOICE_STATUSES = ['sent', 'overdue'] as const;
  */
 export const FEE_PAYABLE_STATUSES = ['paid_fee_due', 'paid', 'activated', 'minted'] as const;
 
-/** Max deviation of stored xrp_amount from total / live price. */
-export const XRP_TOLERANCE = 0.1;
-
 // A missing status is NOT treated as draft/payable.
 const norm = (s?: string | null) => (s || '').toLowerCase();
 export const isPayableStatus = (s?: string | null) => (PAYABLE_INVOICE_STATUSES as readonly string[]).includes(norm(s));
@@ -89,28 +86,4 @@ export function invoiceQuote(row: InvoiceRow): PayQuote {
   const destination = String(row.receiver || row.wallet_address || '').trim();
   if (!destination.startsWith('r')) return { ok: false, error: 'Invalid destination address' };
   return { ok: true, subtotal: a.subtotal, feeUsd: centsToUsd(a.feeCents), total: a.total, destination };
-}
-
-/**
- * XRP amount for a USD total at a live price. If a stored xrp_amount is given it must be
- * within XRP_TOLERANCE of the live conversion. No price -> refuse.
- */
-export function xrpForUsd(
-  usd: number,
-  xrpUsd: number | null,
-  storedXrp?: number | string | null,
-): { ok: true; xrp: number } | { ok: false; error: string } {
-  if (!xrpUsd || !Number.isFinite(xrpUsd) || xrpUsd <= 0) {
-    return { ok: false, error: 'XRP price unavailable; pay with RLUSD or USDC, or try again later' };
-  }
-  const live = parseFloat((usd / xrpUsd).toFixed(6));
-  if (!Number.isFinite(live) || live <= 0) return { ok: false, error: 'Invalid XRP amount' };
-  if (storedXrp !== undefined && storedXrp !== null && storedXrp !== '') {
-    const s = Number(storedXrp);
-    if (!Number.isFinite(s) || s <= 0 || Math.abs(s - live) / live > XRP_TOLERANCE) {
-      return { ok: false, error: 'Stored XRP amount is out of date; pay with RLUSD or USDC' };
-    }
-    return { ok: true, xrp: s };
-  }
-  return { ok: true, xrp: live };
 }

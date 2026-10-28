@@ -131,6 +131,7 @@ export default function InvoicesPage() {
               fee_waived_at: row.fee_waived_at ?? localCopy.fee_waived_at ?? null,
               pay_token: row.pay_token ?? null,
               destination_tag: row.destination_tag ?? null,
+              payer: row.payer === 'agent' || row.payer === 'human' ? row.payer : null,
             } as Invoice;
           });
 
@@ -598,7 +599,7 @@ export default function InvoicesPage() {
                               token={['sent', 'overdue'].includes(String(inv.status || '').toLowerCase()) ? inv.pay_token : null}
                               receiver={inv.receiver}
                               destinationTag={inv.destination_tag}
-                              xrpAmount={Number(inv.xrpAmount) || null}
+                              amountUsd={Number(inv.total) || null}
                               onPaid={() => updateLocalInvoice(inv.id, { status: 'paid_fee_due' })}
                             />
                           </div>

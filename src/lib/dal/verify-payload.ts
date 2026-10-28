@@ -1,25 +1,19 @@
-import { RLUSD_CURRENCY_HEX, RLUSD_ISSUER, USDC_CURRENCY_HEX, USDC_ISSUER } from '../stablecoins';
-import { parseXrplNetwork } from '../xrpl-network';
+import { RLUSD_CURRENCY_HEX, RLUSD_ISSUER, RLUSD_TESTNET_ISSUER, USDC_CURRENCY_HEX, USDC_ISSUER } from '../stablecoins';
+import { isNonProdTestnetEnv } from '../xrpl-network';
+import { floorCentsIssued, toCents } from '../money';
 
 /**
- * Opt-in testnet RLUSD issuer (classic address). URSA_TESTNET_RLUSD_ISSUER is
- * honored only when the server XRPL network is testnet and VERCEL_ENV is not
- * production; otherwise the mainnet Ripple issuer is used. Tightens the
- * test-only env override.
+ * Network-keyed RLUSD issuer.
+ * - Fail closed to mainnet Ripple issuer unless isNonProdTestnetEnv() (VERCEL_ENV set + not production + XRPL_NETWORK=testnet).
+ * - On that gated testnet path: URSA_TESTNET_RLUSD_ISSUER override if a valid classic address, else RLUSD_TESTNET_ISSUER.
+ * VERCEL_ENV unset never honors the override (self-hosted prod footgun).
  */
 export function effectiveRlusdIssuer(): string {
+  if (!isNonProdTestnetEnv()) return RLUSD_ISSUER;
   const o = (typeof process !== 'undefined' && process.env.URSA_TESTNET_RLUSD_ISSUER || '').trim();
-  if (!o || !/^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(o)) return RLUSD_ISSUER;
-  if (typeof process !== 'undefined' && process.env.VERCEL_ENV === 'production') return RLUSD_ISSUER;
-  try {
-    if (parseXrplNetwork(process.env.XRPL_NETWORK) !== 'testnet') return RLUSD_ISSUER;
-  } catch {
-    return RLUSD_ISSUER;
-  }
-  return o;
+  if (o && /^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(o)) return o;
+  return RLUSD_TESTNET_ISSUER;
 }
-import { toCents } from '../money';
-import { XRP_TOLERANCE } from './pay-math';
 
 /**
  * Payment verification (SuperGrok PR #14 C1).
@@ -67,7 +61,6 @@ export interface LedgerExpect {
   invoiceId: string;
   destination: string;
   usd: number;
-  xrpUsd: number | null;
   memoType: 'ursadefi-invoice' | 'platform-fee';
   /** 0008: the invoice's DestinationTag. A tx with this tag to the destination matches like the memo. */
   destinationTag?: number | null;
@@ -84,8 +77,6 @@ export interface LedgerExpect {
    * Memo matches are unaffected.
    */
   notBeforeMs?: number | null;
-  /** Locked XRP amount (invoices.xrp_amount). Tag-path XRP: delivered >= this; price check only if absent. */
-  lockedXrp?: number | null;
   /**
    * Platform fee: the one asset the server quoted for this payload. When set, any other asset
    * (including USDC) is refused. RLUSD must be the mainnet RLUSD issuer and currency code;
@@ -138,25 +129,8 @@ export function verifyLedgerTx(r: Record<string, any> | null | undefined, e: Led
   const d = meta.delivered_amount;
   if (d === undefined || d === null || d === 'unavailable') return { ok: false, reason: 'delivered amount unavailable' };
   if (e.asset) return verifyQuotedAsset(d, e);
-  if (typeof d === 'string') {
-    // XRP delivered_amount must be an integer drops string; "unavailable" or anything else is rejected.
-    if (!/^[0-9]{1,17}$/.test(d)) return { ok: false, reason: 'delivered amount not a valid XRP amount' };
-    const xrp = Number(d) / 1e6;
-    const locked = Number(e.lockedXrp);
-    if (e.allowOverpay && Number.isFinite(locked) && locked > 0) {
-      // Tag path: compare in drops against the locked amount; no live price needed.
-      return Number(d) >= Math.round(locked * 1e6)
-        ? { ok: true, txid: e.txid.toUpperCase(), asset: 'XRP' }
-        : { ok: false, reason: 'underpaid' };
-    }
-    if (!e.xrpUsd || !(e.xrpUsd > 0)) return { ok: false, reason: 'no XRP price', pending: true };
-    const expected = e.usd / e.xrpUsd;
-    if (!(xrp > 0)) return { ok: false, reason: 'wrong delivered amount' };
-    const dev = (xrp - expected) / expected;
-    // Below: price-drift tolerance only. Above: refused for Xaman payloads, accepted for exchange payers.
-    if (dev < -XRP_TOLERANCE || (!e.allowOverpay && dev > XRP_TOLERANCE)) return { ok: false, reason: dev < 0 ? 'underpaid' : 'wrong delivered amount' };
-    return { ok: true, txid: e.txid.toUpperCase(), asset: 'XRP' };
-  }
+  // XRP is only accepted against a server quote (e.asset 'XRP' + minDrops); never a live price or tolerance.
+  if (typeof d === 'string') return { ok: false, reason: 'XRP needs a server quote' };
   if (typeof d !== 'object' || Array.isArray(d) || typeof d.value !== 'string' || typeof d.currency !== 'string' || typeof d.issuer !== 'string') {
     return { ok: false, reason: 'delivered amount not a valid amount' };
   }
@@ -166,7 +140,9 @@ export function verifyLedgerTx(r: Record<string, any> | null | undefined, e: Led
     cur === RLUSD_CURRENCY_HEX && iss === effectiveRlusdIssuer() ? 'RLUSD' : cur === USDC_CURRENCY_HEX && iss === USDC_ISSUER ? 'USDC' : null;
   if (!asset) return { ok: false, reason: 'wrong currency or issuer' };
   // Integer cents: delivered value must be exact whole cents equal to the expected amount.
-  const got = toCents(d.value);
+  // Tag path (allowOverpay): any XRPL decimal form, rounded DOWN to the cent, must be >= total.
+  // Xaman path: exact whole cents (we set the amount on the payload).
+  const got = e.allowOverpay ? floorCentsIssued(d.value) : toCents(d.value);
   const want = toCents(Math.round(e.usd * 100) / 100);
   if (got === null || want === null) return { ok: false, reason: 'wrong delivered amount' };
   if (got < want) return { ok: false, reason: 'underpaid' };

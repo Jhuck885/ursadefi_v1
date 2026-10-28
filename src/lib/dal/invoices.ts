@@ -4,6 +4,7 @@ import { DalError, db, requireWallet } from './core';
 import type { InvoiceRow } from './pay-math';
 import { isSafeLogo } from '../invoice-html';
 import { isValidClassicAddress } from 'xrpl';
+import { serverXrplNetwork } from '../xrpl-network';
 
 const COLS = 'id, wallet_address, items, total, xrp_amount, receiver, status, created_at';
 
@@ -79,18 +80,38 @@ export interface PayerView {
   subtotal: number | null;
   fee: number | null;
   total: number | null;
-  /** XRP amount locked on the invoice (for exchange payers, who often send only XRP). */
+  /** XRP amount stored on the invoice (display only; XRP is valued at a ledger price when paid). */
   xrpAmount: number | null;
   /** 0008 DestinationTag for exchange payers; null if not assigned. */
   destinationTag: number | null;
   issuerLogo: string | null;
+  /** 0012: who settled the client payment. null when unpaid / legacy. */
+  paidBy: 'agent' | 'human' | null;
+  /** Server XRPL network for Testnet pill (never from the client). */
+  network: 'mainnet' | 'testnet';
 }
 
 export async function getPayerView(id: unknown, payToken: unknown): Promise<PayerView> {
   const r = await loadByPayToken(id, payToken, 'id, wallet_address, items, total, xrp_amount, receiver, status, from_name, due_date, description');
+  // 0012 payer is optional: a missing column must not break the pay page.
+  let rawPayer = '';
+  try {
+    const { data: prow, error: perr } = await db().from('invoices').select('payer').eq('id', String(r.id)).maybeSingle();
+    if (!perr && prow) rawPayer = String((prow as { payer?: string | null }).payer || '').toLowerCase();
+  } catch {
+    rawPayer = '';
+  }
   const issuerLogo = await loadIssuerLogo(String(r.wallet_address || ''));
   const a = checkAmounts(r as InvoiceRow);
   const status = String(r.status || '').toLowerCase();
+  const paidBy: 'agent' | 'human' | null =
+    rawPayer === 'agent' || rawPayer === 'human' ? rawPayer : null;
+  let network: 'mainnet' | 'testnet' = 'mainnet';
+  try {
+    network = serverXrplNetwork().network;
+  } catch {
+    network = 'mainnet';
+  }
   return {
     id: String(r.id),
     status,
@@ -112,6 +133,8 @@ export async function getPayerView(id: unknown, payToken: unknown): Promise<Paye
     xrpAmount: Number(r.xrp_amount) > 0 ? Number(r.xrp_amount) : null,
     destinationTag: isDestinationTag(Number(r.destination_tag)) ? Number(r.destination_tag) : null,
     issuerLogo,
+    paidBy,
+    network,
   };
 }
 
@@ -371,15 +394,26 @@ export async function deleteMyInvoice(id: unknown): Promise<void> {
 const isUnique = (e: unknown) => (e as { code?: string } | null)?.code === '23505';
 const isMissingCol = (e: unknown) => MISSING_COL.has((e as { code?: string } | null)?.code ?? '');
 
+export type PaymentPayer = 'agent' | 'human';
+
 /**
  * Server-verified client payment: sent/overdue -> paid_fee_due, storing payment_tx_hash
- * (UNIQUE after 0003, so a txid can't settle two invoices). Tolerates the column missing.
- * No session needed (payer).
+ * (UNIQUE after 0003, so a txid can't settle two invoices). Optional payer ('agent' | 'human')
+ * from 0012; column missing -> status+hash only. No session needed (payer).
  */
-export async function markInvoicePaidVerified(id: string, txid: string): Promise<boolean> {
+export async function markInvoicePaidVerified(
+  id: string,
+  txid: string,
+  payer?: PaymentPayer | null,
+): Promise<boolean> {
   const run = (patch: Record<string, unknown>) =>
     db().from('invoices').update(patch).eq('id', id).in('status', ['sent', 'overdue']).select('id');
-  let { data, error } = await run({ status: 'paid_fee_due', payment_tx_hash: txid });
+  const withPayer =
+    payer === 'agent' || payer === 'human'
+      ? { status: 'paid_fee_due', payment_tx_hash: txid, payer }
+      : { status: 'paid_fee_due', payment_tx_hash: txid };
+  let { data, error } = await run(withPayer);
+  if (error && isMissingCol(error) && payer) ({ data, error } = await run({ status: 'paid_fee_due', payment_tx_hash: txid }));
   if (error && isMissingCol(error)) ({ data, error } = await run({ status: 'paid_fee_due' }));
   if (error && isUnique(error)) throw new DalError(409, 'Transaction already used for another invoice');
   if (error) dbFail(error);

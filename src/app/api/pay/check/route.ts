@@ -5,6 +5,8 @@ import { scanForTaggedPayment } from '@/lib/dal/tag-scan';
 import { AuthStoreUnavailable, PAY_CHECK_LIMIT, PAY_CHECK_PREFIX, clientIp, consumeAttempt } from '@/lib/auth-store';
 
 export const dynamic = 'force-dynamic';
+// XRP payments are valued at their own ledger (historical reads, up to a few anchors).
+export const maxDuration = 30;
 const headers = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow' };
 
 /**

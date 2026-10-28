@@ -3,15 +3,20 @@ import { getXumm } from '@/lib/xaman.server';
 import { getAsset, toXrplAmount, isIssued, type AssetId } from '@/lib/stablecoins';
 import { getPayableInvoice } from '@/lib/dal/invoices';
 import { isDestinationTag } from '@/lib/dal/verify-payload';
-import { invoiceQuote, xrpForUsd } from '@/lib/dal/pay-math';
+import { checkAmounts, invoiceQuote } from '@/lib/dal/pay-math';
+import { makeXrpQuote, XRP_QUOTE_WINDOW_MIN, type InvoiceXrpQuote } from '@/lib/invoice-xrp-quote';
 import { errorStatus } from '@/lib/dal/core';
 import { assertSameOrigin } from '@/lib/session';
 import { AuthStoreUnavailable, clientIp, consumeAttempt, hasRecentKey, markKey } from '@/lib/auth-store';
-import { getXrpUsd } from '@/lib/xrp-price';
+import { getXrpQuoteEligibility } from '@/lib/xrp-price';
+import { XRP_UNAVAILABLE_MESSAGE } from '@/lib/invoice-xrp-quote';
 
 
-/** Xaman payload lifetime; also the window in which a second payload for the same invoice is refused. */
-export const PAY_PAYLOAD_EXPIRE_MIN = 10;
+/**
+ * Xaman payload lifetime; also the window in which a second payload for the same invoice is refused.
+ * Equal to the XRP quote window (5 min), so an expired XRP quote can be regenerated at a fresh price.
+ */
+export const PAY_PAYLOAD_EXPIRE_MIN = XRP_QUOTE_WINDOW_MIN;
 
 /**
  * Create a Xaman Payment payload for XRP or an issued stablecoin.
@@ -57,10 +62,27 @@ export async function POST(request: NextRequest) {
     const asset = getAsset(assetId);
 
     let amount = quote.total;
+    let xrpQuote: InvoiceXrpQuote | null = null;
     if (asset.id === 'XRP') {
-      const x = xrpForUsd(quote.total, await getXrpUsd(), row.xrp_amount);
-      if (!x.ok) return NextResponse.json({ error: x.error }, { status: 409 });
-      amount = x.xrp;
+      // Live quote locked for XRP_QUOTE_WINDOW_MIN: exact drops from the stored total, rounded up.
+      // Refuse (RLUSD-only) when liquidity / depth / spread / slippage fail — fail closed on RPC error.
+      const a = checkAmounts(row);
+      if (!a.ok) return NextResponse.json({ error: a.error }, { status: 400 });
+      const elig = await getXrpQuoteEligibility(quote.total);
+      if (!elig.ok) {
+        return NextResponse.json(
+          { error: XRP_UNAVAILABLE_MESSAGE, xrpAvailable: false, reason: elig.reason },
+          { status: 409 },
+        );
+      }
+      xrpQuote = makeXrpQuote(invoiceId, a.totalCents, elig.price);
+      if (!xrpQuote) {
+        return NextResponse.json(
+          { error: XRP_UNAVAILABLE_MESSAGE, xrpAvailable: false, reason: 'rpc_error' },
+          { status: 409 },
+        );
+      }
+      amount = xrpQuote.drops / 1e6;
     }
 
     // Double-pay guard: refuse while an unexpired payment payload for this invoice is open.
@@ -95,7 +117,9 @@ export async function POST(request: NextRequest) {
         ],
       },
       options: { submit: true, expire: PAY_PAYLOAD_EXPIRE_MIN },
-    });
+      // Written by our server with the API secret; verify-payment checks the payment against it.
+      ...(xrpQuote ? { custom_meta: { blob: { ...xrpQuote } } } : {}),
+    } as any);
 
     if (!payload?.uuid) {
       return NextResponse.json(
@@ -115,6 +139,7 @@ export async function POST(request: NextRequest) {
       amount,
       issued: isIssued(asset.id),
       issuer: asset.issuer || null,
+      ...(xrpQuote ? { drops: xrpQuote.drops, rate: xrpQuote.rate, rateSource: xrpQuote.source, quoteExpiresAt: new Date(xrpQuote.expiresAt).toISOString() } : {}),
       message: `Pay ${amount} ${asset.symbol} to settle invoice ${invoiceId}`.trim(),
     });
   } catch (error: any) {

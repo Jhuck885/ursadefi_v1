@@ -19,3 +19,22 @@ describe('isFeeWaived', () => {
     expect(isFeeWaived(null)).toBe(false);
   });
 });
+
+import { EXCHANGE_RLUSD_NOTE, EXCHANGE_STEPS } from '../exchange-copy';
+import { FAQ } from '../site-copy';
+describe('exchange path copy: RLUSD recommended, XRP valued at the ledger price, no manual marking', () => {
+  it('exchange note and steps say RLUSD, not XRP', () => {
+    expect(EXCHANGE_RLUSD_NOTE).toMatch(/RLUSD is recommended/);
+    expect(EXCHANGE_RLUSD_NOTE).toMatch(/on-ledger XRP\/USD price at the moment your payment is validated/);
+    expect(EXCHANGE_RLUSD_NOTE).not.toMatch(/by hand|isn't matched/);
+    expect(EXCHANGE_STEPS[0]).toBe('Choose Withdraw / Send RLUSD (recommended) or XRP, on the XRP Ledger (XRPL) network.');
+    expect(EXCHANGE_STEPS.join(' ')).not.toMatch(/Send XRP|XRP amount/);
+  });
+  it('FAQ destination-tag answer: RLUSD recommended, XRP auto-valued, no manual marking', () => {
+    const f = FAQ.find((x) => x.lead.includes('destination tag for exchange payments'))!;
+    expect(f.rest).toContain('RLUSD is recommended for exchange payments');
+    expect(f.rest).toContain('marks the invoice paid automatically');
+    expect(f.rest).not.toMatch(/by hand/);
+    expect(f.rest).not.toMatch(/send(s)? at least the XRP amount|typically send only XRP/);
+  });
+});

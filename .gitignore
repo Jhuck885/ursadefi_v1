@@ -27,3 +27,4 @@ yarn-error.log*
 
 # local vercel
 .vercel
+.env.local
