@@ -1,7 +1,6 @@
 import { RLUSD_CURRENCY_HEX, RLUSD_ISSUER, USDC_CURRENCY_HEX, USDC_ISSUER } from '../stablecoins';
 import { parseXrplNetwork } from '../xrpl-network';
 import { floorCentsIssued, toCents } from '../money';
-import { XRP_TOLERANCE } from './pay-math';
 
 /**
  * Opt-in testnet RLUSD issuer (classic address). URSA_TESTNET_RLUSD_ISSUER is

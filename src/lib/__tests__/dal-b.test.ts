@@ -404,12 +404,12 @@ describe('server-verified payment (verify-payment)', () => {
   });
   it('verifyLedgerTx: XRP without a server quote is refused; quoted XRP uses delivered_amount not Amount', () => {
     const e = { txid: TXID, invoiceId: 'INV-B', payToken: TOK, destination: B, usd: 40.2, memoType: 'ursadefi-invoice' as const };
-    const l: any = ledger({ delivered: '20200000' });
-    l.Amount = '20200000';
+    const l: any = ledger({ delivered: '20100000' });
+    l.Amount = '20100000';
     expect(verifyLedgerTx(l, e)).toMatchObject({ ok: false, reason: 'XRP needs a server quote' });
-    expect(verifyLedgerTx(l, { ...e, asset: 'XRP', minDrops: 20_200_000 }).ok).toBe(true);
+    expect(verifyLedgerTx(l, { ...e, asset: 'XRP', minDrops: 20_100_000 }).ok).toBe(true);
     l.meta.delivered_amount = String(5 * 1e6); // short delivery, full Amount
-    expect(verifyLedgerTx(l, { ...e, asset: 'XRP', minDrops: 20_200_000 })).toMatchObject({ ok: false, reason: 'underpaid' });
+    expect(verifyLedgerTx(l, { ...e, asset: 'XRP', minDrops: 20_100_000 })).toMatchObject({ ok: false, reason: 'underpaid' });
     expect(verifyLedgerTx(ledger({ validated: false }), e)).toMatchObject({ ok: false, pending: true });
     expect(txidFromPayload({ meta: { signed: true }, response: { txid: 'bad' } }).ok).toBe(false);
   });
@@ -1034,7 +1034,7 @@ describe('admin fee waiver', () => {
 describe('XRP invoice payment against the locked quote', () => {
   const U = '11111111-2222-3333-4444-555555555555';
   const now = Date.now();
-  const quote = (o: any = {}) => ({ kind: 'invoice-xrp', invoiceId: 'INV-B', totalCents: 4040, drops: 20_200_000, rate: 2, source: 'xrpl-amm-book', createdAt: now - 60_000, expiresAt: now + 4 * 60_000, ...o });
+  const quote = (o: any = {}) => ({ kind: 'invoice-xrp', invoiceId: 'INV-B', totalCents: 4020, drops: 20_100_000, rate: 2, source: 'xrpl-amm-book', createdAt: now - 60_000, expiresAt: now + 4 * 60_000, ...o });
   const run = async (delivered: string, o: { q?: any; closeMs?: number | null; noBlob?: boolean } = {}) => {
     const p: any = payload({ delivered });
     if (!o.noBlob) p.custom_meta = { blob: quote(o.q) };
@@ -1046,32 +1046,32 @@ describe('XRP invoice payment against the locked quote', () => {
   const st = () => T.invoices.find((r) => r.id === 'INV-B')!.status;
 
   it('exact quoted drops, in time -> paid', async () => {
-    expect((await run('20200000')).status).toBe(200);
+    expect((await run('20100000')).status).toBe(200);
     expect(st()).toBe('paid_fee_due');
   });
   it('overpay (more drops than quoted) -> paid', async () => {
     expect((await run('25000000')).status).toBe(200);
   });
   it('underpay by 1 drop -> 422 underpaid, unchanged', async () => {
-    const r = await run('20199999');
+    const r = await run('20099999');
     expect(r.status).toBe(422);
     expect((await r.json()).reason).toBe('underpaid');
     expect(st()).toBe('sent');
   });
   it('validated within the 2-min grace after expiry -> paid; after grace -> 409, unchanged', async () => {
-    expect((await run('20200000', { q: { createdAt: now - 6 * 60_000, expiresAt: now - 60_000 } })).status).toBe(200);
+    expect((await run('20100000', { q: { createdAt: now - 6 * 60_000, expiresAt: now - 60_000 } })).status).toBe(200);
     T.invoices.find((r) => r.id === 'INV-B')!.status = 'sent';
-    const late = await run('20200000', { q: { createdAt: now - 8 * 60_000, expiresAt: now - 3 * 60_000 } });
+    const late = await run('20100000', { q: { createdAt: now - 8 * 60_000, expiresAt: now - 3 * 60_000 } });
     expect(late.status).toBe(409);
     expect(st()).toBe('sent');
   });
   it('unknown validation time -> late (fail closed)', async () => {
-    expect((await run('20200000', { closeMs: null })).status).toBe(409);
+    expect((await run('20100000', { closeMs: null })).status).toBe(409);
   });
   it('no quote, a quote for another invoice or another total -> 422; live price is never used', async () => {
-    expect((await run('20200000', { noBlob: true })).status).toBe(422);
-    expect((await run('20200000', { q: { invoiceId: 'INV-A' } })).status).toBe(422);
-    expect((await run('20200000', { q: { totalCents: 4000 } })).status).toBe(422);
+    expect((await run('20100000', { noBlob: true })).status).toBe(422);
+    expect((await run('20100000', { q: { invoiceId: 'INV-A' } })).status).toBe(422);
+    expect((await run('20100000', { q: { totalCents: 4000 } })).status).toBe(422);
     expect(st()).toBe('sent');
   });
 });

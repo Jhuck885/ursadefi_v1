@@ -147,7 +147,7 @@ describe('0008 migration', () => {
 });
 
 describe('tag path: XRP valued at the payment ledger price', () => {
-  const row = { id: 'INV-X', wallet_address: 'rOwner', receiver: R, status: 'sent', destination_tag: TAG, items: [{ qty: 1, price: 25 }], total: 25.25, created_at: '2026-10-10T17:00:00Z' };
+  const row = { id: 'INV-X', wallet_address: 'rOwner', receiver: R, status: 'sent', destination_tag: TAG, items: [{ qty: 1, price: 25 }], total: 25.13, created_at: '2026-10-10T17:00:00Z' };
   beforeEach(() => { inv.row = { ...row }; inv.marked = []; inv.clash = false; inv.recorded = undefined; inv.noUpdate = false; });
   const run = (txs: any[], price: number | null, seen: number[] = [], o: { depth?: number; claim?: boolean } = {}) =>
     scanForTaggedPayment('INV-X', 'TOK', {
@@ -160,27 +160,27 @@ describe('tag path: XRP valued at the payment ledger price', () => {
 
   it('minDropsFor: exact ceil, no tolerance', async () => {
     const { minDropsFor } = await import('../dal/tag-scan');
-    expect(minDropsFor(25.25, 2.5)).toBe(10_100_000);
-    expect(minDropsFor(25.25, 3)).toBe(8_416_667); // 8.4166666.. -> rounded up
-    expect(minDropsFor(25.25, 0)).toBeNull();
+    expect(minDropsFor(25.13, 2.5)).toBe(10_052_000);
+    expect(minDropsFor(25.13, 3)).toBe(8_376_667); // 8.3766666.. -> rounded up
+    expect(minDropsFor(25.13, 0)).toBeNull();
     expect(minDropsFor(0, 2)).toBeNull();
   });
   it('exact XRP at the ledger price is paid; price looked up at the tx\'s own ledger', async () => {
     const seen: number[] = [];
-    const r = await run([x('10100000', { ledger: 98_765_432 })], 2.5, seen);
+    const r = await run([x('10052000', { ledger: 98_765_432 })], 2.5, seen);
     expect(r).toMatchObject({ paid: true, asset: 'XRP', price: 2.5 });
     expect(seen).toEqual([98_765_432]);
     expect(inv.marked).toEqual([H('A')]);
   });
   it('one drop short is underpaid with the received amount and shortfall', async () => {
-    const r = await run([x('10099999')], 2.5);
-    expect(r).toMatchObject({ paid: false, reason: 'underpaid', shortfall: { asset: 'XRP', received: '10.099999', receivedUsd: 25.24, shortUsd: 0.01, price: 2.5 } });
+    const r = await run([x('10051999')], 2.5);
+    expect(r).toMatchObject({ paid: false, reason: 'underpaid', shortfall: { asset: 'XRP', received: '10.051999', receivedUsd: 25.12, shortUsd: 0.01, price: 2.5 } });
     expect(inv.marked).toEqual([]);
   });
-  it('VERT\'s Kraken-size payment (18.0357 XRP) at $1.41 covers $25.25; at $1.40 it is a hair short ($0.01)', async () => {
-    expect(await run([x('18035700')], 1.41)).toMatchObject({ paid: true });
+  it('VERT\'s Kraken-size payment (17.942858 XRP) at $1.41 covers $25.13; at $1.40 it is a hair short ($0.01)', async () => {
+    expect(await run([x('17942858')], 1.41)).toMatchObject({ paid: true });
     inv.marked = [];
-    expect(await run([x('18035700')], 1.4)).toMatchObject({ paid: false, shortfall: { shortUsd: 0.01 } });
+    expect(await run([x('17942858')], 1.4)).toMatchObject({ paid: false, shortfall: { shortUsd: 0.01 } });
   });
   it('overpaid XRP is accepted', async () => {
     expect(await run([x('50000000')], 2.5)).toMatchObject({ paid: true });
@@ -197,7 +197,7 @@ describe('tag path: XRP valued at the payment ledger price', () => {
     expect(seen).toEqual([]);
   });
   it('an underpaid tx and a later full tx: the full one pays', async () => {
-    expect(await run([x('1000000', { hash: H('B') }), x('10100000', { hash: H('C') })], 2.5)).toMatchObject({ paid: true, txid: H('C') });
+    expect(await run([x('1000000', { hash: H('B') }), x('10052000', { hash: H('C') })], 2.5)).toMatchObject({ paid: true, txid: H('C') });
   });
   it('at most MAX_XRP_VALUATIONS ledger valuations per check', async () => {
     const seen: number[] = [];
@@ -206,9 +206,9 @@ describe('tag path: XRP valued at the payment ledger price', () => {
     expect(seen).toHaveLength(3);
   });
   it('R1: depth below 10x the invoice at any reading -> pending, never marked; at 10x -> paid', async () => {
-    expect(await run([x('50000000')], 2.5, [], { depth: 252.49 })).toMatchObject({ paid: false, reason: expect.stringMatching(/too thin.*will retry/) });
+    expect(await run([x('50000000')], 2.5, [], { depth: 251.29 })).toMatchObject({ paid: false, reason: expect.stringMatching(/too thin.*will retry/) });
     expect(inv.marked).toEqual([]);
-    expect(await run([x('50000000')], 2.5, [], { depth: 252.5 })).toMatchObject({ paid: true });
+    expect(await run([x('50000000')], 2.5, [], { depth: 251.3 })).toMatchObject({ paid: true });
   });
   it('F1: per-invoice valuation limit -> pending, no ledger reads', async () => {
     const seen: number[] = [];
@@ -221,13 +221,13 @@ describe('tag path: XRP valued at the payment ledger price', () => {
     expect(XRP_VALUATION_PREFIX).toBe('xrpval:');
   });
   it('F2: RLUSD sub-cent / exponent forms on the tag path', async () => {
-    for (const v of ['25.2531', '2.5253e1', '25.25', '2525e-2']) { inv.marked = []; expect(await run([tx(v)], null)).toMatchObject({ paid: true }); }
+    for (const v of ['25.1399', '2.513e1', '25.13', '2513e-2']) { inv.marked = []; expect(await run([tx(v)], null)).toMatchObject({ paid: true }); }
     inv.marked = [];
-    expect(await run([tx('25.249999')], null)).toMatchObject({ paid: false, shortfall: { received: '25.24', shortUsd: 0.01 } });
+    expect(await run([tx('25.129999')], null)).toMatchObject({ paid: false, shortfall: { received: '25.12', shortUsd: 0.01 } });
     // Xaman path stays exact cents
-    expect(verifyLedgerTx(tx('25.2531'), { ...base, usd: 25.25, destinationTag: TAG }).ok).toBe(false);
+    expect(verifyLedgerTx(tx('25.1399'), { ...base, usd: 25.13, destinationTag: TAG }).ok).toBe(false);
   });
   it('RLUSD underpay reports its shortfall too', async () => {
-    expect(await run([tx('25.00')], 2.5)).toMatchObject({ paid: false, shortfall: { asset: 'RLUSD', received: '25.00', shortUsd: 0.25 } });
+    expect(await run([tx('25.00')], 2.5)).toMatchObject({ paid: false, shortfall: { asset: 'RLUSD', received: '25.00', shortUsd: 0.13 } });
   });
 });

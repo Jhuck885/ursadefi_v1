@@ -116,8 +116,8 @@ describe('print procedure block (live-data shapes, 10/10)', () => {
 describe('printed invoice: RLUSD for exchange payments, no XRP QR', () => {
   it('payment line and exchange note are RLUSD; no QR section without a QR', () => {
     const h = buildInvoiceHtml({ ...base, invoice: { id: 'INV-1', receiver: 'rUM1DNfQdRbNHR7oS5tm7VTpgt5vLc8oJW', destination_tag: 42, items: [] } as any, cleanId: 'INV-1', qrDataUrl: '' });
-    expect(h).toContain('Pay 101.00 RLUSD</strong> to wallet:');
-    expect(h).toContain('Amount: <span class="mono">101.00 RLUSD</span>');
+    expect(h).toContain('Pay 100.50 RLUSD</strong> to wallet:');
+    expect(h).toContain('Amount: <span class="mono">100.50 RLUSD</span>');
     expect(h).not.toMatch(/Pay [0-9.]+ XRP/);
     expect(h).not.toContain('class="qr-section"');
   });
@@ -128,7 +128,7 @@ describe('printed invoice RLUSD QR', () => {
     const inv = { id: 'INV-1', receiver: 'rUM1DNfQdRbNHR7oS5tm7VTpgt5vLc8oJW', destination_tag: 42, items: [] } as any;
     const h = buildInvoiceHtml({ ...base, invoice: inv, cleanId: 'INV-1', qrDataUrl: 'data:image/png;base64,QQ' });
     expect(h).toContain('alt="RLUSD payment QR code"');
-    expect(h).toContain('Scan with Xaman to pay 101.00 RLUSD (recommended) to the address and tag above');
+    expect(h).toContain('Scan with Xaman to pay 100.50 RLUSD (recommended) to the address and tag above');
     expect(h).toContain('with destination tag 42. Matched automatically.');
     expect(h).not.toMatch(/by hand|mark it as paid/);
     expect(h).toContain('data-copy="rUM1DNfQdRbNHR7oS5tm7VTpgt5vLc8oJW"');
