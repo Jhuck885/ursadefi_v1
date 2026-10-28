@@ -161,6 +161,29 @@ export function fillSlippageBps(
 }
 
 /**
+ * Constant-product AMM fill slippage for spending `invoiceUsd` RLUSD to buy XRP.
+ * Effective price = invoiceUsd / xrpOut; slippage vs the pool spot (rlusd/xrp).
+ * Infinity if the pool cannot cover. Replaces the old synthetic book level at
+ * mid*(1+depthBand/2), which reported a flat ~100 bps for every size ≤ ammUp.
+ */
+export function ammFillSlippageBps(
+  amm: { xrp: number; rlusd: number },
+  invoiceUsd: number,
+): number {
+  if (!(invoiceUsd > 0) || !(amm.xrp > 0) || !(amm.rlusd > 0)) {
+    return Number.POSITIVE_INFINITY;
+  }
+  const spot = amm.rlusd / amm.xrp;
+  if (!(spot > 0) || !Number.isFinite(spot)) return Number.POSITIVE_INFINITY;
+  const k = amm.xrp * amm.rlusd;
+  const newR = amm.rlusd + invoiceUsd;
+  const xrpOut = amm.xrp - k / newR;
+  if (!(xrpOut > 0) || !Number.isFinite(xrpOut)) return Number.POSITIVE_INFINITY;
+  const eff = invoiceUsd / xrpOut;
+  return ((eff - spot) / spot) * 10_000;
+}
+
+/**
  * Build a quote-market snapshot from AMM + book levels (pure; unit-tested).
  * `depthBand` is the fraction around mid used for near-mid depth (same idea as PRICE_LIMITS.DEPTH_BAND).
  */
@@ -199,16 +222,17 @@ export function marketFromLiquidity(
   const bidDepth =
     ammDown + bids.filter((l) => l.price >= mid * (1 - depthBand)).reduce((s, l) => s + l.usd, 0);
   const depthUsd = Math.min(askDepth, bidDepth);
-  // Fill walks asks; fold in AMM up-band as a synthetic top-of-book level at mid*(1+band/2).
-  const fillAsks = hasAmm && ammUp > 0
-    ? [{ price: mid * (1 + depthBand / 2), usd: ammUp }, ...asks]
-    : asks;
+  // Fill slippage: constant-product AMM impact when a pool is present; otherwise walk asks.
+  // Do not model the AMM as a single level at mid*(1+band/2) — that floor is exactly 100 bps
+  // when band=0.02 and always fails the 75 bps cap for any invoice ≤ ammUp.
+  const fillSlip =
+    hasAmm && amm ? ammFillSlippageBps(amm, invoiceUsd) : fillSlippageBps(asks, mid, invoiceUsd);
   return {
     hasAmm,
     hasBook: true,
     mid,
     spreadBps,
     depthUsd,
-    fillSlippageBps: fillSlippageBps(fillAsks, mid, invoiceUsd),
+    fillSlippageBps: fillSlip,
   };
 }
