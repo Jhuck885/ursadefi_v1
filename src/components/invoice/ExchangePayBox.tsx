@@ -41,7 +41,7 @@ export default function ExchangePayBox({
   receiver: string;
   destinationTag: number | null | undefined;
   xrpAmount: number | null | undefined;
-  onPaid?: () => void;
+  onPaid?: (payer?: 'agent' | 'human' | null) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -66,7 +66,8 @@ export default function ExchangePayBox({
       const d = await res.json().catch(() => ({}));
       if (res.ok && d.paid) {
         setMsg('Payment found and verified on the XRP Ledger.');
-        onPaidRef.current?.();
+        const p = d.payer === 'agent' || d.payer === 'human' ? d.payer : null;
+        onPaidRef.current?.(p);
       } else if (res.ok) {
         setMsg(d.reason === 'underpaid' ? 'A payment with this tag was found, but it is less than the amount due.' : 'No matching payment found yet. Exchanges can take a few minutes; try again shortly.');
       } else {
@@ -97,7 +98,8 @@ export default function ExchangePayBox({
         if (cancelled) return;
         if (res.ok && d.paid) {
           setMsg('Payment found and verified on the XRP Ledger.');
-          onPaidRef.current?.();
+          const p = d.payer === 'agent' || d.payer === 'human' ? d.payer : null;
+          onPaidRef.current?.(p);
         }
       } catch {
         /* quiet on auto-check errors */

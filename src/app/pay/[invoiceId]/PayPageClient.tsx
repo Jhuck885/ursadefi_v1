@@ -67,8 +67,8 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
         }
         const inv = d.invoice as View;
         setView(inv);
-        if (inv.paidBy === 'agent' || !inv.payable) {
-          if (String(inv.status || '').includes('paid') || inv.paidBy === 'agent') setPaid(true);
+        if (!inv.payable || inv.paidBy === 'agent' || inv.paidBy === 'human') {
+          if (String(inv.status || '').includes('paid') || inv.paidBy === 'agent' || inv.paidBy === 'human') setPaid(true);
         }
       } catch {
         setErr('Could not load the invoice.');
@@ -143,7 +143,7 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
             {view.paidBy === 'agent' && (
               <span
                 className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold"
-                style={{ background: 'rgba(20, 184, 166, 0.15)', color: '#0F766E', border: '1px solid rgba(20,184,166,0.45)' }}
+                style={{ background: '#CCEFEC', color: '#0D6B63', border: '1px solid rgba(20,184,166,0.45)' }}
                 data-testid="agent-chip"
               >
                 Agent
@@ -160,7 +160,7 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
             )}
           </div>
           {view.network === 'testnet' && (
-            <p className="text-xs text-[var(--text-muted)]" data-testid="testnet-funds-note">
+            <p className="text-xs text-[var(--text-3)]" data-testid="testnet-funds-note">
               Test funds. No real value.
             </p>
           )}
@@ -178,9 +178,10 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
               receiver={view.receiver}
               destinationTag={view.destinationTag}
               xrpAmount={view.xrpAmount}
-              onPaid={() => {
+              onPaid={(payer) => {
                 setPaid(true);
-                setView((v) => (v ? { ...v, paidBy: 'agent', payable: false, status: 'paid_fee_due' } : v));
+                const paidBy = payer === 'agent' || payer === 'human' ? payer : 'human';
+                setView((v) => (v ? { ...v, paidBy, payable: false, status: 'paid_fee_due' } : v));
               }}
             />
           )}

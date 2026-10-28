@@ -363,7 +363,7 @@ export default function InvoiceCard({ invoice }: Props) {
             <span className="font-semibold text-[var(--text-primary)]">Paid by agent</span>
             <span
               className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold"
-              style={{ background: 'rgba(20, 184, 166, 0.15)', color: '#0F766E', border: '1px solid rgba(20,184,166,0.45)' }}
+              style={{ background: '#CCEFEC', color: '#0D6B63', border: '1px solid rgba(20,184,166,0.45)' }}
             >
               Agent
             </span>
@@ -379,11 +379,11 @@ export default function InvoiceCard({ invoice }: Props) {
           </div>
           {feeDue && (
             <p className="text-xs text-[var(--text-secondary)] mt-1">
-              Forward your {PLATFORM_FEE_PERCENT_LABEL} fee (RLUSD or XRP) to keep invoicing. Invoices are $25 minimum.
+              Forward your {PLATFORM_FEE_PERCENT_LABEL} fee (RLUSD or XRP) to keep invoicing. Invoices are $25 minimum. · Paid on XRPL.
             </p>
           )}
           {process.env.NEXT_PUBLIC_XRPL_NETWORK === 'testnet' ? (
-            <p className="text-xs text-[var(--text-muted)] mt-1">Test funds. No real value.</p>
+            <p className="text-xs text-[var(--text-3)] mt-1" data-testid="testnet-funds-note">Test funds. No real value.</p>
           ) : null}
         </div>
       )}
