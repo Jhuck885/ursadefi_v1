@@ -9,8 +9,8 @@
 import { api } from '@/lib/data-client';
 import { avatarColor, avatarOrDefault } from '@/lib/avatars';
 
-import { isSafeLogo } from '@/lib/invoice-html';
-export { isSafeLogo };
+import { isSafeLogo, isRenderableIssuerLogo } from '@/lib/invoice-html';
+export { isSafeLogo, isRenderableIssuerLogo };
 
 /** Tint the transparent bear mark to `color` and return a PNG data URL ('' on failure). */
 export async function tintMark(color: string, px = 256): Promise<string> {
@@ -36,11 +36,11 @@ export async function tintMark(color: string, px = 256): Promise<string> {
 
 /** Uploaded logo if present (local profile first, then server profile), else '' (name-only header; no bear fallback). */
 export async function resolveIssuerLogo(localLogo?: string, skipServer = false): Promise<string> {
-  if (isSafeLogo(localLogo)) return localLogo;
+  if (isRenderableIssuerLogo(localLogo)) return localLogo;
   if (!skipServer) {
     try {
       const r = await api.getProfile();
-      if (isSafeLogo(r?.data?.logo_data_url)) return r.data.logo_data_url;
+      if (isRenderableIssuerLogo(r?.data?.logo_data_url)) return r.data.logo_data_url;
     } catch {}
   }
   return '';

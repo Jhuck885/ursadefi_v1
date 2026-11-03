@@ -16,6 +16,7 @@ import { api } from '@/lib/data-client';
 import { isDemoWallet } from '@/lib/demo';
 import { calcPlatformFee, PLATFORM_FEE_PERCENT_LABEL } from '@/lib/constants';
 import { isFeeWaived, isPaidFeeDue, isSettled, statusLabel } from '@/lib/invoice-status';
+import StatusPill from '@/components/ui/StatusPill';
 
 type InvoiceReminder = {
   invoiceId: string;
@@ -494,15 +495,7 @@ export default function InvoicesPage() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-3 mb-1 flex-wrap">
                           <span className="font-mono text-sm text-[var(--brand-primary)]">{inv.id}</span>
-                          <span className={`text-xs px-2 py-0.5 rounded-full ${
-                            settled
-                              ? 'bg-emerald-500/15 text-emerald-500'
-                              : feeDue
-                              ? 'bg-amber-500/15 text-amber-500'
-                              : 'bg-[var(--bg-tertiary)] text-[var(--text-secondary)]'
-                          }`}>
-                            {label}
-                          </span>
+                          <StatusPill status={inv.status} label={label} />
                           {inv.settlement_rail && (
                             <span className="text-[10px] text-[var(--text-muted)] uppercase">
                               {inv.settlement_rail.replace('_', ' ')}
@@ -537,7 +530,7 @@ export default function InvoicesPage() {
                         {feeDue && (
                           <button
                             onClick={() => setFeeFor(inv)}
-                            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-amber-600 hover:bg-amber-500 text-white rounded-full transition"
+                            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium btn-warning transition"
                           >
                             <DollarSign className="w-3.5 h-3.5" />
                             Pay fee ${feeUsd.toFixed(2)}
@@ -554,7 +547,7 @@ export default function InvoicesPage() {
                           </button>
                         )}
                         {settled && (
-                          <span className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-emerald-500/15 text-emerald-500 rounded-full">
+                          <span className="status-pill status-pill--settled">
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             Settled
                           </span>
@@ -574,7 +567,7 @@ export default function InvoicesPage() {
                         </button>
                         <button
                           onClick={() => handleDelete(inv)}
-                          className="p-2 text-red-400 hover:bg-red-950/40 rounded-xl transition"
+                          className="p-2 text-[var(--danger)] hover:bg-[var(--danger-bg)] rounded-xl transition"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>

@@ -278,7 +278,7 @@ export default function ClientsPage() {
                   </div>
 
                   <div className="flex gap-2">
-                    <button onClick={() => confirmDelete(client)} className="px-4 py-2 text-sm text-red-400 hover:text-red-500 hover:bg-red-950/50 rounded-xl transition">Delete</button>
+                    <button onClick={() => confirmDelete(client)} className="px-4 py-2 text-sm text-[var(--danger)] hover:opacity-90 hover:bg-[var(--danger-bg)] rounded-xl transition">Delete</button>
                     <button onClick={() => startEdit(client)} className="px-4 py-2 text-sm border border-[var(--border-color)] hover:bg-[var(--bg-secondary)] rounded-xl transition">Edit</button>
                   </div>
                 </div>

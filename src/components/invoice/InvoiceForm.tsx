@@ -480,7 +480,7 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
             className="w-full bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-[var(--brand-primary)]"
             placeholder="Project Alpha - Phase 1"
           />
-          {errors.invoiceName && <p className="text-red-400 text-xs mt-1">{errors.invoiceName.message}</p>}
+          {errors.invoiceName && <p className="text-danger text-xs mt-1">{errors.invoiceName.message}</p>}
         </div>
 
         <div>
@@ -532,7 +532,7 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
             className="w-full bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-[var(--brand-primary)]"
             placeholder="Client name or email"
           />
-          {errors.to && <p className="text-red-400 text-xs mt-1">{errors.to.message}</p>}
+          {errors.to && <p className="text-danger text-xs mt-1">{errors.to.message}</p>}
         </div>
 
         <div>
@@ -564,7 +564,7 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
             {belowInvoiceMin && (
               <p className="text-amber-400 text-xs mt-1">Minimum service amount is ${MIN_INVOICE_USD}</p>
             )}
-            {errors.amount && <p className="text-red-400 text-xs mt-1">{errors.amount.message}</p>}
+            {errors.amount && <p className="text-danger text-xs mt-1">{errors.amount.message}</p>}
           </div>
           <div>
             <label className="block text-xs text-[var(--text-secondary)] mb-1">DUE DATE</label>

@@ -58,7 +58,7 @@ export default function LeftSidebar() {
         {isConnected ? (
           <button
             onClick={disconnect}
-            className="flex w-full items-center gap-3 px-4 py-3 rounded-full hover:bg-red-950/30 text-red-400 text-sm transition border border-transparent hover:border-red-900"
+            className="flex w-full items-center gap-3 px-4 py-3 rounded-full hover:bg-[var(--danger-bg)] text-[var(--danger)] text-sm transition border border-transparent hover:border-[var(--danger-border)]"
           >
             <LogOut className="w-5 h-5" />
             <span>Disconnect Wallet</span>
@@ -72,7 +72,7 @@ export default function LeftSidebar() {
               href="/"
               className="flex w-full items-center justify-center gap-2 px-4 py-3 rounded-full btn-primary text-sm font-medium transition"
             >
-              Connect Wallet
+              Connect with Xaman
             </Link>
           </div>
         )}

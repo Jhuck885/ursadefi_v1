@@ -21,8 +21,8 @@ describe('header bear mark (avatar / invoice chrome mask)', () => {
   });
 });
 
-describe('chrome wordmark (spec-rev3)', () => {
-  it('ships Designer transparent light/dark SVGs under public/wordmark/', () => {
+describe('chrome header lockup (BrandMark + Ursa)', () => {
+  it('ships Designer transparent light/dark SVGs under public/wordmark/ (kept for legacy)', () => {
     for (const f of [
       'public/wordmark/ursa-invoice-wordmark-light.svg',
       'public/wordmark/ursa-invoice-wordmark-dark.svg',
@@ -33,34 +33,37 @@ describe('chrome wordmark (spec-rev3)', () => {
       expect(existsSync(f), f).toBe(true);
     }
   });
-  it('Wordmark component uses transparent SVGs (no opaque light PNG box)', () => {
-    const s = readFileSync('src/components/layout/Wordmark.tsx', 'utf8');
-    expect(s).toMatch(/\$\{base\}-light\.svg/);
-    expect(s).toMatch(/\$\{base\}-dark\.svg/);
-    expect(s).toMatch(/ursa-invoice-wordmark/);
-    expect(s).not.toMatch(/-light-\d+\.png/);
-  });
-  it('header BrandLink uses Wordmark, not BrandMark or ursa-logo raster', () => {
-    const s = readFileSync('src/components/layout/ClientShell.tsx', 'utf8');
-    expect(s).toContain('<Wordmark');
-    expect(s).not.toContain('<BrandMark');
+  it('HeaderLockup uses BrandMark + Ursa word, never ursa-logo.png', () => {
+    const s = readFileSync('src/components/layout/HeaderLockup.tsx', 'utf8');
+    expect(s).toContain('<BrandMark');
+    expect(s).toContain('Ursa');
     expect(s).not.toContain('/ursa-logo.png');
   });
-  it('landing and login use Wordmark (chrome only)', () => {
-    for (const f of ['src/app/HomeClient.tsx', 'src/app/login/page.tsx']) {
-      const s = readFileSync(f, 'utf8');
-      expect(s).toContain('<Wordmark');
-      expect(s).not.toContain('<BrandMark');
-    }
+  it('header BrandLink uses HeaderLockup, not Wordmark', () => {
+    const s = readFileSync('src/components/layout/ClientShell.tsx', 'utf8');
+    expect(s).toContain('<HeaderLockup');
+    expect(s).not.toContain('<Wordmark');
+  });
+  it('landing and login: BrandMark lockup; no ursa-logo raster on chrome', () => {
+    const home = readFileSync('src/app/HomeClient.tsx', 'utf8');
+    expect(home).toContain('<BrandMark');
+    expect(home).not.toContain('/ursa-logo.png');
+    expect(home).toMatch(/Connect with Xaman/);
+    expect(home).not.toMatch(/USDC/);
+    expect(home).toContain('Demo Co');
+    const login = readFileSync('src/app/login/page.tsx', 'utf8');
+    expect(login).toContain('<HeaderLockup');
+    expect(login).not.toContain('<Wordmark');
+    expect(login).not.toContain('/ursa-logo.png');
   });
   it('invoice-html still has no Ursa Invoice wordmark header (Powered By Ursa footer is #58)', () => {
     const s = readFileSync('src/lib/invoice-html.ts', 'utf8');
     expect(s).not.toMatch(/ursa-invoice-wordmark/);
-    // "Powered By Ursa" is intentional once #58 is in the batch (see powered-by.test.ts).
   });
-  it('CSS toggles light/dark wordmark images', () => {
+  it('CSS toggles light/dark wordmark images (assets retained) and lockup', () => {
     const css = readFileSync('src/app/globals.css', 'utf8');
     expect(css).toMatch(/\.wordmark \.wordmark-dark \{\s*display: none;/);
     expect(css).toMatch(/\.dark \.wordmark \.wordmark-light \{\s*display: none;/);
+    expect(css).toMatch(/\.header-lockup/);
   });
 });
