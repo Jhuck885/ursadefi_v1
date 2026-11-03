@@ -7,13 +7,14 @@ import { useToast } from '@/components/ui/Toast';
 import { isDemoWallet } from '@/lib/demo';
 import { useWallet } from '@/context/WalletContext';
 import { XRP_PRICE_WARNING, XRP_UNAVAILABLE_MESSAGE } from '@/lib/invoice-xrp-quote';
+import { isLegacyUsdcInvoice, LEGACY_USDC_UNPAID_MESSAGE } from '@/lib/legacy-usdc';
 
 interface Props {
   invoice: Invoice;
   /** Called once the server has verified the payment (status -> paid_fee_due). */
   onPaid?: () => void;
   /**
-   * When false, hide XRP (and USDC) and show RLUSD-only with a short fallback line.
+   * When false, hide XRP and show RLUSD-only with a short fallback line.
    * Undefined is treated as false (fail closed) so a missing flag never offers a bad XRP quote.
    */
   xrpAvailable?: boolean;
@@ -140,6 +141,11 @@ export default function PayInvoiceButton({ invoice, onPaid, xrpAvailable }: Prop
 
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {isLegacyUsdcInvoice(invoice) && (
+        <div role="status" className="alert-warning text-sm px-3 py-2 rounded-xl w-full">
+          {LEGACY_USDC_UNPAID_MESSAGE}
+        </div>
+      )}
       {offerXrp && assetId === 'XRP' && (
         <p className="w-full text-xs text-amber-500" data-testid="xrp-price-warning">{XRP_PRICE_WARNING()}</p>
       )}

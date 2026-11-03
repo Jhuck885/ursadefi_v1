@@ -87,13 +87,12 @@ export async function POST(request: NextRequest) {
       }
 
       case 'list_settlement_rails':
-        // C4: RLUSD is the default settlement asset, and USDC and XRP are also supported.
+        // C4: RLUSD is the default settlement asset, and XRP is also supported.
         return NextResponse.json({
           default: 'xrpl_rlusd',
           summary: C.C4,
           rails: [
             { id: 'xrpl_rlusd', asset: 'RLUSD', label: 'RLUSD on XRPL', default: true, note: C.C13 },
-            { id: 'xrpl_usdc', asset: 'USDC', label: 'USDC on XRPL', default: false, note: C.C13 },
             { id: 'xrpl_xrp', asset: 'XRP', label: 'XRP on XRPL', default: false, note: C.C12 },
             { id: 'external', label: 'External / bank / other', default: false },
           ],

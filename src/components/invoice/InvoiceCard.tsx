@@ -14,6 +14,7 @@ import { isDemoWallet } from '@/lib/demo';
 import { MIN_MINT_USD, PLATFORM_FEE_PERCENT_LABEL } from '@/lib/constants';
 import { isSettled, isPaidFeeDue, statusLabel } from '@/lib/invoice-status';
 import StatusPill from '@/components/ui/StatusPill';
+import { isLegacyUsdcInvoice, LEGACY_USDC_UNPAID_MESSAGE } from '@/lib/legacy-usdc';
 
 interface Props {
   invoice: Invoice;
@@ -303,7 +304,7 @@ export default function InvoiceCard({ invoice }: Props) {
     const amount = invoice.total;
     const client = invoice.to || (invoice as any).clientName || 'client';
     const bithomp = localNftId ? `https://bithomp.com/nft/${localNftId}` : '';
-    let text = `Just sent a $${amount} invoice to ${client} with @UrsaDeFi\n\nWallet to wallet on the XRP Ledger via @XamanWallet · settle in RLUSD, USDC, or XRP\n\n#XRPL #RLUSD #invoicing\n\nTry it: ursadefi.com`;
+    let text = `Just sent a $${amount} invoice to ${client} with @UrsaDeFi\n\nWallet to wallet on the XRP Ledger via @XamanWallet · settle in RLUSD or XRP\n\n#XRPL #RLUSD #invoicing\n\nTry it: ursadefi.com`;
     if (localNftId) text += `\n\nMinted as XRPL NFT\n${bithomp}`;
     window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, '_blank');
   };
@@ -327,6 +328,9 @@ export default function InvoiceCard({ invoice }: Props) {
 
   return (
     <div className="border border-[var(--card-border)] rounded-3xl p-5 bg-[var(--card-bg)] hover:border-[var(--brand-primary)]/40 transition-all group relative" data-card>
+      {isLegacyUsdcInvoice(invoice) && !String(invoice.status||'').includes('paid') && (
+        <div role="status" className="alert-warning text-sm px-3 py-2 mb-3 rounded-xl">{LEGACY_USDC_UNPAID_MESSAGE}</div>
+      )}
       {showBurnConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
           <div className="bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-2xl p-6 max-w-sm w-full shadow-xl">
