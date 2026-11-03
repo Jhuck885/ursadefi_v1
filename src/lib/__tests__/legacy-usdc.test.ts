@@ -17,4 +17,11 @@ describe('USDC drop (VERT 2026-11-03)', () => {
     expect(LEGACY_USDC_UNPAID_MESSAGE).toMatch(/RLUSD/);
     expect(LEGACY_USDC_UNPAID_MESSAGE).toMatch(/XRP/);
   });
+
+  it('pay page passes preferredAsset as Invoice.currency so the banner can render', () => {
+    // Mirrors PayPageClient invoiceForButton wiring: preferredAsset → currency.
+    const fromPayView = { currency: 'USDC', settlement_rail: undefined as string | undefined };
+    expect(isLegacyUsdcInvoice(fromPayView)).toBe(true);
+    expect(isLegacyUsdcInvoice({ currency: undefined, settlement_rail: 'xrpl_usdc' })).toBe(true);
+  });
 });

@@ -142,7 +142,7 @@ export default function PayInvoiceButton({ invoice, onPaid, xrpAvailable }: Prop
   return (
     <div className="flex flex-wrap items-center gap-2">
       {isLegacyUsdcInvoice(invoice) && (
-        <div role="status" className="alert-warning text-sm px-3 py-2 rounded-xl w-full">
+        <div role="status" className="alert-warning text-sm px-3 py-2 rounded-xl w-full" data-testid="legacy-usdc-banner">
           {LEGACY_USDC_UNPAID_MESSAGE}
         </div>
       )}
