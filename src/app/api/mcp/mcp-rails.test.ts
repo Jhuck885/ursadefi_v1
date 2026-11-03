@@ -20,6 +20,8 @@ describe('/api/mcp settlement rails (VERT 09:32 CT 10/10)', () => {
     expect(r.default_settlement_asset).toBe('RLUSD');
     expect(r.settlement_assets).toEqual(['RLUSD', 'XRP']);
     expect(r.settlement_rails).not.toContain('x_money');
+    expect(r.settlement_rails).not.toContain('xrpl_usdc');
+    expect(r.settlement_rails).toEqual(['xrpl_rlusd', 'xrpl_xrp', 'external']);
     expect(r.settlement_rails[0]).toBe('xrpl_rlusd');
   });
 });

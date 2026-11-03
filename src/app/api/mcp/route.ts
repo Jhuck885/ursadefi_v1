@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
           tax_regions: ['US', 'Europe', 'Japan'],
           default_settlement_asset: DEFAULT_ASSET,
           settlement_assets: SETTLEMENT_ASSETS,
-          settlement_rails: ['xrpl_rlusd', 'xrpl_usdc', 'xrpl_xrp', 'external'],
+          settlement_rails: ['xrpl_rlusd', 'xrpl_xrp', 'external'],
         });
 
       case 'quote_platform_fee': {
