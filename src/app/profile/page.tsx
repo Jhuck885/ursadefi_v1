@@ -490,7 +490,7 @@ export default function ProfilePage() {
                 <span className="text-[var(--text-muted)]">→</span>
               </Link>
 
-              <button onClick={disconnect} className="flex items-center justify-between w-full px-4 py-3 rounded-xl hover:bg-red-950/30 text-red-400 transition border border-transparent hover:border-red-900/50">
+              <button onClick={disconnect} className="flex items-center justify-between w-full px-4 py-3 rounded-xl hover:bg-[var(--danger-bg)] text-[var(--danger)] transition border border-transparent hover:border-[var(--danger-border)]">
                 <span className="flex items-center gap-3">
                   <LogOut className="w-5 h-5" />
                   Disconnect Wallet

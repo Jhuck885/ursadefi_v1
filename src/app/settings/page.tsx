@@ -77,7 +77,7 @@ export default function SettingsPage() {
               {isConnected && (
                 <button
                   onClick={disconnect}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 border border-red-900/50 text-red-400 hover:bg-red-950/30 rounded-full text-sm transition"
+                  className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 border border-[var(--danger-border)] text-[var(--danger)] hover:bg-[var(--danger-bg)] rounded-full text-sm transition"
                 >
                   <LogOut className="w-4 h-4" />
                   Disconnect
@@ -87,7 +87,7 @@ export default function SettingsPage() {
               {isConnected && !isDemoWallet(wallet?.address) && (
                 <button
                   onClick={logoutEverywhere}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 border border-red-900/50 text-red-400 hover:bg-red-950/30 rounded-full text-sm transition"
+                  className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 border border-[var(--danger-border)] text-[var(--danger)] hover:bg-[var(--danger-bg)] rounded-full text-sm transition"
                 >
                   <LogOut className="w-4 h-4" />
                   Log out everywhere

@@ -108,7 +108,7 @@ export default function XRPLConnect({ onConnect }: XRPLConnectProps = {}) {
           >
             {loading ? 'Connecting to Xaman...' : 'Connect with Xaman'}
           </button>
-          {error && <p className="text-red-400 text-xs mt-2">{error}</p>}
+          {error && <p className="text-danger text-xs mt-2">{error}</p>}
           <p className="text-[11px] text-[var(--text-muted)]">
             Only scan QR codes shown on ursadefi.com. Ursa Invoice will never send you a sign-in QR.
           </p>

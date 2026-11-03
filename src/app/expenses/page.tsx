@@ -414,7 +414,7 @@ export default function ExpensesPage() {
                     <span className="font-semibold">{Number(e.amount).toFixed(2)}</span>
                     <button
                       onClick={() => handleDelete(e.id)}
-                      className="p-2 text-red-400 hover:bg-red-950/40 rounded-xl transition"
+                      className="p-2 text-[var(--danger)] hover:bg-[var(--danger-bg)] rounded-xl transition"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
