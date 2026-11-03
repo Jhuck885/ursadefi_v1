@@ -21,6 +21,7 @@
 
   /* Text */
   --text-primary: #0f1419;
+  --text-1: var(--text-primary);
   --text-secondary: #536471;
   --text-muted: #5D6B7E; /* was #8b98a5 — AA fail; map to text-3 */
   /* Status / a11y (cohesion P0) */
@@ -74,8 +75,23 @@
 
   /* Text */
   --text-primary: #e7e9ea;
+  --text-1: var(--text-primary);
   --text-secondary: #A0AEC0;
   --text-muted: #94A3B8; /* dark: keep ≥4.5:1 on near-black */
+  /* Status / a11y dark (AA on near-black surfaces) */
+  --danger: #F97066;
+  --danger-bg: rgba(249, 112, 102, 0.12);
+  --danger-border: rgba(249, 112, 102, 0.35);
+  --warning-fg: #FEC84B;
+  --warning-bg: rgba(254, 200, 75, 0.12);
+  --warning-border: rgba(254, 200, 75, 0.35);
+  --warning-cta: #B45309;
+  --success-fg: #47CD89;
+  --success-bg: rgba(71, 205, 137, 0.12);
+  --success-border: rgba(71, 205, 137, 0.35);
+  --sent-fg: #2DD4BF;
+  --sent-bg: rgba(45, 212, 191, 0.14);
+
   --text-3: #8391A5; /* same token Powered By Ursa uses; ≥4.5:1 on dark */
 
   /* Borders & Cards */
@@ -294,7 +310,7 @@ html, body {
   font-size: 1.125rem;
   font-weight: 600;
   letter-spacing: -0.02em;
-  color: var(--text-primary);
+  color: var(--text-1, var(--text-primary));
   line-height: 1;
 }
 
@@ -701,4 +717,10 @@ html, body { background-color: var(--site-base); }
 
 @media print {
   .site-bg { display: none; }
+}
+
+.dark .home-sample,
+.dark .home-card,
+.dark .home-trust-panel {
+  box-shadow: none;
 }

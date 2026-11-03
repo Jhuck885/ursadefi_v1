@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useWallet } from '@/context/WalletContext';
+import BrandMark from '@/components/layout/BrandMark';
 import { PLATFORM_FEE_PERCENT_LABEL } from '@/lib/constants';
 
 const FEE = PLATFORM_FEE_PERCENT_LABEL;
@@ -78,8 +78,8 @@ export default function Landing() {
             <Link href="/login" className="btn-primary w-full mt-4 py-2.5 text-sm inline-flex items-center justify-center">
               Pay with Xaman
             </Link>
-            <div className="mt-4 flex items-center justify-center gap-2 text-xs text-[var(--text-3,#5D6B7E)]">
-              <Image src="/ursa-logo.png" alt="" width={16} height={16} className="logo-clean" />
+            <div className="mt-4 flex items-center justify-center gap-2 text-xs text-[var(--text-3)]">
+              <BrandMark className="powered-by-mark" style={{ width: 16, height: 16 }} />
               <span>Powered By Ursa</span>
             </div>
           </aside>

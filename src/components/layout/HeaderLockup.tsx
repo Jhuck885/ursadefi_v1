@@ -1,8 +1,11 @@
 'use client';
 
-import Image from 'next/image';
+import BrandMark from '@/components/layout/BrandMark';
 
-/** Site + app chrome lockup: bear mark + "Ursa" (VERT 2026-11-03). Not for invoice documents. */
+/**
+ * Site + app chrome lockup: theme-aware BrandMark + "Ursa"
+ * (VERT Rev 1.2, 2026-11-03). Not for invoice documents.
+ */
 export default function HeaderLockup({
   className = '',
   size = 32,
@@ -12,15 +15,7 @@ export default function HeaderLockup({
 }) {
   return (
     <span className={`header-lockup ${className}`.trim()}>
-      <Image
-        src="/ursa-logo.png"
-        alt=""
-        width={size}
-        height={size}
-        className="header-lockup-mark logo-clean"
-        style={{ width: size, height: size }}
-        priority
-      />
+      <BrandMark className="header-lockup-mark" style={{ width: size, height: size }} />
       <span className="header-lockup-word" style={size > 36 ? { fontSize: '1.5rem' } : undefined}>
         Ursa
       </span>
