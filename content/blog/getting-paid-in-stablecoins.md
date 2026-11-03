@@ -1,4 +1,4 @@
-![UrsaDeFi logo: white bear constellation mark with the UrsaDeFi wordmark on black](assets/ursadefi-logo-lockup.png)
+![Ursa Invoice logo: white bear constellation mark with the Ursa Invoice wordmark on black](assets/ursadefi-logo-lockup.png)
 
 # Getting Paid in Stablecoins: What Small Businesses Should Know
 
