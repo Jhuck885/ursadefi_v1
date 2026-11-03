@@ -215,7 +215,7 @@ const OutstandingCard = () => {
               <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
                 <span className="font-mono truncate max-w-[120px]">{inv.id}</span>
                 {inv.dueDate && (
-                  <span className={isOverdue ? 'text-red-400 font-medium' : ''}>
+                  <span className={isOverdue ? 'text-danger font-medium' : ''}>
                     {isOverdue ? 'Overdue ' : 'Due '}
                     {new Date(inv.dueDate).toLocaleDateString('en-US', {
                       month: 'short',

@@ -228,7 +228,6 @@ export default function ClientsPage() {
               <h1 className="text-3xl font-bold tracking-tight">Clients</h1>
               <p className="text-[var(--text-secondary)] mt-1">
                 Manage your client database
-                {demo ? ' · Demo (this device only)' : ''}
               </p>
             </div>
 
@@ -279,7 +278,7 @@ export default function ClientsPage() {
                   </div>
 
                   <div className="flex gap-2">
-                    <button onClick={() => confirmDelete(client)} className="px-4 py-2 text-sm text-red-400 hover:text-red-500 hover:bg-red-950/50 rounded-xl transition">Delete</button>
+                    <button onClick={() => confirmDelete(client)} className="px-4 py-2 text-sm text-[var(--danger)] hover:opacity-90 hover:bg-[var(--danger-bg)] rounded-xl transition">Delete</button>
                     <button onClick={() => startEdit(client)} className="px-4 py-2 text-sm border border-[var(--border-color)] hover:bg-[var(--bg-secondary)] rounded-xl transition">Edit</button>
                   </div>
                 </div>

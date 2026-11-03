@@ -196,7 +196,6 @@ export default function ExpensesPage() {
               <h1 className="text-3xl font-bold tracking-tight">Expenses</h1>
               <p className="text-[var(--text-secondary)] mt-1">
                 Travel · Food · Entertainment — official rates where published (US · Europe · Japan)
-                {demo ? ' · Demo (this device)' : ''}
               </p>
             </div>
             <button
@@ -415,7 +414,7 @@ export default function ExpensesPage() {
                     <span className="font-semibold">{Number(e.amount).toFixed(2)}</span>
                     <button
                       onClick={() => handleDelete(e.id)}
-                      className="p-2 text-red-400 hover:bg-red-950/40 rounded-xl transition"
+                      className="p-2 text-[var(--danger)] hover:bg-[var(--danger-bg)] rounded-xl transition"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>

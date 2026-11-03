@@ -28,7 +28,7 @@ Use Testnet + a dedicated Xaman test account when exercising fee/mint flows.
 3. `npm run build` (and lint if you touch shared UI)
 4. Open a PR against `main` with:
    - What problem it solves
-   - How you tested (Demo / Xaman Testnet / Mainnet)
+   - How you tested (Xaman Testnet / Mainnet)
    - Screenshots for UI changes
 
 ## Code preferences

@@ -3,7 +3,6 @@
 import { useState, useEffect } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { useWallet } from '@/context/WalletContext';
-import { startFreshDemoSandbox } from '@/lib/demo';
 
 interface XRPLConnectProps {
   onConnect?: (wallet: { address: string; publicKey: string }) => void;
@@ -98,16 +97,6 @@ export default function XRPLConnect({ onConnect }: XRPLConnectProps = {}) {
     return () => clearInterval(interval);
   }, [polling, uuid, setWallet, onConnect]);
 
-  const handleDemoConnect = () => {
-    const demoWallet = startFreshDemoSandbox();
-    setWallet(demoWallet);
-    onConnect?.(demoWallet);
-
-    setTimeout(() => {
-      window.location.href = '/dashboard';
-    }, 400);
-  };
-
   return (
     <div className="space-y-6">
       {!qrUrl ? (
@@ -119,13 +108,7 @@ export default function XRPLConnect({ onConnect }: XRPLConnectProps = {}) {
           >
             {loading ? 'Connecting to Xaman...' : 'Connect with Xaman'}
           </button>
-          <button
-            onClick={handleDemoConnect}
-            className="btn-secondary w-full py-3 text-sm"
-          >
-            Try Demo
-          </button>
-          {error && <p className="text-red-400 text-xs mt-2">{error}</p>}
+          {error && <p className="text-danger text-xs mt-2">{error}</p>}
           <p className="text-[11px] text-[var(--text-muted)]">
             Only scan QR codes shown on ursadefi.com. Ursa Invoice will never send you a sign-in QR.
           </p>
@@ -152,12 +135,6 @@ export default function XRPLConnect({ onConnect }: XRPLConnectProps = {}) {
 
           {polling && <p className="text-xs text-[#14B8A6]">Waiting for approval in Xaman...</p>}
 
-          <button
-            onClick={handleDemoConnect}
-            className="btn-secondary w-full py-3 text-sm"
-          >
-            Try Demo
-          </button>
           <button
             onClick={() => {
               setQrUrl('');

@@ -125,11 +125,6 @@ export const FAQ: { q: string; lead: string; rest: string }[] = [
     rest: 'XRP needs no trust line. RLUSD is an issued token on the XRP Ledger, so your wallet has to hold a trust line before it can receive it.',
   },
   {
-    q: 'Can I try Ursa Invoice before I sign in?',
-    lead: 'You can try Ursa Invoice in a demo first, and demo data never reaches the database.',
-    rest: 'Each demo gets its own demo wallet id, so no two visitors share data.',
-  },
-  {
     q: 'Can my client pay from an exchange like Kraken?',
     lead: 'Yes: each invoice has its own XRPL destination tag for exchange payments.',
     rest: `Paying with Xaman (scanning the QR code or tapping Pay) needs no tag, because the app adds it automatically; the tag is only for exchanges or other wallets. RLUSD is recommended for exchange payments: your client withdraws RLUSD on the XRP Ledger network, pastes the receiving address, enters the destination tag exactly and sends at least the amount shown. XRP sent with the destination tag is also accepted: Ursa Invoice values it at the XRP Ledger's on-ledger XRP/USD price at the moment the payment was validated, and it must be worth at least the amount due. Ursa Invoice finds the payment by its destination tag, checks it against a validated XRPL transaction and marks the invoice paid automatically. Less than the amount due isn't counted as paid; paying more is accepted. The destination tag is required: it's how the payment is matched to the invoice. The ${FEE} fee is still owed either way.`,

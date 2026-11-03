@@ -225,7 +225,6 @@ export default function ProfilePage() {
               <h1 className="text-3xl font-bold tracking-tight">Company Profile</h1>
               <p className="text-[var(--text-secondary)] mt-1">
                 This info appears on your invoices
-                {demo && <span className="ml-2 text-xs text-[var(--text-muted)]">· Demo (not saved to cloud)</span>}
                 {!demo && cloudSynced && <span className="ml-2 text-emerald-500 text-xs">● Cloud synced</span>}
               </p>
             </div>
@@ -269,7 +268,7 @@ export default function ProfilePage() {
 
           {saved && (
             <div className="mb-6 px-4 py-3 bg-emerald-500/10 border border-emerald-500/30 text-emerald-500 rounded-xl text-sm">
-              {demo ? 'Profile saved locally for this demo session.' : 'Saved.'}
+              {'Saved.'}
             </div>
           )}
 
@@ -491,7 +490,7 @@ export default function ProfilePage() {
                 <span className="text-[var(--text-muted)]">→</span>
               </Link>
 
-              <button onClick={disconnect} className="flex items-center justify-between w-full px-4 py-3 rounded-xl hover:bg-red-950/30 text-red-400 transition border border-transparent hover:border-red-900/50">
+              <button onClick={disconnect} className="flex items-center justify-between w-full px-4 py-3 rounded-xl hover:bg-[var(--danger-bg)] text-[var(--danger)] transition border border-transparent hover:border-[var(--danger-border)]">
                 <span className="flex items-center gap-3">
                   <LogOut className="w-5 h-5" />
                   Disconnect Wallet

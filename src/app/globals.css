@@ -35,7 +35,7 @@
   --success-fg: #067647;
   --success-bg: #ECFDF3;
   --success-border: #A6F4C5;
-  --sent-fg: #0F766E;
+  --sent-fg: #0D6B63; /* was #0F766E — 4.46:1 on #CCEFEC; now 5.19:1 AA */
   --sent-bg: #CCEFEC;
 
   --text-3: #5D6B7E; /* same token Powered By Ursa uses; ≥4.5:1 on white */

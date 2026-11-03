@@ -20,7 +20,7 @@ export default function DashboardPage() {
     <div className="max-w-2xl mx-auto px-4 pt-2 pb-20">
       {!wallet && (
         <div className="mb-6 p-4 bg-yellow-950/60 border border-yellow-600/60 rounded-2xl text-sm text-yellow-200">
-          Connect your Xaman wallet from the homepage for full features (demo mode still works below).
+          Connect your Xaman wallet from the homepage for full features.
         </div>
       )}
 
