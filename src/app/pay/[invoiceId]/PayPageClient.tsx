@@ -7,6 +7,7 @@ import type { Invoice } from '@/types';
 import { readAndStripPayToken, qtyText } from '@/lib/pay-link';
 import PoweredByUrsa from '@/components/brand/PoweredByUrsa';
 import { PLATFORM_FEE_PERCENT_LABEL } from '@/lib/constants';
+import { isRenderableIssuerLogo } from '@/lib/invoice-html';
 
 type View = {
   id: string;
@@ -100,13 +101,13 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
         This link is private. Don&apos;t share or post it: anyone with it can view and pay this invoice.
       </p>
 
-      {err && <div className="rounded-xl border border-red-900/50 p-4 text-sm text-red-400">{err}</div>}
+      {err && <div className="alert-danger mb-4" role="alert">{err}</div>}
       {!err && !view && <div className="text-sm text-[var(--text-muted)]">Loading…</div>}
 
       {view && (
         <div className="rounded-2xl border border-[var(--border-color)] p-5 space-y-4">
           <div className="pb-1">
-            {view.issuerLogo && /^data:image\/(png|jpe?g|gif|webp);base64,/.test(view.issuerLogo) ? (
+            {view.issuerLogo && isRenderableIssuerLogo(view.issuerLogo) ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={view.issuerLogo} alt={`${view.payee || 'Issuer'} logo`} className="block h-auto w-auto max-h-16 max-w-[220px] object-contain" />
             ) : (

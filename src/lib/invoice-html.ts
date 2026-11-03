@@ -8,7 +8,13 @@ export const esc = (v: unknown) =>
   String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 const SAFE_LOGO = /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/;
-export const isSafeLogo = (v: unknown): v is string => typeof v === 'string' && v.length < 1_000_000 && SAFE_LOGO.test(v);
+/** Common 1×1 transparent PNG / GIF stubs. Never render as seller logo (app P0-3). */
+const TINY_LOGO = /iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB|R0lGODlhAQABAI/i;
+export const isSafeLogo = (v: unknown): v is string =>
+  typeof v === 'string' && v.length < 1_000_000 && SAFE_LOGO.test(v);
+/** Pay / invoice render: reject 1×1 stubs so the bold payee name shows instead. */
+export const isRenderableIssuerLogo = (v: unknown): v is string =>
+  isSafeLogo(v) && !TINY_LOGO.test(v) && ((v.split(',')[1] || '').length >= 64);
 
 export interface InvoiceHtmlInput {
   invoice: Invoice;
@@ -36,7 +42,7 @@ export interface InvoiceHtmlInput {
 
 export function buildInvoiceHtml(v: InvoiceHtmlInput): string {
   const { invoice, cleanId, companyName, companyTagline, companyAddress, companyCity, companyCountry, companyPhone, companyEmail, companyWebsite, companyEin, companyLogoSrc, footerMarkSrc, subtotal, platformFee, total, xrpFixed, qrDataUrl, autoPrint = true } = v;
-  const logoSrc = isSafeLogo(companyLogoSrc) ? companyLogoSrc : '';
+  const logoSrc = isRenderableIssuerLogo(companyLogoSrc) ? companyLogoSrc : '';
   const tag = Number(invoice.destination_tag);
   const tagOk = Number.isInteger(tag) && tag >= 1 && tag <= 4294967295;
   const receiver = String(invoice.receiver || '');

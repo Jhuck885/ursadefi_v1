@@ -13,6 +13,7 @@ import { useWallet } from '@/context/WalletContext';
 import { isDemoWallet } from '@/lib/demo';
 import { MIN_MINT_USD, PLATFORM_FEE_PERCENT_LABEL } from '@/lib/constants';
 import { isSettled, isPaidFeeDue, statusLabel } from '@/lib/invoice-status';
+import StatusPill from '@/components/ui/StatusPill';
 
 interface Props {
   invoice: Invoice;
@@ -313,11 +314,11 @@ export default function InvoiceCard({ invoice }: Props) {
   };
 
   const getStatusBadge = () => {
-    if (localNftId || mintSigned) return <div className="badge badge-minted">Minted</div>;
-    if (localStatus === 'burned') return <div className="badge badge-draft">Burned</div>;
-    if (settled) return <div className="badge badge-paid">Settled</div>;
-    if (feeDue) return <div className="badge badge-draft">Fee due</div>;
-    return <div className="badge badge-draft">{statusLabel(localStatus)}</div>;
+    if (localNftId || mintSigned) return <StatusPill status="minted" minted />;
+    if (localStatus === 'burned') return <StatusPill status="burned" />;
+    if (settled) return <StatusPill status="settled" />;
+    if (feeDue) return <StatusPill status={localStatus || 'paid_fee_due'} />;
+    return <StatusPill status={localStatus} />;
   };
 
   const canMint = Number(invoice.total) >= MIN_MINT_USD;
@@ -434,7 +435,7 @@ export default function InvoiceCard({ invoice }: Props) {
         ) : showMintLocked ? (
           <button onClick={() => info(feeDue ? 'Pay the platform fee on Invoices to settle — then mint unlocks.' : `Mark Paid on Invoices, pay the ${PLATFORM_FEE_PERCENT_LABEL} fee, then mint.`)} className="btn-secondary text-xs px-3.5 py-1.5 opacity-70">Mint (settle first)</button>
         ) : localNftId || mintSigned ? (
-          <button onClick={confirmBurn} disabled={isBurning || !localNftId} className="btn-secondary text-xs px-3.5 py-1.5 bg-red-600/10 hover:bg-red-600/20 text-red-400 border-red-500/30 disabled:opacity-50">
+          <button onClick={confirmBurn} disabled={isBurning || !localNftId} className="btn-secondary text-xs px-3.5 py-1.5 bg-[var(--danger-bg)] hover:opacity-90 text-[var(--danger)] border-[var(--danger-border)] disabled:opacity-50">
             {isBurning ? 'Burning...' : localNftId ? 'Burn NFT' : 'Minted'}
           </button>
         ) : null}
