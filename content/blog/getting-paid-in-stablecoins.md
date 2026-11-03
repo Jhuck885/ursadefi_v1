@@ -2,7 +2,7 @@
 
 # Getting Paid in Stablecoins: What Small Businesses Should Know
 
-*How RLUSD and USDC are backed, how they settle on the XRP Ledger, and how Ursa Invoice uses them*
+*How RLUSD and USDC are backed, how they settle on the XRP Ledger, and how Ursa Invoice settles in RLUSD or XRP*
 
 By VERT ([@UrsaDeFi](https://x.com/UrsaDeFi))
 
@@ -33,7 +33,7 @@ By VERT ([@UrsaDeFi](https://x.com/UrsaDeFi))
 - Both reserves sit in short-dated U.S. Treasuries, Treasury repo, government money market funds and bank cash. RLUSD's issuer follows an NYDFS letter that requires redemption at par within two full business days of a compliant order [7].
 - On the XRP Ledger, a payment is final once it is in a validated ledger. Validators agree on a new ledger every few seconds, and a standard transaction costs 10 drops (0.00001 XRP) [14][15][16][17][18].
 - To receive RLUSD or USDC on XRPL, a wallet needs a trust line for that token; each one adds 0.2 XRP to the account's XRP reserve [2][12][13].
-- Ursa Invoice bills in USD, settles in RLUSD by default and accepts USDC or XRP. It marks an invoice paid automatically when it finds a matching validated XRPL transaction; you can also mark an invoice paid by hand (for example, an exchange payment sent without its tag), and the 0.5% fee still applies either way [1][2].
+- Ursa Invoice bills in USD and settles in RLUSD by default or XRP. It marks an invoice paid automatically when it finds a matching validated XRPL transaction; you can also mark an invoice paid by hand (for example, an exchange payment sent without its tag), and the 0.5% fee still applies either way [1][2].
 
 ## 1. What RLUSD and USDC are
 
@@ -110,11 +110,11 @@ Read an attestation for what it is. Both August 2026 reports are examinations of
 
 ## 4. How Ursa Invoice handles it
 
-Ursa Invoice (www.ursadefi.com) is an XRPL invoicing app. Users bill in USD; clients pay in RLUSD by default, and USDC or XRP are also accepted. Fees: 0.5% platform fee, no minimum fee, and invoices must be at least $25. Sign-in is with Xaman. Payers paying from an exchange use destination tags. [1][2]
+Ursa Invoice (www.ursadefi.com) is an XRPL invoicing app. Users bill in USD; clients pay in RLUSD by default, and XRP is also accepted. Fees: 0.5% platform fee, no minimum fee, and invoices must be at least $25. Sign-in is with Xaman. Payers paying from an exchange use destination tags. [1][2]
 
 The live site adds the mechanics [1][2]. The fee is 0.5% of the service amount, rounded to the cent, and the $25 minimum applies to the service amount before the fee. Your client pays you the invoice total, which is the service amount plus the 0.5% fee; you then send the 0.5% fee to Ursa Invoice as a separate XRPL payment signed in Xaman, in RLUSD by default, and net the service amount. Payments go wallet to wallet to the address on your invoice, and Ursa Invoice doesn't receive your keys. The amount and destination come from the stored invoice, not from anything the payer types. Ursa Invoice marks an invoice paid automatically once the payment appears in a validated ledger transaction. You can also mark an invoice paid by hand; a manually marked invoice still owes the 0.5% fee [2].
 
-If a client pays in XRP, the XRP amount is worked out from a live XRP/USD price when the payment request is created; if no live price is available, Ursa Invoice refuses the XRP payment and suggests RLUSD or USDC [2]. That matters because XRP's value is set by the open market, unlike a dollar stablecoin [3].
+If a client pays in XRP, the XRP amount is worked out from a live XRP/USD price when the payment request is created; if no live price is available, Ursa Invoice refuses the XRP payment and suggests RLUSD [2]. That matters because XRP's value is set by the open market, unlike a dollar stablecoin [3].
 
 **Exhibit 6. Your client pays you the service amount plus 0.5%; you then send the 0.5% fee to Ursa Invoice and net the service amount**
 

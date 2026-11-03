@@ -17,7 +17,7 @@ export interface Invoice {
   xrpAmount: number;
   receiver: string;
   amount?: string;
-  /** Settlement asset: XRP | RLUSD | USDC */
+  /** Settlement asset: XRP | RLUSD (legacy unpaid may still be USDC) */
   currency?: string;
   recipient?: string;
   description?: string;

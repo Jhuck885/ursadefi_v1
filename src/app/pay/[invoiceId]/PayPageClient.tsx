@@ -29,6 +29,9 @@ type View = {
   network?: 'mainnet' | 'testnet';
   /** False when XRP quote is refused (liquidity/depth/spread); UI is RLUSD-only. */
   xrpAvailable?: boolean;
+  /** Preferred settlement asset when present (legacy unpaid may be USDC). */
+  preferredAsset?: string | null;
+  settlement_rail?: string | null;
 };
 
 const usd = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? '—' : `$${n.toFixed(2)}`);
@@ -90,6 +93,9 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
           receiver: view.receiver,
           status: view.status,
           pay_token: token,
+          // Preferred settlement (not billing USD) so legacy USDC banner can fire on /pay.
+          currency: view.preferredAsset || undefined,
+          settlement_rail: view.settlement_rail || undefined,
         } as unknown as Invoice)
       : null;
 

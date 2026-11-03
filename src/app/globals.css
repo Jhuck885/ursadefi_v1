@@ -286,6 +286,14 @@ html, body {
   padding: 0.75rem 1rem;
   font-size: 0.875rem;
 }
+.alert-warning {
+  background: var(--warning-bg);
+  color: var(--warning-fg);
+  border: 1px solid var(--warning-border);
+  border-radius: 0.75rem;
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+}
 .btn-warning {
   background: var(--warning-cta);
   color: #fff;
@@ -723,4 +731,13 @@ html, body { background-color: var(--site-base); }
 .dark .home-card,
 .dark .home-trust-panel {
   box-shadow: none;
+}
+
+/* Teal focus ring (P1) */
+a:focus-visible,
+button:focus-visible,
+.site-nav-link:focus-visible,
+.site-nav-menu-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--bg-primary), 0 0 0 4px #0F766E;
 }

@@ -5,7 +5,7 @@ import { BLOG_OG_IMAGE, POSTS } from '@/lib/blog/posts';
 
 const TITLE = 'Ursa Invoice Blog: stablecoin and XRPL payments for small businesses';
 const DESCRIPTION =
-  'Plain, sourced posts on getting paid in RLUSD and USDC on the XRP Ledger, destination tags and invoicing with Ursa Invoice.';
+  'Plain, sourced posts on getting paid in RLUSD on the XRP Ledger, destination tags and invoicing with Ursa Invoice.';
 
 export const metadata: Metadata = {
   title: { absolute: TITLE },

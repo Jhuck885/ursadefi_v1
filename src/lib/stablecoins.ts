@@ -72,7 +72,8 @@ export const ASSETS: Record<AssetId, IssuedAsset> = {
 };
 
 export const DEFAULT_ASSET: AssetId = 'RLUSD';
-export const SETTLEMENT_ASSETS: AssetId[] = ['RLUSD', 'USDC', 'XRP'];
+/** Client Xaman settle options (VERT 2026-11-03: RLUSD + XRP only). USDC stays in ASSETS for legacy id. */
+export const SETTLEMENT_ASSETS: AssetId[] = ['RLUSD', 'XRP'];
 
 export function getAsset(id?: string | null): IssuedAsset {
   const key = (id || DEFAULT_ASSET).toUpperCase() as AssetId;

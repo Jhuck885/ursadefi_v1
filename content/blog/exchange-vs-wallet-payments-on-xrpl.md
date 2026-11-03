@@ -100,7 +100,7 @@ For Xaman's own service fees, see Xaman's official fee page before sending a lar
 
 ## 5. How Ursa Invoice handles both
 
-Ursa Invoice (www.ursadefi.com) is an XRPL invoicing app. Users bill in USD; clients pay in RLUSD by default, and USDC or XRP are also accepted. Fees: 0.5% platform fee, no minimum fee, and invoices must be at least $25. Sign-in is with Xaman. Payers paying from an exchange use destination tags. [15][16]
+Ursa Invoice (www.ursadefi.com) is an XRPL invoicing app. Users bill in USD; clients pay in RLUSD by default, and XRP is also accepted. Fees: 0.5% platform fee, no minimum fee, and invoices must be at least $25. Sign-in is with Xaman. Payers paying from an exchange use destination tags. [15][16]
 
 Per the site, each invoice has its own XRPL destination tag [15]. You send your client a private pay link that opens the invoice with a button to pay in Xaman, and the amount and destination come from the stored invoice [15]. Paying with Xaman, by scanning the QR code or tapping Pay, needs no manual tag because the app adds it automatically [15].
 
@@ -119,7 +119,7 @@ For the seller, three habits follow from the sources. Tell a client who plans to
 |  | Xaman wallet | Exchange withdrawal |
 |---|---|---|
 | Who signs | The payer, in Xaman, on their device [12][13] | The exchange, on the payer's instruction |
-| Assets | RLUSD (default), USDC or XRP [15] | Check whether your exchange supports withdrawing RLUSD or USDC on the XRP Ledger; if not, the client may need to send XRP |
+| Assets | RLUSD (default) or XRP [15] | Check whether your exchange supports withdrawing RLUSD or USDC on the XRP Ledger; if not, the client may need to send XRP |
 | Destination tag | Added automatically [15] | Typed by the payer, exactly [15] |
 | Amount | From the stored invoice [15] | At least the XRP amount shown [15] |
 | Matching | Validated XRPL transaction [15][16] | By tag, then validated XRPL transaction [15] |

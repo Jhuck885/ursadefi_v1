@@ -21,14 +21,14 @@ export const C = {
   C1: 'Ursa Invoice is an invoicing app on the XRP Ledger.',
   C2: 'Ursa Invoice is for small businesses and freelancers who want to bill clients in US dollars and get paid on the XRP Ledger.',
   C3: "You sign in with Xaman, the XRPL wallet app, so there's no password.",
-  C4: 'RLUSD is the default settlement asset, and USDC and XRP are also supported.',
+  C4: 'RLUSD is the default settlement asset, and XRP is also supported.',
   C5: `The platform fee is ${FEE} of the service amount, rounded to the cent, with no minimum fee.`,
   C6: 'Invoices start at $25 of service amount.',
   C7: `Your client pays the invoice total, which is the service amount plus the ${FEE} fee.`,
   C8: `After your client pays, you send the ${FEE} fee to Ursa Invoice as a separate XRPL payment, signed in Xaman, in RLUSD (default) or XRP.`,
   C9: "Client payments go wallet to wallet on the XRP Ledger. You sign in Xaman. Ursa Invoice doesn't receive your keys.",
   C12: 'If your client pays in XRP, the XRP amount is based on a live XRP/USD price.',
-  C13: 'To receive RLUSD or USDC, your wallet needs a trust line for that token.',
+  C13: 'To receive RLUSD, your wallet needs a trust line for that token.',
   C15: "Ursa Invoice doesn't give tax or legal advice.",
 };
 
@@ -36,7 +36,7 @@ export const META = {
   home: {
     title: 'Ursa Invoice: XRPL invoicing — bill in USD, settle in RLUSD',
     description:
-      `Ursa Invoice is XRPL invoicing: bill in USD, settle in RLUSD. Also USDC or XRP. Use Xaman to sign in. ${FEE} fee, $25 invoice minimum.`,
+      `Ursa Invoice is XRPL invoicing: bill in USD, settle in RLUSD. Also XRP. Use Xaman to sign in. ${FEE} fee, $25 invoice minimum.`,
   },
   faq: {
     title: 'Ursa Invoice FAQ: fees, Xaman sign-in and XRPL payments',
@@ -53,7 +53,7 @@ export const HOW_IT_WORKS: { title: string; body: string }[] = [
   },
   {
     title: 'Your client pays on the XRP Ledger.',
-    body: `Your client pays by approving an XRPL payment in Xaman for the invoice total. RLUSD is the default settlement asset, and USDC and XRP are also supported. Ursa Invoice checks the XRP Ledger and marks the invoice paid automatically once the payment appears in a validated XRPL transaction. You can also mark an invoice paid by hand; the ${FEE} fee is still due either way.`,
+    body: `Your client pays by approving an XRPL payment in Xaman for the invoice total. RLUSD is the default settlement asset, and XRP is also supported. Ursa Invoice checks the XRP Ledger and marks the invoice paid automatically once the payment appears in a validated XRPL transaction. You can also mark an invoice paid by hand; the ${FEE} fee is still due either way.`,
   },
   {
     title: `Settle the ${FEE} fee.`,
@@ -66,7 +66,7 @@ export const FAQ: { q: string; lead: string; rest: string }[] = [
   {
     q: 'What is Ursa Invoice?',
     lead: 'Ursa Invoice is an invoicing app on the XRP Ledger.',
-    rest: "Ursa Invoice is for small businesses and freelancers who want to bill clients in US dollars and get paid on the XRP Ledger. You sign in with Xaman, the XRPL wallet app, so there's no password. RLUSD is the default settlement asset, and USDC and XRP are also supported.",
+    rest: "Ursa Invoice is for small businesses and freelancers who want to bill clients in US dollars and get paid on the XRP Ledger. You sign in with Xaman, the XRPL wallet app, so there's no password. RLUSD is the default settlement asset, and XRP is also supported.",
   },
   {
     q: 'Who is Ursa Invoice for?',
@@ -80,8 +80,8 @@ export const FAQ: { q: string; lead: string; rest: string }[] = [
   },
   {
     q: 'Which assets can I get paid in?',
-    lead: 'RLUSD is the default settlement asset, and USDC and XRP are also supported.',
-    rest: 'To receive RLUSD or USDC, your wallet needs a trust line for that token. If your client pays in XRP, the XRP amount is based on a live XRP/USD price.',
+    lead: 'RLUSD is the default settlement asset, and XRP is also supported.',
+    rest: 'To receive RLUSD, your wallet needs a trust line for that token. If your client pays in XRP, the XRP amount is based on a live XRP/USD price.',
   },
   {
     q: 'How much does Ursa Invoice cost?',
@@ -107,7 +107,7 @@ export const FAQ: { q: string; lead: string; rest: string }[] = [
     q: 'How does my client pay an invoice?',
     lead: 'Your client pays by approving an XRPL payment in Xaman for the invoice total.',
     // Q9 filled from the pay-page behavior (PR #18).
-    rest: 'They can pay in RLUSD, USDC or XRP; RLUSD is the default. The amount and the destination come from the stored invoice, not from anything the payer types. You send your client the private pay link for the invoice; it opens a page that shows the invoice and a button to pay in Xaman. The link is private, so share it only with your client.',
+    rest: 'They can pay in RLUSD or XRP; RLUSD is the default. The amount and the destination come from the stored invoice, not from anything the payer types. You send your client the private pay link for the invoice; it opens a page that shows the invoice and a button to pay in Xaman. The link is private, so share it only with your client.',
   },
   {
     q: 'How does Ursa Invoice know an invoice is paid?',
@@ -117,12 +117,12 @@ export const FAQ: { q: string; lead: string; rest: string }[] = [
   {
     q: 'If my client pays in XRP, how much XRP do they send?',
     lead: 'If your client pays in XRP, the XRP amount is based on a live XRP/USD price.',
-    rest: 'The invoice is priced in US dollars, and the XRP amount is worked out when the payment request is created. If no live price is available, Ursa Invoice refuses the XRP payment and suggests RLUSD or USDC.',
+    rest: 'The invoice is priced in US dollars, and the XRP amount is worked out when the payment request is created. If no live price is available, Ursa Invoice refuses the XRP payment and suggests RLUSD.',
   },
   {
     q: 'Do I need a trust line?',
-    lead: 'To receive RLUSD or USDC, your wallet needs a trust line for that token.',
-    rest: 'XRP needs no trust line. RLUSD and USDC are issued tokens on the XRP Ledger, so your wallet has to hold a trust line before it can receive them.',
+    lead: 'To receive RLUSD, your wallet needs a trust line for that token.',
+    rest: 'XRP needs no trust line. RLUSD is an issued token on the XRP Ledger, so your wallet has to hold a trust line before it can receive it.',
   },
   {
     q: 'Can my client pay from an exchange like Kraken?',

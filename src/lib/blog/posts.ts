@@ -19,7 +19,7 @@ export const POSTS: PostMeta[] = [
     title: 'Getting Paid in Stablecoins: What Small Businesses Should Know',
     date: '2026-10-10',
     summary:
-      'How RLUSD and USDC are backed, how they settle on the XRP Ledger, and how Ursa Invoice uses them',
+      'How RLUSD and USDC are backed, how they settle on the XRP Ledger, and how Ursa Invoice settles in RLUSD or XRP',
   },
   {
     slug: 'exchange-vs-wallet-payments-on-xrpl',

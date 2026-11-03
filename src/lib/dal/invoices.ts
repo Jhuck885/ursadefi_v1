@@ -89,10 +89,26 @@ export interface PayerView {
   paidBy: 'agent' | 'human' | null;
   /** Server XRPL network for Testnet pill (never from the client). */
   network: 'mainnet' | 'testnet';
+  /**
+   * Optional preferred settlement asset when the column exists (legacy unpaid may be USDC).
+   * Billing currency stays USD above; this is the asset the invoice preferred for settlement.
+   */
+  preferredAsset: string | null;
 }
 
 export async function getPayerView(id: unknown, payToken: unknown): Promise<PayerView> {
   const r = await loadByPayToken(id, payToken, 'id, wallet_address, items, total, xrp_amount, receiver, status, from_name, due_date, description');
+  // Optional preferred_asset (legacy USDC unpaid); missing column must not break the pay page.
+  let preferredAsset: string | null = null;
+  try {
+    const { data: prow, error: perr } = await db().from('invoices').select('preferred_asset').eq('id', String(r.id)).maybeSingle();
+    if (!perr && prow) {
+      const raw = String((prow as { preferred_asset?: string | null }).preferred_asset || '').toUpperCase();
+      if (raw) preferredAsset = raw.slice(0, 16);
+    }
+  } catch {
+    preferredAsset = null;
+  }
   // 0012 payer is optional: a missing column must not break the pay page.
   let rawPayer = '';
   try {
@@ -135,6 +151,7 @@ export async function getPayerView(id: unknown, payToken: unknown): Promise<Paye
     issuerLogo,
     paidBy,
     network,
+    preferredAsset,
   };
 }
 
@@ -269,6 +286,11 @@ export async function createMyInvoice(input: Record<string, any>): Promise<{ id:
   const wallet = await requireWallet();
   const id = cleanId(input?.id);
   if (!/^INV-[A-Za-z0-9-]{6,80}$/.test(id)) throw new DalError(400, 'Invalid invoice id');
+  // VERT 2026-11-03: refuse new invoices that prefer USDC (legacy unpaid still open for pay).
+  const pref = String(input?.preferred_asset ?? input?.currency ?? input?.settlementAsset ?? '').toUpperCase();
+  if (pref === 'USDC' || String(input?.settlement_rail || '').toLowerCase() === 'xrpl_usdc') {
+    throw new DalError(422, 'USDC is no longer accepted. Create invoices for RLUSD (default) or XRP.');
+  }
   const items = Array.isArray(input?.items)
     ? input.items.slice(0, 50).map((i: any) => ({ desc: str(i?.desc, 500) ?? '', qty: Number(i?.qty ?? 1), price: Number(i?.price) }))
     : [];

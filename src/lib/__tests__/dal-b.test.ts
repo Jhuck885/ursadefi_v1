@@ -204,6 +204,18 @@ describe('invoice data routes', () => {
     expect((await POST(req('POST', '/api/data/invoices', { ...body, id: 'INV-123456-abd', total: 1 }))).status).toBe(400);
     expect((await POST(req('POST', '/api/data/invoices', { ...body, id: 'INV-123456-abe', items: [{ qty: 1, price: 10 }], total: 10.05 }))).status).toBe(400);
   });
+  it('create: refuse new USDC invoices (422)', async () => {
+    const { POST } = await import('../../app/api/data/invoices/route');
+    T.invoices = T.invoices.filter((r) => r.id !== 'INV-AFEE');
+    sessionWallet = A;
+    const base = { id: 'INV-123456-usdc', items: [{ desc: 'x', qty: 1, price: 50 }], total: 50.25, receiver: A };
+    for (const extra of [{ currency: 'USDC' }, { preferred_asset: 'USDC' }, { settlement_rail: 'xrpl_usdc' }]) {
+      const res = await POST(req('POST', '/api/data/invoices', { ...base, id: `INV-123456-${Object.keys(extra)[0].slice(0,4)}`, ...extra }));
+      expect(res.status, JSON.stringify(extra)).toBe(422);
+      expect((await res.json()).error).toMatch(/USDC is no longer accepted/i);
+    }
+    expect(T.invoices.find((r) => String(r.id).includes('INV-123456-'))).toBeFalsy();
+  });
   it('create: bad origin 403, signed out 401', async () => {
     const { POST } = await import('../../app/api/data/invoices/route');
     originOk = false;
@@ -804,7 +816,8 @@ describe('public payer view /api/pay/invoice', () => {
     expect(res.headers.get('Referrer-Policy')).toBe('no-referrer');
     expect(res.headers.get('Cache-Control')).toBe('no-store');
     const { invoice } = await res.json();
-    expect(Object.keys(invoice).sort()).toEqual(['currency', 'description', 'destinationTag', 'dueDate', 'fee', 'id', 'items', 'network', 'paidBy', 'payable', 'payee', 'receiver', 'status', 'subtotal', 'total', 'xrpAmount', 'xrpAvailable', 'issuerLogo'].sort());
+    expect(Object.keys(invoice).sort()).toEqual(['currency', 'description', 'destinationTag', 'dueDate', 'fee', 'id', 'items', 'network', 'paidBy', 'payable', 'payee', 'preferredAsset', 'receiver', 'status', 'subtotal', 'total', 'xrpAmount', 'xrpAvailable', 'issuerLogo'].sort());
+    expect(invoice.preferredAsset).toBeNull();
     expect(invoice.issuerLogo).toBeNull();
     expect(JSON.stringify(invoice)).not.toContain('wallet_address');
     expect(invoice).toMatchObject({ id: 'INV-B', payee: 'Bob LLC', status: 'sent', payable: true, currency: 'USD', subtotal: 40, fee: 0.2, total: 40.2 });
