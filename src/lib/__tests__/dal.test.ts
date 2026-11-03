@@ -269,6 +269,17 @@ describe('pay routes use server-loaded amounts', () => {
     expect(res.status).toBe(200);
     expect(create.mock.calls[0][0].custom_meta).toBeUndefined();
   });
+  it('pay-invoice: USDC and other non-settlement assets are refused (422)', async () => {
+    const { POST } = await import('../../app/api/xaman/pay-invoice/route');
+    create.mockClear();
+    for (const assetId of ['USDC', 'DOGE', 'BTC']) {
+      const res = await POST(post('/api/xaman/pay-invoice', { invoiceId: 'INV-A', payToken: TOK, assetId }));
+      expect(res.status, assetId).toBe(422);
+      const j = await res.json();
+      expect(j.error).toMatch(/USDC is no longer accepted|RLUSD/i);
+    }
+    expect(create).not.toHaveBeenCalled();
+  });
   it('pay-fee: XRP with no fresh price is refused with a clear error', async () => {
     sessionWallet = A;
     xrpUsd = null;

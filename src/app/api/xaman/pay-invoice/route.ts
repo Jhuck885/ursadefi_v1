@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getXumm } from '@/lib/xaman.server';
-import { getAsset, toXrplAmount, isIssued, type AssetId } from '@/lib/stablecoins';
+import { getAsset, toXrplAmount, isIssued, SETTLEMENT_ASSETS, type AssetId } from '@/lib/stablecoins';
 import { getPayableInvoice } from '@/lib/dal/invoices';
 import { isDestinationTag } from '@/lib/dal/verify-payload';
 import { checkAmounts, invoiceQuote } from '@/lib/dal/pay-math';
@@ -31,6 +31,13 @@ export async function POST(request: NextRequest) {
     }
     const body = await request.json().catch(() => ({}));
     const assetId = String(body.assetId || 'RLUSD').toUpperCase() as AssetId;
+    // VERT 2026-11-03: only RLUSD + XRP; refuse USDC/junk (do not silently map via getAsset).
+    if (!(SETTLEMENT_ASSETS as readonly string[]).includes(assetId)) {
+      return NextResponse.json(
+        { error: 'USDC is no longer accepted. Pay with RLUSD (default) or XRP.' },
+        { status: 422 },
+      );
+    }
     const invoiceIdIn = String(body.invoiceId || body.id || '').slice(0, 128);
     if (!invoiceIdIn) {
       return NextResponse.json({ error: 'Missing invoice id' }, { status: 400 });
