@@ -196,7 +196,6 @@ export default function ExpensesPage() {
               <h1 className="text-3xl font-bold tracking-tight">Expenses</h1>
               <p className="text-[var(--text-secondary)] mt-1">
                 Travel · Food · Entertainment — official rates where published (US · Europe · Japan)
-                {demo ? ' · Demo (this device)' : ''}
               </p>
             </div>
             <button

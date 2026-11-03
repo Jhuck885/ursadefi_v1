@@ -228,7 +228,6 @@ export default function ClientsPage() {
               <h1 className="text-3xl font-bold tracking-tight">Clients</h1>
               <p className="text-[var(--text-secondary)] mt-1">
                 Manage your client database
-                {demo ? ' · Demo (this device only)' : ''}
               </p>
             </div>
 

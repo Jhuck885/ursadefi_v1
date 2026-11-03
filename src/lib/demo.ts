@@ -1,12 +1,12 @@
 /**
- * Demo sandbox — isolated per visitor, never shared.
+ * Demo sandbox helpers — local-only isolation for tests and legacy cleanup.
  *
- * Every "Try Demo" click:
- *  1. Wipes local app data
- *  2. Issues a brand-new demo wallet id (unique to that browser session)
- *  3. Never reads/writes Supabase under that id
+ * Public "Try Demo" entry points were removed. These helpers still:
+ *  1. Detect demo wallet ids (`demo_*` or the legacy shared address)
+ *  2. Wipe local app data that belonged to a demo session
+ *  3. Keep server/DAL guards from treating a demo id as a real wallet
  *
- * No two people share an identity. No personal data can leak across demos.
+ * Do not reintroduce a UI path that calls startFreshDemoSandbox without product approval.
  */
 
 /** Legacy fixed address (old demos). Still treated as demo-only. */
@@ -87,7 +87,7 @@ export function clearDemoKeys(s: DemoStore): void {
 
 /**
  * Hard sandbox reset — empties every local key that could hold identity or invoices.
- * Safe to call on every Try Demo click.
+ * Used when discarding a leftover demo session on hydrate or disconnect.
  */
 export function resetDemoLocalState(): void {
   if (typeof window === 'undefined') return;
@@ -101,7 +101,29 @@ export function resetDemoLocalState(): void {
   }
 }
 
-/** Full entry: wipe + unique wallet. Use this from Try Demo. */
+
+/**
+ * If `xrpl_wallet` holds any demo address (legacy or `demo_*`), wipe demo local
+ * state and return true. Callers must stay signed out — never restore demo UI.
+ */
+export function wipeStoredDemoWallet(storage: DemoStore): boolean {
+  const saved = storage.getItem('xrpl_wallet');
+  if (!saved) return false;
+  let parsed: { address?: string } | null = null;
+  try {
+    parsed = JSON.parse(saved);
+  } catch {
+    storage.removeItem('xrpl_wallet');
+    return false;
+  }
+  if (parsed?.address && isDemoWallet(parsed.address)) {
+    clearDemoKeys(storage);
+    return true;
+  }
+  return false;
+}
+
+/** Wipe + unique demo wallet. No UI caller; retained for tests / later cleanup. */
 export function startFreshDemoSandbox(): { address: string; publicKey: string } {
   resetDemoLocalState();
   const wallet = createFreshDemoWallet();
