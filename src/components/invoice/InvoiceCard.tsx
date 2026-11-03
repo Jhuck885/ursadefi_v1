@@ -191,7 +191,7 @@ export default function InvoiceCard({ invoice }: Props) {
       return;
     }
     if (demo) {
-      warning('Connect Xaman for real NFT minting — demo stays local only.');
+      warning('Connect Xaman for real NFT minting — local only.');
       return;
     }
 

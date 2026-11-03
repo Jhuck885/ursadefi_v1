@@ -1,7 +1,7 @@
 'use client';
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { upsertProfile } from '@/lib/supabase';
-import { isDemoWallet, resetDemoLocalState } from '@/lib/demo';
+import { isDemoWallet, resetDemoLocalState, wipeStoredDemoWallet } from '@/lib/demo';
 
 interface Wallet {
   address: string;
@@ -29,27 +29,25 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     const finish = () => {
       if (!cancelled) setIsReady(true);
     };
-    const saved = localStorage.getItem('xrpl_wallet');
-    let parsed: Wallet | null = null;
-    if (saved) {
+    // Any leftover demo wallet (legacy or demo_*): wipe and stay signed out.
+    // Never restore demo UI from xrpl_wallet after Try Demo was removed.
+    if (wipeStoredDemoWallet(localStorage)) {
       try {
-        parsed = JSON.parse(saved);
-      } catch {
-        localStorage.removeItem('xrpl_wallet');
-      }
-    }
-    // Demo mode stays fully client-side (no real wallet, no server session).
-    if (parsed?.address && isDemoWallet(parsed.address)) {
-      if (parsed.address === 'rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh') {
-        // Legacy shared demo address: wipe and stay logged out
-        resetDemoLocalState();
-      } else {
-        setWalletState(parsed);
-      }
+        sessionStorage.removeItem('ursadefi_demo_session');
+      } catch {}
       finish();
       return () => {
         cancelled = true;
       };
+    }
+    // Drop a corrupt xrpl_wallet blob so session hydrate starts clean.
+    const saved = localStorage.getItem('xrpl_wallet');
+    if (saved) {
+      try {
+        JSON.parse(saved);
+      } catch {
+        localStorage.removeItem('xrpl_wallet');
+      }
     }
     // Real wallets: never trust localStorage. Ask the server for the verified session wallet.
     fetch('/api/auth/session', { cache: 'no-store', credentials: 'same-origin' })
