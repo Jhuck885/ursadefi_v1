@@ -329,7 +329,7 @@ export default function InvoicesPage() {
 
     if (demo) {
       setFeeBusy(true);
-      setFeeMsg('Demo: settling without on-chain fee…');
+      setFeeMsg('Settling without on-chain fee…');
       await persistStatus(invoice, 'settled');
       setFeeMsg(null);
       setFeeFor(null);

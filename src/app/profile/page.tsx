@@ -225,7 +225,6 @@ export default function ProfilePage() {
               <h1 className="text-3xl font-bold tracking-tight">Company Profile</h1>
               <p className="text-[var(--text-secondary)] mt-1">
                 This info appears on your invoices
-                {demo && <span className="ml-2 text-xs text-[var(--text-muted)]">· Demo (not saved to cloud)</span>}
                 {!demo && cloudSynced && <span className="ml-2 text-emerald-500 text-xs">● Cloud synced</span>}
               </p>
             </div>
@@ -269,7 +268,7 @@ export default function ProfilePage() {
 
           {saved && (
             <div className="mb-6 px-4 py-3 bg-emerald-500/10 border border-emerald-500/30 text-emerald-500 rounded-xl text-sm">
-              {demo ? 'Profile saved locally for this demo session.' : 'Saved.'}
+              {'Saved.'}
             </div>
           )}
 

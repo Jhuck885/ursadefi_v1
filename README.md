@@ -14,7 +14,6 @@ Bill in USD · settle in RLUSD (default), USDC or XRP · keys stay in [Xaman](ht
 - **0.5% platform fee, minimum invoice $25** — fee charged when an invoice is settled
 - Optional mint of paid invoices as XRPL NFTs (minimum **$50** service amount)
 - CSV export of invoices on the Reports page
-- Demo mode for UI exploration without a real wallet
 
 ## Stack
 
