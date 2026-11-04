@@ -102,7 +102,7 @@ export default function Landing() {
             </li>
             <li className="home-card">
               <span className="home-step-num" aria-hidden>2</span>
-              <h3 className="font-semibold text-lg mb-2">Your client pays on the XRP Ledger.</h3>
+              <h3 className="font-semibold text-lg mb-2">Clients pay on the XRP Ledger.</h3>
               <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
                 Your client pays the invoice total, which is the service amount plus the {FEE} fee, by approving an XRPL payment in Xaman. RLUSD is the default settlement asset. XRP is offered when a live quote is available. Ursa marks the invoice paid once the payment appears in a validated XRPL transaction.
               </p>
