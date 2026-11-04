@@ -37,7 +37,7 @@ export default function Landing() {
             <h1 className="home-h1">XRPL invoicing: bill in USD, settle in RLUSD.</h1>
             <p className="home-lede">
               For small businesses and freelancers. Create an invoice in dollars.
-              Your client pays on the XRP Ledger. You sign in Xaman.
+              Clients pay on the XRP Ledger. You sign in Xaman.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/login" className="btn-primary px-6 py-3 text-base inline-flex items-center justify-center">
