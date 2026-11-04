@@ -52,7 +52,7 @@ export const HOW_IT_WORKS: { title: string; body: string }[] = [
     body: "You sign in with Xaman, the XRPL wallet app, so there's no password. Bill in US dollars, with line items for the work. Invoices start at $25 of service amount.",
   },
   {
-    title: 'Your client pays on the XRP Ledger.',
+    title: 'Clients pay on the XRP Ledger.',
     body: `Your client pays by approving an XRPL payment in Xaman for the invoice total. RLUSD is the default settlement asset, and XRP is also supported. Ursa Invoice checks the XRP Ledger and marks the invoice paid automatically once the payment appears in a validated XRPL transaction. You can also mark an invoice paid by hand; the ${FEE} fee is still due either way.`,
   },
   {
@@ -71,7 +71,7 @@ export const FAQ: { q: string; lead: string; rest: string }[] = [
   {
     q: 'Who is Ursa Invoice for?',
     lead: 'Ursa Invoice is for small businesses and freelancers who want to bill clients in US dollars and get paid on the XRP Ledger.',
-    rest: 'You create the invoice in US dollars, with line items for the work, and your client pays on the XRP Ledger.',
+    rest: 'You create the invoice in US dollars, with line items for the work, and clients pay on the XRP Ledger.',
   },
   {
     q: 'How do I sign in to Ursa Invoice?',
