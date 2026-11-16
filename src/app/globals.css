@@ -42,6 +42,7 @@
 
   /* Borders & Cards */
   --border-color: #eff3f4;
+  --border-input: #7F8A95; /* form-control edge: 3.52:1 on #fff fill, 3.33:1 on #f7f9f9 card (WCAG 1.4.11) */
   --card-bg: #ffffff;
   --card-border: #eff3f4;
 
@@ -96,6 +97,7 @@
 
   /* Borders & Cards */
   --border-color: #2f3336;
+  --border-input: #6B7480; /* dark: 4.44:1 on #000 fill, 3.75:1 on #16181c card */
   --card-bg: #16181c;
   --card-border: #2f3336;
 

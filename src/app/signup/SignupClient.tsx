@@ -246,7 +246,7 @@ export default function SignupClient() {
           aria-invalid={errors[f] ? true : undefined}
           aria-describedby={describedBy(f, helperId)}
           aria-required={opts.required || undefined}
-          className={INPUT + (errors[f] ? 'border-[var(--danger)]' : 'border-[var(--border-color)]')}
+          className={INPUT + (errors[f] ? 'border-[var(--danger)]' : 'border-[var(--border-input)]')}
         />
         {opts.helper && (
           <p id={helperId} className="mt-1.5 text-xs text-[var(--text-muted)]">
@@ -322,19 +322,25 @@ export default function SignupClient() {
                 <label htmlFor="currency" className="block text-xs text-[var(--text-secondary)] mb-1.5">
                   Invoice currency
                 </label>
-                <select
-                  id="currency"
-                  disabled={currencyFixed}
-                  defaultValue="USD"
-                  aria-describedby="currency-help"
-                  className={INPUT + 'border-[var(--border-color)] disabled:opacity-100 disabled:text-[var(--text-secondary)] disabled:cursor-not-allowed'}
-                >
-                  {INVOICE_CURRENCIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c === 'USD' ? 'USD · US dollar' : c}
-                    </option>
-                  ))}
-                </select>
+                {currencyFixed ? (
+                  // One billing currency: a read-only field, so it never reads as a choice.
+                  <input
+                    id="currency"
+                    type="text"
+                    readOnly
+                    value="USD · US dollar"
+                    aria-describedby="currency-help"
+                    className={INPUT + 'border-[var(--border-input)] text-[var(--text-secondary)] cursor-default'}
+                  />
+                ) : (
+                  <select id="currency" defaultValue="USD" aria-describedby="currency-help" className={INPUT + 'border-[var(--border-input)]'}>
+                    {INVOICE_CURRENCIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <p id="currency-help" className="mt-1.5 text-xs text-[var(--text-muted)]">
                   Invoices are billed in USD. Clients settle in RLUSD or XRP.
                 </p>
@@ -346,7 +352,7 @@ export default function SignupClient() {
                 </span>
                 <div className="flex items-center gap-4">
                   <div
-                    className="w-24 h-24 rounded-[10px] border border-dashed border-[var(--border-color)] bg-[var(--bg-primary)] flex items-center justify-center overflow-hidden flex-shrink-0"
+                    className="w-24 h-24 rounded-[10px] border border-dashed border-[var(--border-input)] bg-[var(--bg-primary)] flex items-center justify-center overflow-hidden flex-shrink-0"
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={(e) => {
                       e.preventDefault();
