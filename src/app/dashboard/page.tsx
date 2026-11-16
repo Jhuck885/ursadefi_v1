@@ -4,6 +4,7 @@ import InvoiceFeed from '@/components/invoice/InvoiceFeed';
 import CreateInvoiceButton from '@/components/layout/CreateInvoiceButton';
 import { useWallet } from '@/context/WalletContext';
 import ProfileBanner from '@/components/dashboard/ProfileBanner';
+import FirstRunBanner from '@/components/dashboard/FirstRunBanner';
 
 export default function DashboardPage() {
   const { wallet, isReady } = useWallet();
@@ -24,6 +25,7 @@ export default function DashboardPage() {
         </div>
       )}
 
+      <FirstRunBanner />
       <ProfileBanner />
 
       <div className="mb-6 flex items-center justify-between gap-4">

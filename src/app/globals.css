@@ -741,3 +741,11 @@ button:focus-visible,
   outline: none;
   box-shadow: 0 0 0 2px var(--bg-primary), 0 0 0 4px #0F766E;
 }
+
+/* Login / Sign up CTA pair: same height, 12px gap; stacked full width on phones. */
+.hero-cta-row { display: flex; flex-wrap: wrap; gap: 12px; }
+@media (max-width: 480px) {
+  .hero-cta-row > * { flex: 1 1 100%; }
+}
+/* Keyboard focus is never hidden under the fixed 64px header. */
+html { scroll-padding-top: 5rem; }

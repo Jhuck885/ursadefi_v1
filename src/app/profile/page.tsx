@@ -20,6 +20,7 @@ import {
 interface CompanyProfile {
   username: string;
   companyName: string;
+  contactName: string;
   website: string;
   phone: string;
   email: string;
@@ -34,6 +35,7 @@ interface CompanyProfile {
 const defaultProfile: CompanyProfile = {
   username: '',
   companyName: '',
+  contactName: '',
   website: '',
   phone: '',
   email: '',
@@ -84,6 +86,7 @@ export default function ProfilePage() {
             const mapped: CompanyProfile = {
               username: cloud.username || '',
               companyName: cloud.company_name || '',
+              contactName: cloud.contact_name || '',
               website: cloud.website || '',
               phone: cloud.phone || '',
               email: cloud.email || '',
@@ -159,6 +162,7 @@ export default function ProfilePage() {
         const r = await api.saveProfile({
           username: profile.username || null,
           company_name: profile.companyName || null,
+          contact_name: profile.contactName || null,
           website: profile.website || null,
           phone: profile.phone || null,
           email: profile.email || null,
@@ -341,6 +345,15 @@ export default function ProfilePage() {
             </h3>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div>
+                <label className="block text-xs text-[var(--text-secondary)] mb-1.5">Contact name</label>
+                {isEditing ? (
+                  <input type="text" autoComplete="name" value={profile.contactName} onChange={(e) => updateField('contactName', e.target.value)} placeholder="Jane Doe" className="w-full bg-[var(--bg-primary)] border border-[var(--border-color)] rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-[var(--brand-primary)]" />
+                ) : (
+                  <p className="text-sm py-3">{profile.contactName || '—'}</p>
+                )}
+              </div>
+
               <div>
                 <label className="block text-xs text-[var(--text-secondary)] mb-1.5">Username / Handle</label>
                 {isEditing ? (

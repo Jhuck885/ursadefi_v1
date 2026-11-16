@@ -48,7 +48,8 @@ describe('chrome header lockup (BrandMark + Ursa)', () => {
     const home = readFileSync('src/app/HomeClient.tsx', 'utf8');
     expect(home).toContain('<BrandMark');
     expect(home).not.toContain('/ursa-logo.png');
-    expect(home).toMatch(/Connect with Xaman/);
+    expect(home).toMatch(/>\s*Login\s*</);
+    expect(home).toContain('href="/signup"');
     expect(home).not.toMatch(/USDC/);
     expect(home).toContain('Demo Co');
     const login = readFileSync('src/app/login/page.tsx', 'utf8');
