@@ -43,6 +43,32 @@ function SiteNav({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
+/** Logged out: Login (text) + Sign up (primary). Sign up moves into the menu sheet below 640px. */
+function HeaderAuth() {
+  const { wallet, isReady } = useWallet();
+  if (isReady && wallet?.address) return null;
+  return (
+    <>
+      <Link href="/login" className="site-nav-link">
+        Login
+      </Link>
+      <Link href="/signup" className="btn-primary text-sm px-4 py-2 hidden sm:inline-flex items-center">
+        Sign up
+      </Link>
+    </>
+  );
+}
+
+function SheetSignup({ onNavigate }: { onNavigate: () => void }) {
+  const { wallet, isReady } = useWallet();
+  if (isReady && wallet?.address) return null;
+  return (
+    <Link href="/signup" className="btn-primary mb-2 py-3 text-center text-sm font-medium" onClick={onNavigate}>
+      Sign up
+    </Link>
+  );
+}
+
 export default function ClientShell({ children }: { children: React.ReactNode }) {
   const [isDark, setIsDark] = useState(true);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -90,12 +116,7 @@ export default function ClientShell({ children }: { children: React.ReactNode })
               <div className="site-nav-desktop items-center gap-1">
                 <SiteNav />
               </div>
-              <Link
-                href="/login"
-                className="btn-primary text-sm px-4 py-2 hidden sm:inline-flex items-center"
-              >
-                Connect with Xaman
-              </Link>
+              <HeaderAuth />
               <button
                 type="button"
                 onClick={toggleTheme}
@@ -129,14 +150,8 @@ export default function ClientShell({ children }: { children: React.ReactNode })
                   <span className="block w-10 h-1 rounded-full bg-[var(--border-color)]" />
                 </div>
                 <div className="flex flex-col gap-1">
+                  <SheetSignup onNavigate={closeSheet} />
                   <SiteNav onNavigate={closeSheet} />
-                  <Link
-                    href="/login"
-                    className="btn-primary mt-2 py-3 text-center text-sm font-medium"
-                    onClick={closeSheet}
-                  >
-                    Connect with Xaman
-                  </Link>
                 </div>
               </div>
             </>

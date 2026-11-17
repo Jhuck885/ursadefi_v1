@@ -69,10 +69,10 @@ export default function LeftSidebar() {
               Wallet disconnected
             </div>
             <Link
-              href="/"
+              href="/login"
               className="flex w-full items-center justify-center gap-2 px-4 py-3 rounded-full btn-primary text-sm font-medium transition"
             >
-              Connect with Xaman
+              Login
             </Link>
           </div>
         )}

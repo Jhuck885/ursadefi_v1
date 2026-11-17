@@ -414,8 +414,8 @@ export default function InvoicesPage() {
       <div className="min-h-screen flex items-center justify-center text-[var(--text-primary)]">
         <div className="text-center">
           <p className="text-[var(--text-secondary)] mb-4">Please connect your wallet to view invoices.</p>
-          <Link href="/" className="inline-flex items-center gap-2 px-6 py-3 btn-primary rounded-full text-sm font-medium transition">
-            Connect with Xaman
+          <Link href="/login" className="inline-flex items-center gap-2 px-6 py-3 btn-primary rounded-full text-sm font-medium transition">
+            Login
           </Link>
         </div>
       </div>

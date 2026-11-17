@@ -39,9 +39,12 @@ export default function Landing() {
               For small businesses and freelancers. Create an invoice in dollars.
               Clients pay on the XRP Ledger. You sign in Xaman.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
+            <div className="hero-cta-row mt-8">
               <Link href="/login" className="btn-primary px-6 py-3 text-base inline-flex items-center justify-center">
-                Connect with Xaman
+                Login
+              </Link>
+              <Link href="/signup" className="btn-outline px-6 py-3 text-base inline-flex items-center justify-center">
+                Sign up
               </Link>
             </div>
             <p className="mt-4 text-sm text-[var(--text-muted)]">
@@ -250,11 +253,14 @@ export default function Landing() {
         <div className="home-wrap text-center">
           <h2 className="home-h2">Start invoicing on XRPL.</h2>
           <p className="home-lede mx-auto">
-            Connect with Xaman. Create your first invoice in dollars. Get paid on the ledger.
+            Sign up, connect Xaman, and create your first invoice in dollars.
           </p>
-          <div className="mt-8">
-            <Link href="/login" className="btn-primary px-8 py-3.5 text-base inline-flex items-center justify-center">
-              Connect with Xaman
+          <div className="hero-cta-row mt-8 justify-center">
+            <Link href="/signup" className="btn-primary px-8 py-3.5 text-base inline-flex items-center justify-center">
+              Sign up
+            </Link>
+            <Link href="/login" className="btn-outline px-8 py-3.5 text-base inline-flex items-center justify-center">
+              Login
             </Link>
           </div>
           <p className="mt-4 text-sm text-[var(--text-muted)]">

@@ -11,6 +11,7 @@ export interface ProfileRow {
   public_key?: string | null
   username?: string | null
   company_name?: string | null
+  contact_name?: string | null
   website?: string | null
   phone?: string | null
   email?: string | null

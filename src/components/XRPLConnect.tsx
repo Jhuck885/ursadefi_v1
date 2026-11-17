@@ -4,11 +4,17 @@ import { useState, useEffect } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { useWallet } from '@/context/WalletContext';
 
+export type XamanFailure = 'expired' | 'rejected' | 'failed';
+
 interface XRPLConnectProps {
   onConnect?: (wallet: { address: string; publicKey: string }) => void;
+  /** Where to go after sign-in. null = stay; the caller routes. Default /dashboard. */
+  redirectTo?: string | null;
+  /** When set, the caller shows the failure (its own banner) instead of the inline line. */
+  onFailed?: (kind: XamanFailure) => void;
 }
 
-export default function XRPLConnect({ onConnect }: XRPLConnectProps = {}) {
+export default function XRPLConnect({ onConnect, redirectTo = '/dashboard', onFailed }: XRPLConnectProps = {}) {
   const { setWallet } = useWallet();
   const [qrUrl, setQrUrl] = useState('');
   const [uuid, setUuid] = useState('');
@@ -41,6 +47,10 @@ export default function XRPLConnect({ onConnect }: XRPLConnectProps = {}) {
       setUuid(data.uuid);
       setPolling(true);
     } catch (err: any) {
+      if (onFailed) {
+        onFailed('failed');
+        return;
+      }
       setError(err.message || 'Failed to connect to Xaman');
     } finally {
       setLoading(false);
@@ -70,9 +80,11 @@ export default function XRPLConnect({ onConnect }: XRPLConnectProps = {}) {
           setWallet(wallet);
           onConnect?.(wallet);
 
-          setTimeout(() => {
-            window.location.href = '/dashboard';
-          }, 300);
+          if (redirectTo) {
+            setTimeout(() => {
+              window.location.href = redirectTo;
+            }, 300);
+          }
           return;
         }
 
@@ -82,6 +94,10 @@ export default function XRPLConnect({ onConnect }: XRPLConnectProps = {}) {
         setPolling(false);
         setQrUrl('');
         setUuid('');
+        if (onFailed) {
+          onFailed(data.status === 'expired' ? 'expired' : data.status === 'rejected' ? 'rejected' : 'failed');
+          return;
+        }
         setError(
           data.status === 'expired'
             ? 'QR code expired. Please try again.'
@@ -95,7 +111,7 @@ export default function XRPLConnect({ onConnect }: XRPLConnectProps = {}) {
     }, 2000);
 
     return () => clearInterval(interval);
-  }, [polling, uuid, setWallet, onConnect]);
+  }, [polling, uuid, setWallet, onConnect, redirectTo, onFailed]);
 
   return (
     <div className="space-y-6">

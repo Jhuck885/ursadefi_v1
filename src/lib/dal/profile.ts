@@ -1,8 +1,9 @@
 import 'server-only';
 import { DalError, db, requireWallet } from './core';
 import { isAvatarId } from '@/lib/avatars';
+import { signupToProfileRow, type SignupInput } from '@/lib/signup';
 
-const FIELDS = ['public_key', 'username', 'company_name', 'website', 'phone', 'email', 'address', 'city_state_zip', 'country', 'ein', 'tagline', 'logo_data_url'] as const;
+const FIELDS = ['public_key', 'username', 'contact_name', 'company_name', 'website', 'phone', 'email', 'address', 'city_state_zip', 'country', 'ein', 'tagline', 'logo_data_url'] as const;
 const MAX: Record<string, number> = { logo_data_url: 500_000 };
 export const LOGO_MAX_BYTES = 300 * 1024;
 const LOGO_RE = /^data:image\/(png|jpeg|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/;
@@ -41,14 +42,58 @@ export async function upsertMyProfile(input: Record<string, unknown>) {
     else if (isAvatarId(v)) row.avatar = v;
     else throw new DalError(400, 'Unknown avatar');
   }
-  const { data, error } = await db().from('profiles').upsert(row, { onConflict: 'wallet_address' }).select().single();
+  let { data, error } = await db().from('profiles').upsert(row, { onConflict: 'wallet_address' }).select().single();
+  if (error && 'contact_name' in row && isMissingColumn(error)) {
+    // 0013 not applied yet: save everything else rather than fail the whole profile.
+    console.warn('[profile] contact_name column missing (apply 0013_profile_contact_name.sql)');
+    delete row.contact_name;
+    ({ data, error } = await db().from('profiles').upsert(row, { onConflict: 'wallet_address' }).select().single());
+  }
   if (error) {
     // 0007 not applied yet: the avatar column is missing. Fail clearly; reads fall back to the default bear.
-    if ('avatar' in row && (error.code === '42703' || error.code === 'PGRST204')) {
+    if ('avatar' in row && isMissingColumn(error)) {
       console.warn('[profile] avatar column missing (apply 0007_profile_avatar.sql)');
       throw new DalError(503, 'Avatar not available yet');
     }
     throw new DalError(503, 'Profile store unavailable');
   }
   return data;
+}
+
+function isMissingColumn(error: { code?: string } | null): boolean {
+  return error?.code === '42703' || error?.code === 'PGRST204';
+}
+
+/** 409 with code has_account: this wallet already has a business profile. */
+export class HasAccountError extends DalError {
+  code = 'has_account';
+  constructor() {
+    super(409, 'This wallet already has an Ursa account.');
+  }
+}
+
+/**
+ * Sign-up: write a validated business profile for the session wallet, only if the wallet has no
+ * account yet. The conditional update (business name and username both empty) makes the check
+ * and the write one statement, so an existing profile is never overwritten.
+ */
+export async function createMyAccount(v: SignupInput) {
+  const wallet = await requireWallet();
+  if (v.logoDataUrl) validateLogoDataUrl(v.logoDataUrl);
+  const client = db();
+  // The row usually exists already (sign-in records public_key); make sure it does.
+  const seed = await client.from('profiles').upsert({ wallet_address: wallet }, { onConflict: 'wallet_address', ignoreDuplicates: true });
+  if (seed.error) throw new DalError(503, 'Profile store unavailable');
+  const row: Record<string, unknown> = { ...signupToProfileRow(v), updated_at: new Date().toISOString() };
+  const write = () =>
+    client.from('profiles').update(row).eq('wallet_address', wallet).is('company_name', null).is('username', null).select();
+  let { data, error } = await write();
+  if (error && isMissingColumn(error)) {
+    console.warn('[profile] contact_name column missing (apply 0013_profile_contact_name.sql)');
+    delete row.contact_name;
+    ({ data, error } = await write());
+  }
+  if (error) throw new DalError(503, 'Profile store unavailable');
+  if (!data || data.length === 0) throw new HasAccountError();
+  return data[0];
 }
