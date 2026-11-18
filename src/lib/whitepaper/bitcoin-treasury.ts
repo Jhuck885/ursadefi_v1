@@ -129,13 +129,6 @@ export function getFixturePaper() {
   return getPaperFrom(FIXTURE_MD_PATH, FIXTURE_SUMMARY_PATH);
 }
 
-/** Local evidence only: WP_RESEARCH_NOTE_PREVIEW=<md path> renders an uncleared md. Unset in production. */
-export function getPagePaper() {
-  const preview = process.env.WP_RESEARCH_NOTE_PREVIEW;
-  if (preview && process.env.NODE_ENV !== 'production') return getPaperFrom(preview, SUMMARY_PATH);
-  return getPaper();
-}
-
 export function articleJsonLd() {
   const paper = getPaper();
   return {

@@ -218,15 +218,16 @@ function ChartSvg({ spec, title }: { spec: ChartSpec; title: string }) {
                   return `${x},${y(v)}`;
                 })
                 .join(' ');
-              const cls = si === 0 ? 'wp-chart-accent' : 'wp-chart-muted';
+              const fillCls = si === 0 ? 'wp-chart-accent' : 'wp-chart-muted';
+              const lineCls = si === 0 ? 'wp-chart-line wp-chart-stroke-accent' : 'wp-chart-line wp-chart-stroke-muted';
               const lastX = pad.l + (n === 1 ? innerW / 2 : innerW);
               const lastY = y(s.values[n - 1]);
               return (
                 <g key={s.name}>
-                  <polyline className={cls} fill="none" strokeWidth={si === 0 ? 2.5 : 2} points={pts} />
+                  <polyline className={lineCls} strokeWidth={si === 0 ? 2.5 : 2} points={pts} />
                   {s.values.map((v, i) => {
                     const x = pad.l + (n === 1 ? innerW / 2 : (i / (n - 1)) * innerW);
-                    return <circle key={i} className={cls} cx={x} cy={y(v)} r={3} />;
+                    return <circle key={i} className={fillCls} cx={x} cy={y(v)} r={3} />;
                   })}
                   <text className="wp-chart-label" x={lastX} y={lastY + (si === 0 ? 16 : -10)} textAnchor="end">
                     {formatValue(s.values[n - 1], spec.units)}

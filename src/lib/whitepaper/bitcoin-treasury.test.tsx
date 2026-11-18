@@ -131,6 +131,9 @@ describe('bitcoin treasury white paper', () => {
     const article = html.slice(html.indexOf('<article'));
     const svgs = article.split('<svg').length - 1;
     expect(svgs).toBe(2);
+    expect(article).toMatch(/<polyline\b[^>]*class="[^"]*\bwp-chart-line\b/);
+    expect(article).not.toMatch(/<polyline\b[^>]*class="[^"]*\bwp-chart-accent\b/);
+    expect(article).not.toMatch(/<polyline\b[^>]*class="[^"]*\bwp-chart-muted\b/);
     expect(article).toContain('role="img"');
     expect(article).toContain('$60,000');
     expect(article).toContain('$90,000');

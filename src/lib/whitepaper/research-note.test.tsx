@@ -251,6 +251,11 @@ Figures use a worked example. All are illustrative.
     expect(lineHtml).toContain('$69,717.34');
     expect(lineHtml).toContain('Principal only');
     expect(lineHtml).toContain('With one year of interest');
+    expect(lineHtml).toMatch(/<polyline\b[^>]*class="[^"]*\bwp-chart-line\b/);
+    expect(lineHtml).not.toMatch(/<polyline\b[^>]*class="[^"]*\bwp-chart-accent\b/);
+    expect(lineHtml).not.toMatch(/<polyline\b[^>]*class="[^"]*\bwp-chart-muted\b/);
+    expect(lineHtml).toMatch(/<circle\b[^>]*class="[^"]*\bwp-chart-accent\b/);
+    expect(lineHtml).toMatch(/<circle\b[^>]*class="[^"]*\bwp-chart-muted\b/);
     expect(lineHtml).not.toContain('```');
     expect(lineHtml).not.toContain('"type": "line"');
     const barHtml = renderToStaticMarkup(

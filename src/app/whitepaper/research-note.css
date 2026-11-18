@@ -109,7 +109,7 @@ html.dark .wp-masthead {
   margin: 0 0 1.5rem;
   box-shadow: none;
 }
-.wp-takeaways-label {
+.wp-note .wp-takeaways-label {
   margin: 0 0 0.65rem;
   font-size: 12px;
   line-height: 16px;
@@ -118,25 +118,36 @@ html.dark .wp-masthead {
   text-transform: uppercase;
   color: var(--wp-accent);
 }
-.wp-takeaways-intro {
+.wp-note .wp-takeaways-intro {
   margin: 0 0 0.65rem;
   font-size: 16px;
   line-height: 26px;
   color: var(--text-secondary);
 }
-.wp-takeaways ul {
+.wp-note .wp-takeaways ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.wp-takeaways li {
+.wp-note .wp-takeaways li {
+  position: relative;
   margin: 0 0 0.55rem;
+  padding-left: 1.05rem;
   font-size: 16px;
   line-height: 26px;
   color: var(--text-secondary);
 }
-.wp-takeaways li:last-child { margin-bottom: 0; }
-.wp-takeaways li strong {
+.wp-note .wp-takeaways li:last-child { margin-bottom: 0; }
+.wp-note .wp-takeaways li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.625em;
+  width: 6px;
+  height: 6px;
+  background: var(--wp-accent);
+}
+.wp-note .wp-takeaways li strong {
   color: var(--text-primary);
   font-weight: 700;
 }
@@ -181,7 +192,7 @@ html.dark .wp-masthead {
   margin: 1.75rem 0;
   max-width: 100%;
 }
-.wp-exhibit-label {
+.wp-note .wp-exhibit-label {
   margin: 0 0 0.2rem;
   font-size: 12px;
   line-height: 16px;
@@ -190,7 +201,7 @@ html.dark .wp-masthead {
   text-transform: uppercase;
   color: var(--wp-accent);
 }
-.wp-exhibit-title {
+.wp-note .wp-exhibit-title {
   margin: 0 0 0.65rem;
   font-size: 15px;
   line-height: 22px;
@@ -260,6 +271,13 @@ html.dark .wp-masthead {
 .wp-chart { width: 100%; height: auto; display: block; overflow: visible; }
 .wp-chart-accent { fill: var(--wp-accent); stroke: var(--wp-accent); }
 .wp-chart-muted { fill: var(--text-muted); stroke: var(--text-muted); }
+.wp-chart-line {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.wp-chart-stroke-accent { stroke: var(--wp-accent); }
+.wp-chart-stroke-muted { stroke: var(--text-muted); }
 .wp-chart-grid {
   stroke: var(--border-color);
   fill: none;
