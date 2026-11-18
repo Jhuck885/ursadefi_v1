@@ -1,4 +1,4 @@
-import type { Block, Inline } from '@/lib/blog/markdown';
+import { headingId, type Block, type Inline } from '@/lib/blog/markdown';
 
 function Inlines({ nodes }: { nodes: Inline[] }) {
   return (
@@ -46,8 +46,9 @@ export default function Markdown({ blocks }: { blocks: Block[] }) {
         switch (b.t) {
           case 'h': {
             const cls = 'font-semibold text-[var(--text-primary)] mt-10 mb-3';
-            if (b.level <= 2) return <h2 key={i} className={`text-2xl ${cls}`}><Inlines nodes={b.c} /></h2>;
-            return <h3 key={i} className={`text-xl ${cls}`}><Inlines nodes={b.c} /></h3>;
+            const id = headingId(b.c);
+            if (b.level <= 2) return <h2 key={i} id={id} className={`text-2xl ${cls}`}><Inlines nodes={b.c} /></h2>;
+            return <h3 key={i} id={id} className={`text-xl ${cls}`}><Inlines nodes={b.c} /></h3>;
           }
           case 'p':
             return <p key={i} className="leading-relaxed my-4"><Inlines nodes={b.c} /></p>;
@@ -95,6 +96,14 @@ export default function Markdown({ blocks }: { blocks: Block[] }) {
                 </table>
               </div>
             );
+          case 'code':
+            return (
+              <pre key={i} className="overflow-x-auto my-6 p-4 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] text-sm leading-relaxed text-[var(--text-primary)] whitespace-pre">
+                <code>{b.v}</code>
+              </pre>
+            );
+          case 'hr':
+            return <hr key={i} className="my-10 border-[var(--border-color)]" />;
         }
       })}
     </>
