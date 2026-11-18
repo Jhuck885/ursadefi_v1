@@ -8,6 +8,7 @@ export const PAPER_PATH = `/whitepaper/${PAPER_SLUG}`;
 export const PAPER_DATE = '2026-11-18';
 /** Page, metadata and JSON-LD author. The source-md byline is skipped and is not shown. */
 export const PAPER_AUTHOR = 'VERT';
+export const PAPER_PUBLISHER = 'Ursa Holdings';
 
 /** Filename only. A later rev swaps this string plus the file under public/whitepaper/. */
 export const PDF_FILE = 'Bitcoin-Treasury-White-Paper-2026-11-18-rev3.pdf';
@@ -104,7 +105,11 @@ export function articleJsonLd() {
     dateModified: paper.date,
     mainEntityOfPage: `${SITE_URL}${PAPER_PATH}`,
     url: `${SITE_URL}${PAPER_PATH}`,
-    ...(paper.author ? { author: { '@type': 'Person', name: paper.author } } : {}),
-    publisher: { '@id': `${SITE_URL}/#organization` },
+    author: {
+      '@type': 'Person',
+      name: PAPER_AUTHOR,
+      affiliation: { '@type': 'Organization', name: PAPER_PUBLISHER },
+    },
+    publisher: { '@type': 'Organization', name: PAPER_PUBLISHER },
   };
 }

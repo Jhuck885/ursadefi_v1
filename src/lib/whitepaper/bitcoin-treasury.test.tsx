@@ -8,7 +8,9 @@ import { headingId, parseMarkdown, type Inline } from '@/lib/blog/markdown';
 import {
   MD_PATH,
   MD_SHA256,
+  PAPER_AUTHOR,
   PAPER_PATH,
+  PAPER_PUBLISHER,
   PDF_FILE,
   PDF_HREF,
   PDF_PATH,
@@ -106,17 +108,49 @@ describe('bitcoin treasury white paper', () => {
     expect(html).toContain('Typical starting LTV');
   });
 
-  it('adds the page to the sitemap and does not invent banned wording in page chrome', () => {
+  it('credits Ursa Holdings as publisher and VERT as author, with an absolute Holdings title', () => {
+    const paper = getPaper();
+    const meta = generateMetadata();
+    const title = String((meta.title as { absolute: string }).absolute);
+    const ogTitle = String((meta.openGraph as { title: string }).title);
+    const twTitle = String((meta.twitter as { title: string }).title);
+    const expected = `${paper.title} | ${PAPER_PUBLISHER}`;
+    expect(title).toBe(expected);
+    expect(ogTitle).toBe(expected);
+    expect(twTitle).toBe(expected);
+    expect(title).not.toContain('Ursa Invoice');
+    expect(ogTitle).not.toContain('Ursa Invoice');
+    expect(twTitle).not.toContain('Ursa Invoice');
+    const ld = articleJsonLd();
+    expect(ld.publisher).toEqual({ '@type': 'Organization', name: 'Ursa Holdings' });
+    expect(ld.author).toEqual({
+      '@type': 'Person',
+      name: PAPER_AUTHOR,
+      affiliation: { '@type': 'Organization', name: PAPER_PUBLISHER },
+    });
+  });
+
+  it('adds the page to the sitemap and has no banned wording in the rendered page or title', () => {
     const urls = sitemap().map((e) => e.url);
     expect(urls).toContain(`https://www.ursadefi.com${PAPER_PATH}`);
     const html = renderToStaticMarkup(<Paper />);
     const meta = generateMetadata();
-    const added = [
-      'Download PDF',
-      String(meta.description),
+    const title = String((meta.title as { absolute: string }).absolute);
+    // The pre-existing site footer in ClientShell shows "X (@UrsaDeFi)". That handle is
+    // site-wide chrome, out of scope for this page, and is the only "DeFi" on the live page.
+    const footer = fs.readFileSync('src/components/layout/ClientShell.tsx', 'utf8');
+    expect(footer).toContain('@UrsaDeFi');
+    const corpus = [
+      html,
+      title,
       String((meta.openGraph as { title: string }).title),
-    ].join(' ');
-    expect(added).not.toMatch(/DeFi|non-custodial|self-custodial|creators/i);
+      String((meta.twitter as { title: string }).title),
+      String(meta.description),
+      JSON.stringify(articleJsonLd()),
+    ].join('\n');
+    const scanned = corpus.replaceAll('@UrsaDeFi', '');
+    // Whole words only, so the site host ursadefi.com does not count as "DeFi".
+    expect(scanned).not.toMatch(/\bDeFi\b|\bnon-custodial\b|\bself-custodial\b|\bcreators\b/i);
     expect(html).toContain('Download PDF');
   });
 });

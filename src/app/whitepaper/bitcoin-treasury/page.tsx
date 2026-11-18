@@ -3,6 +3,7 @@ import Markdown from '@/components/blog/Markdown';
 import {
   PAPER_DATE,
   PAPER_PATH,
+  PAPER_PUBLISHER,
   PDF_FILE,
   PDF_HREF,
   articleJsonLd,
@@ -16,23 +17,24 @@ export const dynamic = 'force-static';
 
 export function generateMetadata(): Metadata {
   const paper = getPaper();
-  const title = { absolute: `${paper.title} | Ursa Invoice` };
+  // Root layout has no title template, but use absolute so this never inherits "| Ursa Invoice".
+  const title = `${paper.title} | ${PAPER_PUBLISHER}`;
   return {
-    title,
+    title: { absolute: title },
     description: paper.summary,
     alternates: { canonical: PAPER_PATH },
-    ...(paper.author ? { authors: [{ name: paper.author }] } : {}),
+    authors: [{ name: paper.author }],
     openGraph: {
       type: 'article',
-      title: paper.title,
+      title,
       description: paper.summary,
       url: PAPER_PATH,
       publishedTime: PAPER_DATE,
-      ...(paper.author ? { authors: [paper.author] } : {}),
+      authors: [paper.author],
     },
     twitter: {
       card: 'summary',
-      title: paper.title,
+      title,
       description: paper.summary,
     },
   };
