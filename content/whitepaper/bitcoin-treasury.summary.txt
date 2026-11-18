@@ -1,0 +1,1 @@
+Our Bitcoin treasury strategy, explained: the author's approach of holding bitcoin as a treasury reserve and borrowing against it, using a Ledn bitcoin-backed loan as the worked example, with the loan-to-value and liquidation math, the risks, and the controls the strategy uses. All figures are illustrative and drawn from primary sources.

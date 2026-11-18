@@ -1,0 +1,1 @@
+A test fixture for the research-note layout, using a 37% fall to the liquidation threshold as the framing sentence.
