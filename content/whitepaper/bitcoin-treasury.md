@@ -1,7 +1,19 @@
 # Bitcoin as a treasury reserve, and borrowing against it: the Ledn loan loop
 
-**White paper. Revision 5. November 18, 2026.**
+This paper explains our Bitcoin treasury strategy: hold bitcoin as a treasury reserve, borrow against it, and use controls and operating discipline to limit the risks.
+
+**White paper. Revision 8. November 18, 2026.**
 **Author:** VERT
+
+## Key takeaways
+
+Figures use a Ledn bitcoin-backed loan as the worked example. All are illustrative.
+
+- **Liquidation after about a 37% fall.** At Ledn's typical 50% starting LTV, a price fall of about 37% brings a loan to the 80% liquidation threshold, before interest.
+- **Partial liquidation restores 65% LTV.** At the 80% threshold, Ledn's current terms sell enough collateral to bring LTV back to 65%. At the threshold, that sale is at least about 43% of the collateral (section 5.4).
+- **A one-day fall of 38.8%.** Bitcoin fell 38.8% in one day on Coinbase in March 2020 (section 6). A 50% LTV loan can go from healthy to liquidation faster than a bank transfer can settle.
+- **Each loop round adds debt.** A loop does not move the liquidation price if each round borrows back to the same LTV at the same price. It does raise the debt, the interest cost, and the amount of bitcoin at risk.
+- **Collateral ownership moves to the lender.** Under the Ledn USD Loan Agreement, ownership of the collateral moves to the lender while the loan is open.
 
 ## About this paper
 
@@ -57,6 +69,8 @@ The facts in this section come from Ledn's help center, product page, USD Loan A
 
 ### 3.1 Loan terms
 
+**Exhibit 1: Ledn loan terms**
+
 | Term | Ledn's published position | Source |
 | --- | --- | --- |
 | Typical starting LTV | 50% | [5], [6] |
@@ -69,19 +83,25 @@ The facts in this section come from Ledn's help center, product page, USD Loan A
 | Lender | The public USD Loan Agreement names Ledn Cayman SEZC Inc., registered as a Virtual Asset Service Provider with the Cayman Islands Monetary Authority. Ledn's U.S. loans page says loans offered through the Ledn platform are originated by Ledn US LLC. **[unconfirmed]** which entity is the lender for a given U.S. loan. The loan's Loan Terms Disclosure Table governs | [9] §2, [13] |
 | Initial custodian | BitGo Bank & Trust, National Association, holding for the lender | [9] §7(c) |
 
+Source: Ledn Help Center [5], [6]; Ledn USD Loan Agreement [9]; Ledn product page [13]. As of Nov 18, 2026.
+
 The APR tiers on Ledn's product page FAQ, as of November 18, 2026, are 10.99% under $250,000, 10.49% from $250,000, 9.99% from $500,000, 9.75% from $1 million, and 9.25% from $2 million [13]. The page's loan calculator section shows the same 10.99% rate under $250,000 [13]. The rate list under "Explore rates and terms," at the top of the page, shows 11.49% under $250,000, 10.99% from $250,000, 10.49% from $500,000, and 9.99% from $1 million and from $2 million [13]. The page title says "from 9.25% APR," and a footnote says rates are shown on an annual percentage yield basis [13]. **[unconfirmed]** which rate list is current. The loan offer screen governs. The worked examples use 10.99% as an illustrative rate.
 
 ### 3.2 LTV thresholds
 
 Ledn's help center gives these thresholds [6], [7]:
 
+**Exhibit 2: Ledn LTV thresholds**
+
 | LTV | What happens |
-| --- | --- |
+| ---: | --- |
 | 50% | Typical starting point |
 | 65% | A loan must be below 65% to renew or refinance [10] |
 | 70% | First email notification |
 | 75% | Follow-up email notification |
 | 80% | Automatic partial liquidation back to 65% [8] |
+
+Source: Ledn Help Center [6], [7], [10]; Ledn Partial Liquidation Terms [8]. As of Nov 18, 2026.
 
 Ledn calls the 70% and 75% emails "LTV notifications." They are what traditional finance calls a margin call [7]. The Loan Agreement states that a borrower is not strictly required to send more collateral after a Margin Notice [9] §8(b). The borrower who does nothing still faces liquidation at 80%.
 
@@ -151,13 +171,17 @@ Without the spread and without interest, a loan that starts at 50% LTV reaches 8
 
 ### 5.2 Worked example: principal only
 
+**Exhibit 3: BTC price at each LTV, principal only**
+
 | LTV | BTC price at that LTV | Fall from $100,000 | Event at Ledn |
-| --- | --- | --- | --- |
+| ---: | ---: | ---: | --- |
 | 50.25% | $100,000.00 | 0% | Start. The spread lifts 50% to 50.25% |
 | 65% | $77,309.63 | 22.69% | Renewal limit |
 | 70% | $71,787.51 | 28.21% | First notification |
 | 75% | $67,001.68 | 33.00% | Second notification |
 | 80% | $62,814.07 | 37.19% | Partial liquidation |
+
+Source: Author's calculation from the illustrative inputs in section 5, using Ledn's LTV formula and thresholds [6], [7], [8]. Illustrative. Ledn terms as of Nov 18, 2026.
 
 The liquidation price for this example is `50,000 / (1 × 0.80 × 0.995) = $62,814.07`.
 
@@ -165,14 +189,28 @@ The liquidation price for this example is `50,000 / (1 × 0.80 × 0.995) = $62,8
 
 One year of simple interest at 10.99% on $50,000 is $5,495.00. Ledn accrues interest daily, so this is a planning figure. If the balance is $55,495.00:
 
+**Exhibit 4: BTC price at each LTV, with one year of interest**
+
 | LTV | BTC price at that LTV | Fall from $100,000 |
-| --- | --- | --- |
+| ---: | ---: | ---: |
 | 65% | $85,805.95 | 14.19% |
 | 70% | $79,676.96 | 20.32% |
 | 75% | $74,365.16 | 25.63% |
 | 80% | $69,717.34 | 30.28% |
 
+Source: Author's calculation from the illustrative inputs in section 5, at the illustrative 10.99% rate [13]. Illustrative. Ledn terms as of Nov 18, 2026.
+
+**Exhibit 5: BTC price at each LTV threshold, with and without one year of interest (axis starts at $60,000)**
+
+```chart
+{"type": "line", "x": ["65%", "70%", "75%", "80%"], "series": [{"name": "Principal only", "values": [77309.63, 71787.51, 67001.68, 62814.07]}, {"name": "With one year of interest", "values": [85805.95, 79676.96, 74365.16, 69717.34]}], "units": "USD"}
+```
+
+Source: Exhibits 3 and 4. Author's calculation from the illustrative inputs in section 5, using Ledn's LTV formula and thresholds [6], [7], [8]. Illustrative. Ledn terms as of Nov 18, 2026.
+
 The liquidation price moves up by about $6,900 over one year with no price change. This is why a 12-month loan needs a cash plan for interest, not only for price falls.
+
+> This is why a 12-month loan needs a cash plan for interest, not only for price falls.
 
 ### 5.4 Worked example: the partial liquidation sale
 
@@ -184,12 +222,16 @@ BTC sold = (D − 0.65 × B × P × s) / (0.35 × P × s)
 
 At the exact threshold, `D = 0.80 × B × P × s`, so the sale is `0.15 / 0.35 = 42.86%` of the collateral. In the example:
 
+**Exhibit 6: Partial liquidation at the 80% threshold**
+
 | Item | Before | After |
-| --- | --- | --- |
+| --- | ---: | ---: |
 | BTC collateral | 1.000000 BTC | 0.571429 BTC |
 | Outstanding balance | $50,000.00 | $23,214.29 |
 | LTV | 80% | 65% |
 | Next liquidation price | $62,814.07 | $51,036.43 |
+
+Source: Author's calculation using Ledn's LTV formula [6] and Partial Liquidation Terms [8]. Illustrative. Ledn terms as of Nov 18, 2026.
 
 The sale raises $26,785.71 at the adjusted price. A further fall of 18.75% from the first trigger price causes the next partial liquidation. A price that gaps through 80% leads to a larger sale, because the formula uses the price at the time of sale. The sale can also exceed 42.86% of the collateral because Loan Agreement §13(b) lets the lender deduct its expenses of converting and disposing of the collateral from the proceeds [9]. Proceeds pay any administration fee and accrued interest before principal [8] §3. If the LTV that triggers the sale is measured on principal only (section 3.3, **[unconfirmed]**), that order means a larger sale is needed to reach 65%.
 
@@ -197,11 +239,15 @@ The sale raises $26,785.71 at the adjusted price. A further fall of 18.75% from 
 
 A borrower can lower LTV by paying down the balance or by adding bitcoin. The table gives the amounts for the principal-only example.
 
+**Exhibit 7: Paydown or bitcoin needed to cover a drop**
+
 | LTV now | BTC price | Paydown to 65% | Paydown to 50% | BTC to add for 65% | BTC to add for 50% |
-| --- | --- | --- | --- | --- | --- |
+| ---: | ---: | ---: | ---: | ---: | ---: |
 | 70% | $71,787.51 | $3,571.43 | $14,285.71 | 0.0769 BTC | 0.4000 BTC |
 | 75% | $67,001.68 | $6,666.67 | $16,666.67 | 0.1538 BTC | 0.5000 BTC |
 | 80% | $62,814.07 | $9,375.00 | $18,750.00 | 0.2308 BTC | 0.6000 BTC |
+
+Source: Author's calculation using Ledn's LTV formula [6]. Illustrative. Ledn terms as of Nov 18, 2026.
 
 A useful rule follows. The cash needed to go from 80% back to 50% is `0.375 × D`. In the example, that is $18,750.00 on principal alone, or $20,810.63 with one year of interest.
 
@@ -209,16 +255,30 @@ A useful rule follows. The cash needed to go from 80% back to 50% is `0.375 × D
 
 The table lists every fall of 50% or more from a record closing high to a later low since January 2017. It uses Coinbase Exchange BTC-USD daily closes, by UTC day, retrieved on November 18, 2026 [19]. Strategy uses the Coinbase exchange as its principal market for bitcoin [1].
 
+**Exhibit 8: Bitcoin falls of 50% or more since January 2017**
+
 | Peak close | Trough close | Fall |
-| --- | --- | --- |
+| --- | --- | ---: |
 | Dec 16, 2017: $19,650.01 | Dec 15, 2018: $3,183.00 | 83.8% |
 | Apr 13, 2021: $63,588.22 | Jul 20, 2021: $29,796.16 | 53.1% |
 | Nov 8, 2021: $67,554.84 | Nov 21, 2022: $15,760.14 | 76.7% |
 | Oct 6, 2025: $124,720.09 | Jun 30, 2026: $58,523.93 | 53.1% |
 
+Source: Coinbase Exchange BTC-USD daily closes, by UTC day [19]. Data through Nov 17, 2026, retrieved Nov 18, 2026.
+
+**Exhibit 9: Historical falls compared with the fall that reaches 80% LTV**
+
+```chart
+{"type": "bar", "x": ["Dec 2017 peak", "Apr 2021 peak", "Nov 2021 peak", "Oct 2025 peak"], "series": [{"name": "Fall from record close to later low", "values": [83.8, 53.1, 76.7, 53.1]}], "units": "%", "refLines": [{"value": 37.19, "label": "37.19%: fall that takes the principal-only example to 80% LTV"}]}
+```
+
+Source: Coinbase Exchange BTC-USD daily closes, by UTC day [19], data through Nov 17, 2026, retrieved Nov 18, 2026; Exhibit 3 (author's calculation, illustrative).
+
 The last row is the lowest close after the October 2025 peak through November 17, 2026. That fall has not yet been followed by a new high.
 
 Speed matters as much as depth. On March 12, 2020, the daily close fell 38.8%, from $7,938.05 to $4,857.10 [19]. That one-day fall is larger than the 37.19% that takes the principal-only example from 50.25% LTV to liquidation. Each fall of 50% or more in the table would have reached the 80% threshold for a loan started at 50% LTV. Past falls do not predict future ones.
+
+> Speed matters as much as depth.
 
 ## 7. Loop amplification
 
@@ -226,12 +286,16 @@ Speed matters as much as depth. On March 12, 2020, the daily close fell 38.8%, f
 
 This example ignores the spread, trading fees, and slippage. It starts with 1 BTC at $100,000. Each round borrows back to 50% LTV at an unchanged price, buys bitcoin, and redeposits it.
 
+**Exhibit 10: Re-borrowing to 50% LTV at an unchanged price**
+
 | Round | Collateral before borrowing | Total debt after borrowing | BTC bought | Liquidation price at 80%, right after the borrow | Interest per year at 10.99% |
-| --- | --- | --- | --- | --- | --- |
+| ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | 1.0000 BTC | $50,000 | 0.5000 | $62,500 | $5,495.00 |
 | 2 | 1.5000 BTC | $75,000 | 0.2500 | $62,500 | $8,242.50 |
 | 3 | 1.7500 BTC | $87,500 | 0.1250 | $62,500 | $9,616.25 |
 | 4 | 1.8750 BTC | $93,750 | 0.0625 | $62,500 | $10,303.13 |
+
+Source: Author's calculation at the illustrative 10.99% rate [13]. Illustrative. Ignores the spread, trading fees, and slippage. Ledn terms as of Nov 18, 2026.
 
 The liquidation price column is measured right after each borrow, before the new bitcoin is redeposited. After each redeposit the liquidation price is lower. After round 4 the collateral is 1.9375 BTC, and the liquidation price is 93,750 / (0.80 × 1.9375), or about $60,484. With no limit on rounds, the totals approach `1 / (1 − t)` times the starting bitcoin, which is 2 BTC and $100,000 of debt at `t = 50%`.
 
@@ -284,6 +348,8 @@ The plain reading is that pledging collateral to a funding partner is permitted,
 
 Collateral and cash move at different speeds [9] §7(a), [14], [15], [16], [18]:
 
+**Exhibit 11: Settlement speed by method**
+
 | Method | Stated speed |
 | --- | --- |
 | Repay with stablecoins already in the Transaction Account | Almost instantly after confirmation |
@@ -293,6 +359,8 @@ Collateral and cash move at different speeds [9] §7(a), [14], [15], [16], [18]:
 | USDC, USDT, or USAT deposit to the Transaction Account | 10 ERC-20 confirmations |
 | External BTC sent to the loan collateral address | Up to 9 blocks before settled |
 | USD repayment by ACH or wire | Several business days, up to five |
+
+Source: Ledn USD Loan Agreement [9] §7(a); Ledn Help Center [14], [15], [16], [18]. As of Nov 18, 2026.
 
 An unconfirmed top-up does not lower LTV [16]. **[unconfirmed]** whether a domestic wire posts faster than ACH. Ledn's pages group them together. Repayment by selling collateral is available only in listed U.S. states [14].
 
@@ -367,6 +435,8 @@ Ledn's Auto Top-Up moves bitcoin from the BTC Transaction Account onto a loan at
 
 ## 11. Glossary
 
+**Exhibit 12: Glossary**
+
 | Term | Meaning |
 | --- | --- |
 | Adjusted BTC price | The market price less Ledn's 0.50% trade spread. Ledn uses it for LTV and for collateral sales |
@@ -383,6 +453,8 @@ Ledn's Auto Top-Up moves bitcoin from the BTC Transaction Account onto a loan at
 | Pledgee | A funding party to which the lender may pledge collateral |
 | Transaction Account | A Ledn account that holds BTC or stablecoins outside a loan |
 | Treasury reserve asset | An asset an organization holds as part of its reserves |
+
+Source: Author's definitions, drawing on Ledn's documents [6], [8], [9], [17]. As of Nov 18, 2026.
 
 ## 12. References
 

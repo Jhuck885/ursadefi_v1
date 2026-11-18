@@ -35,27 +35,34 @@ describe('bitcoin treasury white paper', () => {
     expect(fs.existsSync(PDF_PATH)).toBe(true);
   });
 
-  it('uses the summary verbatim for the page lead, description and OG text', () => {
+  it('uses the summary verbatim for the description and OG text, and the md dek as the page lead', () => {
     const summary = readPaperSummary();
+    const paper = getPaper();
     const html = renderToStaticMarkup(<Paper />);
     const meta = generateMetadata();
     expect(summary.length).toBeGreaterThan(40);
+    expect(paper.summary).toBe(summary);
     expect(html).toContain(summary); // JSON-LD / raw
-    const article = html.slice(html.indexOf('<article'));
-    expect(article.includes(summary) || article.includes(summary.replaceAll("'", '&#x27;'))).toBe(true);
     expect(meta.description).toBe(summary);
     expect((meta.openGraph as { description: string }).description).toBe(summary);
     expect((meta.twitter as { description: string }).description).toBe(summary);
     expect(articleJsonLd().description).toBe(summary);
+    const article = html.slice(html.indexOf('<article'));
+    const dek = paper.dek;
+    expect(dek).toBe(
+      'This paper explains our Bitcoin treasury strategy: hold bitcoin as a treasury reserve, borrow against it, and use controls and operating discipline to limit the risks.',
+    );
+    const dekInArticle = article.includes(dek) ? dek : dek.replaceAll("'", '&#x27;');
+    expect(article).toContain(dekInArticle);
   });
 
-  it('renders the paper title, one Download PDF button, Rev 5 meta, and the closing disclaimer', () => {
+  it('renders the paper title, one Download PDF button, Rev 8 meta, and the closing disclaimer', () => {
     const paper = getPaper();
     const html = renderToStaticMarkup(<Paper />);
     expect(paper.title).toBe(
       'Bitcoin as a treasury reserve, and borrowing against it: the Ledn loan loop',
     );
-    expect(paper.metaLine).toBe('White paper · Rev 5 · Nov 18, 2026 · VERT');
+    expect(paper.metaLine).toBe('White paper · Rev 8 · Nov 18, 2026 · VERT');
     expect(html).toContain(paper.title);
     expect(html).toContain(paper.metaLine);
     expect(html.match(/Download PDF/g)).toHaveLength(1);
@@ -71,16 +78,15 @@ describe('bitcoin treasury white paper', () => {
     expect(html).toContain('VERT');
     expect(readPaperMarkdown()).toContain('**Author:** VERT');
     expect(paper.author).toBe('VERT');
-    expect(html).not.toContain('White paper. Revision 5. November 18, 2026.');
+    expect(html).not.toContain('White paper. Revision 8. November 18, 2026.');
     expect(html).not.toMatch(/November 18, 2026\.\s*Author:/);
     expect(html).not.toContain('[TOC]');
     expect(html).not.toContain('{{');
     expect(readPaperMarkdown()).not.toContain('{{');
     const article = html.slice(html.indexOf('<article'));
     const iTitle = article.indexOf(paper.title);
-    const summary = readPaperSummary();
-    const summaryInArticle = article.includes(summary) ? summary : summary.replaceAll("'", '&#x27;');
-    const iDek = article.indexOf(summaryInArticle);
+    const dekInArticle = article.includes(paper.dek) ? paper.dek : paper.dek.replaceAll("'", '&#x27;');
+    const iDek = article.indexOf(dekInArticle);
     const iMeta = article.indexOf(paper.metaLine);
     const iBtn = article.indexOf('Download PDF');
     expect(iTitle).toBeGreaterThan(-1);
@@ -90,7 +96,7 @@ describe('bitcoin treasury white paper', () => {
     expect(html).toContain('wp-note');
     expect(html).toContain('WHITE PAPER');
     expect(html).not.toContain('TREASURY RESEARCH');
-    expect(html).not.toContain('wp-takeaways');
+    expect(html).toContain('wp-takeaways');
     expect(html).not.toContain('column-count');
   });
 
@@ -110,13 +116,39 @@ describe('bitcoin treasury white paper', () => {
     const blocks = parseMarkdown(readPaperMarkdown());
     const codes = blocks.filter((b) => b.t === 'code');
     const tables = blocks.filter((b) => b.t === 'table');
-    expect(codes.length).toBe(3);
+    expect(codes.filter((b) => b.t === 'code' && b.lang.trim().toLowerCase() !== 'chart').length).toBe(3);
+    expect(codes.filter((b) => b.t === 'code' && b.lang.trim().toLowerCase() === 'chart')).toHaveLength(2);
     expect(codes.some((b) => b.t === 'code' && b.v.includes('LTV = Outstanding loan balance'))).toBe(true);
     expect(tables.length).toBeGreaterThanOrEqual(8);
     const html = renderToStaticMarkup(<Paper />);
     expect(html).toContain('LTV = Outstanding loan balance');
     expect(html).toContain('<table');
     expect(html).toContain('Typical starting LTV');
+  });
+
+  it('renders both chart fences as SVGs and leaves no raw chart JSON or fence markers', () => {
+    const html = renderToStaticMarkup(<Paper />);
+    const article = html.slice(html.indexOf('<article'));
+    const svgs = article.split('<svg').length - 1;
+    expect(svgs).toBe(2);
+    expect(article).toContain('role="img"');
+    expect(article).toContain('$60,000');
+    expect(article).toContain('$90,000');
+    expect(article).toContain('$62,814.07');
+    expect(article).toContain('$69,717.34');
+    expect(article).toContain('stroke-dasharray');
+    expect(article).toContain('37.19%');
+    expect(article).toContain('83.8%');
+    expect(article).not.toMatch(/```/);
+    expect(article).not.toContain('```chart');
+    expect(article).not.toContain('"type": "line"');
+    expect(article).not.toContain('"type": "bar"');
+    expect(article).not.toContain('"refLines"');
+    expect(article).not.toContain('**Exhibit');
+    expect(article).not.toMatch(/\|\s*---/);
+    expect(article).not.toMatch(/Exhibit\s+\d+:/);
+    expect(html).toContain('WHITE PAPER');
+    expect(html).not.toContain('TREASURY RESEARCH');
   });
 
   it('credits Ursa Holdings as publisher and VERT as author, with an absolute Holdings title', () => {

@@ -11,11 +11,11 @@ export const PAPER_AUTHOR = 'VERT';
 export const PAPER_PUBLISHER = 'Ursa Holdings';
 
 /** Filename only. A later rev swaps this string plus the file under public/whitepaper/. */
-export const PDF_FILE = 'Bitcoin-Treasury-White-Paper-2026-11-18-rev5.pdf';
+export const PDF_FILE = 'Bitcoin-Treasury-White-Paper-2026-11-18-rev8.pdf';
 export const PDF_HREF = `/whitepaper/${PDF_FILE}`;
 
-export const PDF_SHA256 = 'a91696de81f978953219bf87133157ff3edc999a62b0ba15bee9d1f682c14505';
-export const MD_SHA256 = '1c5e8b9500e47194681f7937152cd66e84d7a0e4b3ab0a6ee70e5059573977f1';
+export const PDF_SHA256 = 'ec6848dfc45f420307d532d4fd6798ef0b3daccd2a4f17889e2df6763034b384';
+export const MD_SHA256 = 'def8e45858b96732d7ed4dc6045c0e9b1cb69a8f3e03ffcf992b86fb65ba8d00';
 export const SUMMARY_SHA256 = '4de3101da674955ee206254febde0db7d89ac5ccca209659ae6e8300f242eae4';
 
 export const MD_PATH = path.join(process.cwd(), 'content', 'whitepaper', 'bitcoin-treasury.md');
@@ -24,7 +24,7 @@ export const PDF_PATH = path.join(
   process.cwd(),
   'public',
   'whitepaper',
-  'Bitcoin-Treasury-White-Paper-2026-11-18-rev5.pdf',
+  'Bitcoin-Treasury-White-Paper-2026-11-18-rev8.pdf',
 );
 
 export function readPaperMarkdown(): string {

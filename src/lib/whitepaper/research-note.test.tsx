@@ -49,9 +49,10 @@ describe('research-note conventions', () => {
     expect(html.indexOf('wp-takeaways')).toBeLessThan(html.indexOf('href="#1-summary"'));
   });
 
-  it('does not invent a Key takeaways box when the live paper has no such heading', () => {
+  it('lifts Key takeaways from the live paper when the heading is present', () => {
     const note = assembleNote(getPaper().body);
-    expect(note.takeaways).toBeNull();
+    expect(note.takeaways).not.toBeNull();
+    expect(note.takeaways?.items.length).toBeGreaterThanOrEqual(3);
   });
 
   it('does not lift a Key takeaways heading that appears after Contents', () => {
