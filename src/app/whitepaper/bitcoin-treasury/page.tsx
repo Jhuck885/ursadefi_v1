@@ -63,20 +63,19 @@ export default function BitcoinTreasuryWhitePaper() {
   return (
     <main className="max-w-3xl mx-auto px-4 py-12 text-[var(--text-secondary)]">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(articleJsonLd()) }} />
-      <article>
+      <article className="rounded-2xl bg-[var(--bg-primary)] px-5 py-8 sm:px-8 sm:py-10">
         <h1 className="text-4xl font-bold tracking-tight text-[var(--text-primary)] mb-3">{paper.title}</h1>
+        {paper.metaLine ? (
+          <p className="text-sm text-[var(--text-muted)] mb-4">{paper.metaLine}</p>
+        ) : null}
         <p className="text-lg italic mb-6">{paper.summary}</p>
-        <p className="flex flex-wrap gap-3 mb-8 text-sm">
+        <p className="mb-8 text-sm">
           <a
             href={PDF_HREF}
-            target="_blank"
-            rel="noopener"
-            className="px-4 py-2 rounded-xl border border-[var(--border-color)] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]"
+            download={PDF_FILE}
+            className="inline-block px-4 py-2 rounded-xl border border-[var(--border-color)] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]"
           >
             Download PDF
-          </a>
-          <a href={PDF_HREF} download={PDF_FILE} className="px-4 py-2 underline">
-            Save PDF file
           </a>
         </p>
         <Markdown blocks={before} />

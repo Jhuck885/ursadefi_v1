@@ -6,6 +6,8 @@ import { SITE_URL } from '@/lib/site-copy';
 export const PAPER_SLUG = 'bitcoin-treasury';
 export const PAPER_PATH = `/whitepaper/${PAPER_SLUG}`;
 export const PAPER_DATE = '2026-11-18';
+/** Page, metadata and JSON-LD author. The source-md byline is skipped and is not shown. */
+export const PAPER_AUTHOR = 'VERT';
 
 /** Filename only. A later rev swaps this string plus the file under public/whitepaper/. */
 export const PDF_FILE = 'Bitcoin-Treasury-White-Paper-2026-11-18-rev3.pdf';
@@ -39,19 +41,39 @@ export function isTocBlock(b: Block): boolean {
 
 export type TocItem = { id: string; level: number; text: string; c: Inline[] };
 
-function authorFromMarkdown(md: string): string | undefined {
-  const m = md.match(/\*\*Author:\*\*\s*(.+)/);
+function revisionLineFromMarkdown(md: string): string | undefined {
+  const m = md.match(/^\*\*(White paper\.[^*]+)\*\*/m);
   return m?.[1]?.trim();
 }
 
+/** Designer S1: one muted meta line, e.g. "White paper · Rev 3 · Nov 18, 2026 · VERT". */
+export function formatMetaLine(revisionLine: string, author: string): string {
+  const m = revisionLine.match(/^White paper\.\s*Revision\s+(\d+)\.\s+(.+)\.$/);
+  if (m) {
+    const date = new Date(`${m[2]} UTC`);
+    if (!Number.isNaN(date.getTime())) {
+      const mon = date.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' });
+      return `White paper · Rev ${m[1]} · ${mon} ${date.getUTCDate()}, ${date.getUTCFullYear()} · ${author}`;
+    }
+  }
+  return [revisionLine.replace(/\.$/, ''), author].filter(Boolean).join(' · ');
+}
+
+function isLiftedMetaBlock(b: Block): boolean {
+  if (b.t !== 'p') return false;
+  const t = inlineText(b.c).trim();
+  return /^White paper\./i.test(t) || /^Author:/i.test(t);
+}
+
 export function getPaper() {
-  // Source file is kept byte-for-byte. Consecutive full-line bold rows (revision + author)
-  // are separate lines in the paper, so split them only at parse time.
+  // Source file is kept byte-for-byte. Split consecutive bold rows only at parse time,
+  // lift revision into the meta line, and skip those two source lines in the body.
   const md = readPaperMarkdown().replace(/^(\*\*[^\n]+\*\*)\n(\*\*[^\n]+\*\*)/m, '$1\n\n$2');
   const blocks = parseMarkdown(md);
   const h1 = blocks.find((b) => b.t === 'h' && b.level === 1);
   const title = h1 && h1.t === 'h' ? inlineText(h1.c) : '';
-  const body = blocks.filter((b) => !(b.t === 'h' && b.level === 1));
+  const revisionLine = revisionLineFromMarkdown(md);
+  const body = blocks.filter((b) => !(b.t === 'h' && b.level === 1) && !isLiftedMetaBlock(b));
   const toc: TocItem[] = body
     .filter((b): b is Extract<Block, { t: 'h' }> => b.t === 'h' && b.level >= 2 && b.level <= 3)
     .map((b) => {
@@ -63,7 +85,9 @@ export function getPaper() {
     title,
     summary: readPaperSummary(),
     date: PAPER_DATE,
-    author: authorFromMarkdown(md),
+    author: PAPER_AUTHOR,
+    revisionLine,
+    metaLine: revisionLine ? formatMetaLine(revisionLine, PAPER_AUTHOR) : PAPER_AUTHOR,
     body,
     toc,
   };
