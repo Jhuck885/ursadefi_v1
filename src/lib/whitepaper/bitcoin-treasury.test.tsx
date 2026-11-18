@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import sitemap from '@/app/sitemap';
+import { ldJson } from '@/lib/site-copy';
 import Paper, { generateMetadata } from '@/app/whitepaper/bitcoin-treasury/page';
 import { headingId, parseMarkdown, type Inline } from '@/lib/blog/markdown';
 import {
@@ -68,7 +69,8 @@ describe('bitcoin treasury white paper', () => {
     expect(html).toContain('id="13-disclaimer"');
     expect(html).not.toContain('Not financial advice.');
     expect(html).toContain('VERT');
-    expect(html).not.toContain('James Huckabee');
+    expect(readPaperMarkdown()).toContain('**Author:** VERT');
+    expect(paper.author).toBe('VERT');
     expect(html).not.toContain('White paper. Revision 5. November 18, 2026.');
     expect(html).not.toMatch(/November 18, 2026\.\s*Author:/);
     expect(html).not.toContain('[TOC]');
@@ -76,16 +78,20 @@ describe('bitcoin treasury white paper', () => {
     expect(readPaperMarkdown()).not.toContain('{{');
     const article = html.slice(html.indexOf('<article'));
     const iTitle = article.indexOf(paper.title);
-    const iMeta = article.indexOf(paper.metaLine);
     const summary = readPaperSummary();
     const summaryInArticle = article.includes(summary) ? summary : summary.replaceAll("'", '&#x27;');
-    const iSummary = article.indexOf(summaryInArticle);
+    const iDek = article.indexOf(summaryInArticle);
+    const iMeta = article.indexOf(paper.metaLine);
     const iBtn = article.indexOf('Download PDF');
     expect(iTitle).toBeGreaterThan(-1);
-    expect(iMeta).toBeGreaterThan(iTitle);
-    expect(iSummary).toBeGreaterThan(iMeta);
-    expect(iBtn).toBeGreaterThan(iSummary);
-    expect(html).toContain('bg-[var(--bg-primary)]');
+    expect(iDek).toBeGreaterThan(iTitle);
+    expect(iMeta).toBeGreaterThan(iDek);
+    expect(iBtn).toBeGreaterThan(iMeta);
+    expect(html).toContain('wp-note');
+    expect(html).toContain('WHITE PAPER');
+    expect(html).not.toContain('TREASURY RESEARCH');
+    expect(html).not.toContain('wp-takeaways');
+    expect(html).not.toContain('column-count');
   });
 
   it('expands the contents list and gives headings the paper\'s anchor ids', () => {
@@ -133,9 +139,10 @@ describe('bitcoin treasury white paper', () => {
       name: PAPER_AUTHOR,
       affiliation: { '@type': 'Organization', name: PAPER_PUBLISHER },
     });
+    expect(ldJson(articleJsonLd())).not.toContain('<');
   });
 
-  it('adds the page to the sitemap and has no banned wording in the rendered page or title', () => {
+  it('adds the page to the sitemap and has no banned wording in the rendered article or metadata', () => {
     const urls = sitemap().map((e) => e.url);
     expect(urls).toContain(`https://www.ursadefi.com${PAPER_PATH}`);
     const html = renderToStaticMarkup(<Paper />);

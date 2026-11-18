@@ -66,15 +66,38 @@ function isLiftedMetaBlock(b: Block): boolean {
   return /^White paper\./i.test(t) || /^Author:/i.test(t);
 }
 
-export function getPaper() {
+export const FIXTURE_MD_PATH = path.join(
+  process.cwd(),
+  'src',
+  'lib',
+  'whitepaper',
+  '__fixtures__',
+  'research-note.md',
+);
+export const FIXTURE_SUMMARY_PATH = path.join(
+  process.cwd(),
+  'src',
+  'lib',
+  'whitepaper',
+  '__fixtures__',
+  'research-note.summary.txt',
+);
+
+export function getPaperFrom(mdPath: string, summaryPath: string) {
   // Source file is kept byte-for-byte. Split consecutive bold rows only at parse time,
   // lift revision into the meta line, and skip those two source lines in the body.
-  const md = readPaperMarkdown().replace(/^(\*\*[^\n]+\*\*)\n(\*\*[^\n]+\*\*)/m, '$1\n\n$2');
+  const md = fs.readFileSync(mdPath, 'utf8').replace(/^(\*\*[^\n]+\*\*)\n(\*\*[^\n]+\*\*)/m, '$1\n\n$2');
+  const summary = fs.readFileSync(summaryPath, 'utf8').replace(/\s+$/, '');
   const blocks = parseMarkdown(md);
   const h1 = blocks.find((b) => b.t === 'h' && b.level === 1);
   const title = h1 && h1.t === 'h' ? inlineText(h1.c) : '';
   const revisionLine = revisionLineFromMarkdown(md);
-  const body = blocks.filter((b) => !(b.t === 'h' && b.level === 1) && !isLiftedMetaBlock(b));
+  // A plain paragraph right after the H1 and before the revision line is the dek (rev6+).
+  const h1At = blocks.findIndex((b) => b.t === 'h' && b.level === 1);
+  const after = blocks[h1At + 1];
+  const dekBlock = h1At !== -1 && after && after.t === 'p' && !isLiftedMetaBlock(after) && blocks.slice(h1At + 2).some(isLiftedMetaBlock) ? after : null;
+  const dek = dekBlock && dekBlock.t === 'p' ? inlineText(dekBlock.c).trim() : '';
+  const body = blocks.filter((b) => b !== dekBlock && !(b.t === 'h' && b.level === 1) && !isLiftedMetaBlock(b));
   const toc: TocItem[] = body
     .filter((b): b is Extract<Block, { t: 'h' }> => b.t === 'h' && b.level >= 2 && b.level <= 3)
     .map((b) => {
@@ -84,7 +107,9 @@ export function getPaper() {
     .filter((item) => item.text.toLowerCase() !== 'contents');
   return {
     title,
-    summary: readPaperSummary(),
+    summary,
+    /** Dek from the md when present; otherwise the cleared summary (rev5). */
+    dek: dek || summary,
     date: PAPER_DATE,
     author: PAPER_AUTHOR,
     revisionLine,
@@ -92,6 +117,23 @@ export function getPaper() {
     body,
     toc,
   };
+}
+
+/** Production page always loads the cleared live revision from content/. */
+export function getPaper() {
+  return getPaperFrom(MD_PATH, SUMMARY_PATH);
+}
+
+/** Test and evidence fixture only. Never used by the production page. */
+export function getFixturePaper() {
+  return getPaperFrom(FIXTURE_MD_PATH, FIXTURE_SUMMARY_PATH);
+}
+
+/** Local evidence only: WP_RESEARCH_NOTE_PREVIEW=<md path> renders an uncleared md. Unset in production. */
+export function getPagePaper() {
+  const preview = process.env.WP_RESEARCH_NOTE_PREVIEW;
+  if (preview && process.env.NODE_ENV !== 'production') return getPaperFrom(preview, SUMMARY_PATH);
+  return getPaper();
 }
 
 export function articleJsonLd() {
