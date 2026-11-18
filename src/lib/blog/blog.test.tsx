@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -9,6 +10,7 @@ import sitemap from '@/app/sitemap';
 import { siteJsonLd } from '@/lib/site-copy';
 import { PLATFORM_FEE_PERCENT_LABEL } from '@/lib/constants';
 import { POSTS, getPostBody, readPostMarkdown, articleJsonLd } from './posts';
+import Markdown from '@/components/blog/Markdown';
 import { parseInline, parseMarkdown, safeHref } from './markdown';
 import registry from '../../../content/blog/charts_registry.json';
 
@@ -155,6 +157,52 @@ describe('blog', () => {
     for (const n of [...POSTS.map((p) => p.slug), 'blog']) {
       const png = fs.readFileSync(path.join(process.cwd(), 'public', 'blog', 'og', `${n}.png`));
       expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+    }
+  });
+
+  it('parses inline code, escapes its content, and leaves an unclosed backtick as text', () => {
+    expect(parseInline('Let `B` be collateral and `s = 0.995` the spread.')).toEqual([
+      { t: 'text', v: 'Let ' },
+      { t: 'code', v: 'B' },
+      { t: 'text', v: ' be collateral and ' },
+      { t: 'code', v: 's = 0.995' },
+      { t: 'text', v: ' the spread.' },
+    ]);
+    const html = renderToStaticMarkup(
+      <Markdown blocks={parseMarkdown('Use `<script>` and `0.375 × D` in the example.')} />,
+    );
+    expect(html).toContain('<code>&lt;script&gt;</code>');
+    expect(html).toContain('<code>0.375 × D</code>');
+    expect(html).not.toContain('<script>');
+    const loose = parseInline('unclosed `B and more');
+    expect(loose).toEqual([{ t: 'text', v: 'unclosed `B and more' }]);
+    expect(renderToStaticMarkup(<Markdown blocks={parseMarkdown('unclosed `B and more')} />)).toContain('unclosed `B and more');
+    expect(renderToStaticMarkup(<Markdown blocks={parseMarkdown('unclosed `B and more')} />)).not.toContain('<code>');
+  });
+
+  it('renders the existing blog posts byte-identically when they have no backticks', async () => {
+    const expected: Record<string, { page: string; body: string; ast: string }> = {
+      'getting-paid-in-stablecoins': {
+        page: '6244babec60c38590e77fd99305616a2b7269b8444d9ec8b1b35ea275c352abd',
+        body: '7c3a845476b409251d2ed809047799ea5845f422917cc79b620d99399e37e141',
+        ast: '2ac74a744192e7808e1e3b9707cc41913e700a3a25a64e75d2f4b220daace16e',
+      },
+      'exchange-vs-wallet-payments-on-xrpl': {
+        page: '5097179e33b204ec7c6c50106f77c2c3ee63a2c1af18d8ee1f86093b6b9b8cf9',
+        body: '35eb5b72c8880563251e75af74987a3933c9824a69a5858cb5341f0ce5d42f78',
+        ast: '4b76184fe80a41e842761505587c283d7d0492aa6250660603bae0164b39b258',
+      },
+    };
+    const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+    for (const p of POSTS) {
+      const md = readPostMarkdown(p.slug);
+      expect(md).not.toContain('`');
+      const page = renderToStaticMarkup(await BlogPost({ params: Promise.resolve({ slug: p.slug }) }));
+      const body = renderToStaticMarkup(<Markdown blocks={getPostBody(p.slug)} />);
+      const ast = JSON.stringify(parseMarkdown(md));
+      expect(sha(page)).toBe(expected[p.slug].page);
+      expect(sha(body)).toBe(expected[p.slug].body);
+      expect(sha(ast)).toBe(expected[p.slug].ast);
     }
   });
 });

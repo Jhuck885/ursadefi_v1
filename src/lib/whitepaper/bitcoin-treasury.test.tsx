@@ -197,4 +197,16 @@ describe('bitcoin treasury white paper', () => {
     expect(scanned).not.toMatch(/\bDeFi\b|\bnon-custodial\b|\bself-custodial\b|\bcreators\b/i);
     expect(html).toContain('Download PDF');
   });
+
+  it('renders inline backtick spans as escaped <code> and leaves none in the article outside code or pre', () => {
+    const html = renderToStaticMarkup(<Paper />);
+    const article = html.slice(html.indexOf('<article'));
+    expect(article).toContain('<code>B</code>');
+    expect(article).toContain('<code>s = 0.995</code>');
+    expect(article).toContain('<code>0.375 × D</code>');
+    const stripped = article
+      .replace(/<pre\b[^>]*>[\s\S]*?<\/pre>/g, '')
+      .replace(/<code\b[^>]*>[\s\S]*?<\/code>/g, '');
+    expect(stripped).not.toContain('`');
+  });
 });

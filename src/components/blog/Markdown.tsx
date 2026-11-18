@@ -7,6 +7,8 @@ function Inlines({ nodes }: { nodes: Inline[] }) {
         switch (n.t) {
           case 'text':
             return <span key={i}>{n.v}</span>;
+          case 'code':
+            return <code key={i}>{n.v}</code>;
           case 'strong':
             return (
               <strong key={i} className="text-[var(--text-primary)]">
