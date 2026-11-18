@@ -39,20 +39,22 @@ describe('bitcoin treasury white paper', () => {
     const html = renderToStaticMarkup(<Paper />);
     const meta = generateMetadata();
     expect(summary.length).toBeGreaterThan(40);
-    expect(html).toContain(summary);
+    expect(html).toContain(summary); // JSON-LD / raw
+    const article = html.slice(html.indexOf('<article'));
+    expect(article.includes(summary) || article.includes(summary.replaceAll("'", '&#x27;'))).toBe(true);
     expect(meta.description).toBe(summary);
     expect((meta.openGraph as { description: string }).description).toBe(summary);
     expect((meta.twitter as { description: string }).description).toBe(summary);
     expect(articleJsonLd().description).toBe(summary);
   });
 
-  it('renders the paper title, one Download PDF button, disclaimer and not-financial-advice line', () => {
+  it('renders the paper title, one Download PDF button, Rev 5 meta, and the closing disclaimer', () => {
     const paper = getPaper();
     const html = renderToStaticMarkup(<Paper />);
     expect(paper.title).toBe(
       'Bitcoin as a treasury reserve, and borrowing against it: the Ledn loan loop',
     );
-    expect(paper.metaLine).toBe('White paper · Rev 3 · Nov 18, 2026 · VERT');
+    expect(paper.metaLine).toBe('White paper · Rev 5 · Nov 18, 2026 · VERT');
     expect(html).toContain(paper.title);
     expect(html).toContain(paper.metaLine);
     expect(html.match(/Download PDF/g)).toHaveLength(1);
@@ -61,12 +63,13 @@ describe('bitcoin treasury white paper', () => {
     expect(download?.[0]).toContain(`href="${PDF_HREF}"`);
     expect(download?.[0]).toContain(`download="${PDF_FILE}"`);
     expect(download?.[0]).not.toContain('target=');
-    expect(html).toContain('Not financial advice.');
-    expect(html).toContain('This paper is research and general education.');
-    expect(html).toContain('Not financial, tax, or legal advice.');
+    expect(html).toContain('About this paper');
+    expect(html).toContain('This paper is not financial advice');
+    expect(html).toContain('id="13-disclaimer"');
+    expect(html).not.toContain('Not financial advice.');
     expect(html).toContain('VERT');
     expect(html).not.toContain('James Huckabee');
-    expect(html).not.toContain('White paper. Revision 3. November 18, 2026.');
+    expect(html).not.toContain('White paper. Revision 5. November 18, 2026.');
     expect(html).not.toMatch(/November 18, 2026\.\s*Author:/);
     expect(html).not.toContain('[TOC]');
     expect(html).not.toContain('{{');
@@ -74,7 +77,9 @@ describe('bitcoin treasury white paper', () => {
     const article = html.slice(html.indexOf('<article'));
     const iTitle = article.indexOf(paper.title);
     const iMeta = article.indexOf(paper.metaLine);
-    const iSummary = article.indexOf(readPaperSummary());
+    const summary = readPaperSummary();
+    const summaryInArticle = article.includes(summary) ? summary : summary.replaceAll("'", '&#x27;');
+    const iSummary = article.indexOf(summaryInArticle);
     const iBtn = article.indexOf('Download PDF');
     expect(iTitle).toBeGreaterThan(-1);
     expect(iMeta).toBeGreaterThan(iTitle);

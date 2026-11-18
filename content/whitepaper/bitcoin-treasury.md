@@ -1,15 +1,13 @@
 # Bitcoin as a treasury reserve, and borrowing against it: the Ledn loan loop
 
-**White paper. Revision 3. November 18, 2026.**
-**Author:** James Huckabee, Ursa Holdings
+**White paper. Revision 5. November 18, 2026.**
+**Author:** VERT
 
-> **Not financial advice.**
+## About this paper
 
-## Disclaimer
+This paper explains our Bitcoin treasury strategy. It is the author's own approach: hold bitcoin as a treasury reserve, and borrow against it. The paper uses a bitcoin-backed loan from Ledn, a third-party lender, as the worked example. The paper sets out how the strategy works, the math behind it, its risks, and the controls and operating discipline it uses. It explains our approach. It does not tell the reader what to do. It discloses no holdings, and every number in the worked examples is illustrative.
 
-This paper is research and general education. It is not financial, tax, or legal advice. It is not an offer, a solicitation, or a recommendation to buy bitcoin, to borrow, or to use any lender. The author is not a licensed financial advisor, tax advisor, or attorney. Every number in the worked examples is illustrative. Lender rates, fees, and thresholds change. The figures quoted from Ledn are as of November 18, 2026, and Ledn's live terms and your own loan agreement govern. Bitcoin is volatile, and a loan secured by bitcoin can lose part or all of its collateral. Get advice from qualified professionals before you act.
-
-**About this paper.** This paper is research and perspective on a treasury strategy. It describes a third-party lender, Ledn. Ledn is not an Ursa product. Ursa Invoice is XRPL invoicing (bill in USD, settle in RLUSD) and offers no lending or treasury product.
+The strategy is the author's. It is not an Ursa Invoice product. Ledn is not an Ursa product. Ursa Invoice is XRPL invoicing (bill in USD, settle in RLUSD) and offers no lending or treasury product.
 
 ## Contents
 
@@ -17,11 +15,11 @@ This paper is research and general education. It is not financial, tax, or legal
 
 ## 1. Summary
 
-Some companies hold bitcoin (BTC) as a treasury reserve asset. Strategy Inc., formerly MicroStrategy, is the best-documented public example. Its board adopted a Treasury Reserve Policy in September 2020 that names bitcoin as the primary treasury reserve asset [1].
+Our strategy treats bitcoin (BTC) as a treasury reserve asset. The model is public. Strategy Inc., formerly MicroStrategy, is the best-documented example. Its board adopted a Treasury Reserve Policy in September 2020 that names bitcoin as the primary treasury reserve asset [1].
 
-A holder that wants cash without a sale can borrow dollars against its bitcoin. Ledn offers this kind of loan. A "loan loop" goes one step further. The borrower buys more bitcoin with the loan, posts that bitcoin as more collateral, and may borrow again.
+To raise cash without a sale, the strategy borrows dollars against bitcoin. This paper uses Ledn's bitcoin-backed loan as the worked example. A "loan loop" goes one step further. The borrower buys more bitcoin with the loan, posts that bitcoin as more collateral, and may borrow again.
 
-This paper explains the mechanism, the loan-to-value (LTV) math, the liquidation rules, and the risks. It then sets out controls and operating discipline that limit those risks. The main findings are:
+This paper explains how our strategy works: the mechanism, the loan-to-value (LTV) math, the liquidation rules, and the risks. It then sets out the controls and operating discipline that limit those risks. The main findings are:
 
 - At Ledn's typical 50% starting LTV, a price fall of about 37% brings a loan to the 80% liquidation threshold, before interest. With one year of interest in the balance at the illustrative rate, the fall needed is about 30% (section 5).
 - At the 80% threshold, Ledn's current terms sell enough collateral to bring LTV back to 65%. At the threshold, that sale is at least about 43% of the collateral (section 5.4).
@@ -411,6 +409,10 @@ All sources were retrieved on November 18, 2026. Ledn help center dates are the 
 19. Coinbase Exchange public API, BTC-USD daily candles, January 1, 2017, to November 17, 2026. https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=86400
 20. Strategy Inc., Form 8-K filed November 16, 2026, Item 8.01, "BTC Update." https://www.sec.gov/Archives/edgar/data/1050446/000119312526462151/mstr-20261116.htm
 
+## 13. Disclaimer
+
+This paper is not financial advice, and it is not tax or legal advice. It explains the author's own strategy for general education. It is not an offer, a solicitation, or a recommendation to buy bitcoin, to borrow, or to use any lender. The author is not a licensed financial advisor, tax advisor, or attorney. Every number in the worked examples is illustrative. Lender rates, fees, and thresholds change. The figures quoted from Ledn are as of November 18, 2026, and Ledn's live terms and each loan's own agreement govern. Bitcoin is volatile, and a loan secured by bitcoin can lose part or all of its collateral. Get advice from qualified professionals before you act.
+
 ---
 
-*Not financial, tax, or legal advice. Published by Ursa Holdings. Ursa Invoice is a separate product and offers no lending or treasury product.*
+*Published by Ursa Holdings. Ursa Invoice is a separate product and offers no lending or treasury product.*
