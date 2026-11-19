@@ -2,7 +2,7 @@
 
 This paper explains our Bitcoin treasury strategy: hold bitcoin as a treasury reserve, borrow against it, and use controls and operating discipline to limit the risks.
 
-**White paper. Revision 8. November 18, 2026.**
+**White paper. Revision 9. November 18, 2026.**
 **Author:** VERT
 
 ## Key takeaways
