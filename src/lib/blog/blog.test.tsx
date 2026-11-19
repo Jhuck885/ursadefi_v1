@@ -10,19 +10,25 @@ import sitemap from '@/app/sitemap';
 import { siteJsonLd } from '@/lib/site-copy';
 import { PLATFORM_FEE_PERCENT_LABEL } from '@/lib/constants';
 import { POSTS, getPostBody, readPostMarkdown, articleJsonLd } from './posts';
+import { getPaper, PAPER_PATH } from '@/lib/whitepaper/bitcoin-treasury';
 import Markdown from '@/components/blog/Markdown';
 import { parseInline, parseMarkdown, safeHref } from './markdown';
 import registry from '../../../content/blog/charts_registry.json';
 
 describe('blog', () => {
-  it('index lists both posts', () => {
+  it('index lists both posts and the bitcoin treasury white paper', () => {
     const html = renderToStaticMarkup(BlogIndex());
+    const paper = getPaper();
     expect(POSTS).toHaveLength(2);
     for (const p of POSTS) {
       expect(html).toContain(`href="/blog/${p.slug}"`);
       expect(html).toContain(p.summary);
     }
-    expect(html.match(/<li /g)).toHaveLength(2);
+    expect(html).toContain(`href="${PAPER_PATH}"`);
+    expect(html).toContain(paper.title);
+    expect(html).toContain(paper.summary.replace(/'/g, '&#x27;'));
+    expect(html).toContain(`dateTime="${paper.date}"`);
+    expect(html.match(/<li /g)).toHaveLength(3);
   });
 
   it.each(POSTS.map((p) => p.slug))('post %s has the PDF link, byline and no placeholders', async (slug) => {
