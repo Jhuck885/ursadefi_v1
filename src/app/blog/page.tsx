@@ -3,6 +3,10 @@ import Link from 'next/link';
 import HeaderBanner from '@/components/blog/HeaderBanner';
 import { BLOG_OG_IMAGE, POSTS } from '@/lib/blog/posts';
 import { getPaper, PAPER_PATH } from '@/lib/whitepaper/bitcoin-treasury';
+import {
+  getPaper as getAgenticPaper,
+  PAPER_PATH as AGENTIC_PAPER_PATH,
+} from '@/lib/whitepaper/agentic-transactions';
 
 const TITLE = 'Ursa Invoice Blog: stablecoin and XRPL payments for small businesses';
 const DESCRIPTION =
@@ -20,7 +24,9 @@ export const dynamic = 'force-static';
 
 function indexItems() {
   const paper = getPaper();
+  const agentic = getAgenticPaper();
   return [
+    { href: AGENTIC_PAPER_PATH, title: agentic.title, date: agentic.date, summary: agentic.summary },
     { href: PAPER_PATH, title: paper.title, date: paper.date, summary: paper.summary },
     ...POSTS.map((p) => ({ href: `/blog/${p.slug}`, title: p.title, date: p.date, summary: p.summary })),
   ].sort((a, b) => b.date.localeCompare(a.date));

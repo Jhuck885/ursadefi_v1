@@ -11,14 +11,19 @@ import { siteJsonLd } from '@/lib/site-copy';
 import { PLATFORM_FEE_PERCENT_LABEL } from '@/lib/constants';
 import { POSTS, getPostBody, readPostMarkdown, articleJsonLd } from './posts';
 import { getPaper, PAPER_PATH } from '@/lib/whitepaper/bitcoin-treasury';
+import {
+  getPaper as getAgenticPaper,
+  PAPER_PATH as AGENTIC_PAPER_PATH,
+} from '@/lib/whitepaper/agentic-transactions';
 import Markdown from '@/components/blog/Markdown';
 import { parseInline, parseMarkdown, safeHref } from './markdown';
 import registry from '../../../content/blog/charts_registry.json';
 
 describe('blog', () => {
-  it('index lists both posts and the bitcoin treasury white paper', () => {
+  it('index lists both posts and the white papers, with the agentic paper first', () => {
     const html = renderToStaticMarkup(BlogIndex());
     const paper = getPaper();
+    const agentic = getAgenticPaper();
     expect(POSTS).toHaveLength(2);
     for (const p of POSTS) {
       expect(html).toContain(`href="/blog/${p.slug}"`);
@@ -28,7 +33,13 @@ describe('blog', () => {
     expect(html).toContain(paper.title);
     expect(html).toContain(paper.summary.replace(/'/g, '&#x27;'));
     expect(html).toContain(`dateTime="${paper.date}"`);
-    expect(html.match(/<li /g)).toHaveLength(3);
+    expect(html).toContain(`href="${AGENTIC_PAPER_PATH}"`);
+    expect(html).toContain(agentic.title);
+    expect(html).toContain(agentic.summary.replace(/'/g, '&#x27;'));
+    expect(html).toContain(`dateTime="${agentic.date}"`);
+    expect(html.match(/<li /g)).toHaveLength(4);
+    const firstHref = html.match(/data-testid="post-list"[\s\S]*?<a\b[^>]*href="([^"]+)"/)?.[1];
+    expect(firstHref).toBe(AGENTIC_PAPER_PATH);
   });
 
   it.each(POSTS.map((p) => p.slug))('post %s has the PDF link, byline and no placeholders', async (slug) => {
@@ -80,6 +91,7 @@ describe('blog', () => {
   it('sitemap and Organization JSON-LD include the blog and X profile', () => {
     const urls = sitemap().map((e) => e.url);
     expect(urls).toContain('https://www.ursadefi.com/blog');
+    expect(urls).toContain(`https://www.ursadefi.com${AGENTIC_PAPER_PATH}`);
     for (const p of POSTS) expect(urls).toContain(`https://www.ursadefi.com/blog/${p.slug}`);
     const org = siteJsonLd()['@graph'].find((g: { '@type': string }) => g['@type'] === 'Organization') as { sameAs?: string[] };
     expect(org.sameAs).toEqual(['https://x.com/UrsaDeFi']);
