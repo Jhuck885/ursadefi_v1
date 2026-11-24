@@ -472,8 +472,8 @@ export default function ResearchNote({
   title: string;
   dek: string;
   metaLine: string;
-  pdfHref: string;
-  pdfFile: string;
+  pdfHref?: string;
+  pdfFile?: string;
   body: Block[];
   toc: TocItem[];
 }) {
@@ -493,9 +493,11 @@ export default function ResearchNote({
           {dek ? <p className="wp-dek">{dek}</p> : null}
           <div className="wp-meta-row">
             {metaLine ? <p className="wp-meta">{metaLine}</p> : <span />}
-            <a className="wp-download" href={pdfHref} download={pdfFile}>
-              Download PDF
-            </a>
+            {pdfHref && pdfFile ? (
+              <a className="wp-download" href={pdfHref} download={pdfFile}>
+                Download PDF
+              </a>
+            ) : null}
           </div>
         </div>
         <hr className="wp-header-rule" />

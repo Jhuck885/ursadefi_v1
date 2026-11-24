@@ -2,6 +2,10 @@ import type { MetadataRoute } from 'next';
 import { SITE_URL } from '@/lib/site-copy';
 import { POSTS } from '@/lib/blog/posts';
 import { PAPER_DATE, PAPER_PATH } from '@/lib/whitepaper/bitcoin-treasury';
+import {
+  PAPER_DATE as AGENTIC_DATE,
+  PAPER_PATH as AGENTIC_PATH,
+} from '@/lib/whitepaper/agentic-transactions';
 
 // Public, indexable pages only. /pay is never listed (noindex + disallowed).
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -16,6 +20,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: 'monthly' as const,
       priority: 0.6,
     })),
+    {
+      url: `${SITE_URL}${AGENTIC_PATH}`,
+      lastModified: AGENTIC_DATE,
+      changeFrequency: 'monthly',
+      priority: 0.6,
+    },
     {
       url: `${SITE_URL}${PAPER_PATH}`,
       lastModified: PAPER_DATE,
