@@ -11,7 +11,7 @@ export const PAPER_DATE = '2026-11-24';
 export const PAPER_AUTHOR = 'James Huckabee';
 export const PAPER_PUBLISHER = 'Ursa Holdings';
 
-export const MD_SHA256 = 'a524276079d4ef164e9ee3476647ad978f08a50b14cb04c1b8c223de770252b0';
+export const MD_SHA256 = 'c7043993544d36e7114b95609e5128266f914d4850c07c46330fe4fed67c58c5';
 export const SUMMARY_SHA256 = '09dfb07ff4643adedfda65a814a2777e5cdddc0e22b5f7e4dd4480d2886eb764';
 
 export const MD_PATH = path.join(process.cwd(), 'content', 'whitepaper', 'agentic-transactions.md');

@@ -46,7 +46,7 @@ The forecasts below are restated as published. None is the author's.
 | $900 billion to $1 trillion of orchestrated revenue in U.S. B2C retail from agentic commerce; $3 trillion to $5 trillion globally | By 2030 | McKinsey, Oct 17, 2025 [3] |
 Source: Gartner press releases [1], [2]; McKinsey report [3]. All figures are projections. As of Nov 24, 2026.
 
-**Projection (source: Gartner [1]).** Gartner's B2B projection is one of its top strategic predictions for 2026 and beyond. Gartner says verifiable operational data and digital trust frameworks will be prerequisites for taking part [1].
+**Projection (source: Gartner [1]).** Gartner's B2B projection is one of its top strategic predictions for 2026 and beyond. Gartner says verifiable operational data becomes a currency, and that digital trust frameworks and verifiability are prerequisites for participation [1].
 
 **Projection (source: McKinsey [3]).** McKinsey says its figures cover goods only. They do not include services or the B2B market [3]. McKinsey bases them on U.S. Census data and forecast adoption rates [3].
 
@@ -119,18 +119,18 @@ Google announced the Agent Payments Protocol (AP2) on September 16, 2025, with m
 | Visa Intelligent Commerce | Visa | Apr 30, 2025 | Shipped in the U.S. (live transactions, Apr 2026); Agentic Ready pilots in other regions | [10], [12] |
 | Trusted Agent Protocol | Visa | Oct 14, 2025 | Available in Visa Developer Center | [11] |
 | Agent invoice payments (B2B) | Visa, BILL, Billtrust | Oct 20, 2026 | Pilot | [13] |
-| Mastercard Agent Pay | Mastercard | Apr 29, 2025 | Live for Citi and U.S. Bank cardholders (Sep 2025); all U.S. cardholders planned by mid-Nov 2025 | [14], [15] |
+| Mastercard Agent Pay | Mastercard | Apr 29, 2025 | Live for Citi and U.S. Bank cardholders (Sep 2025); all U.S. cardholders by mid-Nov 2025: announced plan (Nov 2025) | [14], [15] |
 | Agent Pay for Machines | Mastercard | Oct 20, 2026 | Early Access | [16] |
 | Agentic Commerce Protocol | Stripe, OpenAI | Sep 29, 2025 | Open standard; ChatGPT Instant Checkout scaled back (Mar 2026) | [17], [18] |
 | x402 | Coinbase; x402 project | May 6, 2025 | Open standard; V2 published Dec 2025 | [20], [21] |
-| Agent Payments Protocol (AP2) | Google; now FIDO Alliance | Sep 16, 2025 | v0.2 released Apr 28, 2026 | [22], [23] |
+| Agent Payments Protocol (AP2) | Google; being transferred to FIDO Alliance | Sep 16, 2025 | v0.2 released Apr 28, 2026 | [22], [23] |
 Source: Company announcements and documentation as cited in each row. As of Nov 24, 2026.
 
 These efforts overlap. Mastercard's machine payments build on x402 [16]. McKinsey names AP2, ACP, MCP and the Agent-to-Agent protocol as integration enablers [3]. Salesforce's ACP integration ties a CRM vendor to the Stripe and OpenAI standard [5].
 
 ## 5. Industrial supply today: Fastenal and Grainger
 
-MRO means maintenance, repair and operations supplies, such as safety supplies, material handling, cleaning and maintenance items, metalworking and hand tools [26]. Fastenal and Grainger are U.S.-based distributors of industrial supplies [24][26]. Both already capture much of their customers' reorders through digital channels.
+MRO means maintenance, repair and operating supplies, such as safety supplies, material handling, cleaning and maintenance items, metalworking and hand tools [26]. Fastenal and Grainger are U.S.-based distributors of industrial supplies [24][26]. Both already capture much of their customers' reorders through digital channels.
 
 ### 5.1 Fastenal
 
@@ -197,7 +197,7 @@ Source: As cited in each row. Column 3 lists tools that exist; it does not say a
 **Analysis: three observations.**
 
 1. The ordering signal is already machine-generated in much of this market. Fastenal's scale and infrared bins notify Fastenal when stock hits a set minimum [24]. The open question is less whether a machine can place the order, and more who checks it and under whose authority.
-2. Payment is where the newest pilots sit. The Visa, BILL and Billtrust pilot targets the step where an employee logs into a supplier portal to pay an invoice [13]. Visa, Mastercard and Google each describe their work in terms of verified agents, user-set limits and proof of the user's instructions [10][14][22].
+2. Payment is where the newest pilots sit. The Visa, BILL and Billtrust pilot targets the step where an employee logs into a supplier portal to pay an invoice [13]. Visa, Mastercard and Google between them describe their work in terms of verified agents, user-set limits and proof of the user's instructions [10][14][22].
 3. Controls are the common thread. Gartner cites "inadequate risk controls" as a reason projects get canceled [2]. Mastercard says "payments aren't the hard part. Authority is." [16]. Any agent that reorders and pays for MRO supplies would need limits, an audit record and a path to a human for exceptions.
 
 ## 7. What to watch
@@ -206,8 +206,8 @@ These are dated items that public sources say are in progress. They are not pred
 
 - **SAP phased rollout.** SAP says general availability of its Purchasing, Procurement Contract and Invoicing Assistants is underway in phases [9].
 - **Visa Agentic Ready.** Visa said the program would roll out to 85+ partners in Asia Pacific and Latin America and to more markets during 2026 [12].
-- **Mastercard Early Access.** Mastercard says its roadmap for Agent Pay for Machines will be shaped by developer feedback from Early Access [16].
-- **AP2 under FIDO.** AP2 is now governed by the FIDO Alliance [23].
+- **Mastercard Early Access.** Mastercard says its roadmap for Agent Pay for Machines will be shaped by what customers and partners need [16].
+- **AP2 under FIDO.** AP2 is being transferred to the FIDO Alliance [23].
 - **The Visa, BILL and Billtrust pilot.** The companies say the pilot is live and processing end-to-end transactions with participating buyers and suppliers [13].
 - **The Gartner 2028 checkpoint.** Gartner's 2028 projections [1][2] give a fixed date to compare against.
 
