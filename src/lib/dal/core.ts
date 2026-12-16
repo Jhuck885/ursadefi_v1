@@ -9,7 +9,7 @@ import { isDemoWallet } from '../demo';
  * never from anything the browser sends.
  */
 export class DalError extends Error {
-  constructor(public status: 400 | 401 | 403 | 404 | 409 | 422 | 503, msg: string) {
+  constructor(public status: 400 | 401 | 403 | 404 | 409 | 422 | 429 | 502 | 503, msg: string) {
     super(msg);
     this.name = 'DalError';
   }
