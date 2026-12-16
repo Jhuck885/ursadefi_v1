@@ -75,4 +75,14 @@ export const serverEnv = {
   vercelEnv(): string | undefined {
     return process.env.VERCEL_ENV;
   },
+  /** Optional native USD processor (Stripe Checkout for Card / Apple Pay / ACH). */
+  stripeSecretKey(): string {
+    return required('STRIPE_SECRET_KEY');
+  },
+  stripeWebhookSecret(): string {
+    return required('STRIPE_WEBHOOK_SECRET');
+  },
+  isStripeConfigured(): boolean {
+    return Boolean(process.env.STRIPE_SECRET_KEY?.trim() && process.env.STRIPE_WEBHOOK_SECRET?.trim());
+  },
 };

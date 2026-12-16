@@ -1,5 +1,5 @@
 // src/types.ts — UNIFIED for MVP (matches InvoiceForm + XRPL NFT proof)
-export type SettlementRail = 'xrpl_xrp' | 'xrpl_rlusd' | 'xrpl_usdc' | 'x_money' | 'external';
+export type SettlementRail = 'xrpl_xrp' | 'xrpl_rlusd' | 'xrpl_usdc' | 'fiat_card' | 'fiat_ach' | 'x_money' | 'external';
 
 export interface Invoice {
   id: string;

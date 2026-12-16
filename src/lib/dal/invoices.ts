@@ -5,6 +5,8 @@ import type { InvoiceRow } from './pay-math';
 import { isSafeLogo } from '../invoice-html';
 import { isValidClassicAddress } from 'xrpl';
 import { serverXrplNetwork } from '../xrpl-network';
+import { serverEnv } from '../env.server';
+import { dispatchSaasWebhook } from '../saas/webhooks';
 
 const COLS = 'id, wallet_address, items, total, xrp_amount, receiver, status, created_at';
 
@@ -63,7 +65,14 @@ async function loadByPayToken(id: unknown, payToken: unknown, cols: string): Pro
 }
 
 export async function getPayableInvoice(id: unknown, payToken: unknown): Promise<InvoiceRow> {
-  return (await loadByPayToken(id, payToken, COLS)) as InvoiceRow;
+  const row = await loadByPayToken(id, payToken, COLS);
+  try {
+    const { data: ex, error: exErr } = await db().from('invoices').select('expires_at').eq('id', String(row.id)).maybeSingle();
+    if (!exErr && ex) (row as Record<string, any>).expires_at = (ex as { expires_at?: string | null }).expires_at ?? null;
+  } catch {
+    // 0014 not applied yet
+  }
+  return row as InvoiceRow;
 }
 
 /** Payer-safe view of an invoice for the public /pay page. Allow-listed fields only. */
@@ -94,6 +103,13 @@ export interface PayerView {
    * Billing currency stays USD above; this is the asset the invoice preferred for settlement.
    */
   preferredAsset: string | null;
+  /** 0014: true when invoice has expired and is no longer payable. */
+  expired: boolean;
+  expiresAt: string | null;
+  /** 0014: safe redirect URL after payment completes (SaaS checkout only). */
+  successUrl: string | null;
+  /** 0014: true when native USD (Stripe) Checkout is configured on the server. */
+  fiatAvailable: boolean;
 }
 
 export async function getPayerView(id: unknown, payToken: unknown): Promise<PayerView> {
@@ -117,9 +133,30 @@ export async function getPayerView(id: unknown, payToken: unknown): Promise<Paye
   } catch {
     rawPayer = '';
   }
+  // 0014 SaaS checkout fields (optional when 0014 isn't applied yet).
+  let expiresAt: string | null = null;
+  let successUrl: string | null = null;
+  try {
+    const { data: srow, error: serr } = await db()
+      .from('invoices')
+      .select('expires_at, success_url')
+      .eq('id', String(r.id))
+      .maybeSingle();
+    if (!serr && srow) {
+      const sObj = srow as { expires_at?: string | null; success_url?: string | null };
+      expiresAt = sObj.expires_at ? String(sObj.expires_at).slice(0, 40) : null;
+      if (sObj.success_url && /^https?:\/\//i.test(String(sObj.success_url))) {
+        successUrl = String(sObj.success_url).slice(0, 500);
+      }
+    }
+  } catch {
+    expiresAt = null;
+    successUrl = null;
+  }
   const issuerLogo = await loadIssuerLogo(String(r.wallet_address || ''));
   const a = checkAmounts(r as InvoiceRow);
   const status = String(r.status || '').toLowerCase();
+  const expired = isInvoiceExpired({ expires_at: expiresAt });
   const paidBy: 'agent' | 'human' | null =
     rawPayer === 'agent' || rawPayer === 'human' ? rawPayer : null;
   let network: 'mainnet' | 'testnet' = 'mainnet';
@@ -128,10 +165,16 @@ export async function getPayerView(id: unknown, payToken: unknown): Promise<Paye
   } catch {
     network = 'mainnet';
   }
+  let fiatAvailable = false;
+  try {
+    fiatAvailable = serverEnv.isStripeConfigured();
+  } catch {
+    fiatAvailable = false;
+  }
   return {
     id: String(r.id),
-    status,
-    payable: isPayableStatus(status) && a.ok,
+    status: expired && isPayableStatus(status) ? 'expired' : status,
+    payable: isPayableStatus(status) && !expired && a.ok,
     currency: 'USD',
     payee: String(r.from_name || '').slice(0, 200),
     receiver: String(r.receiver || ''),
@@ -152,6 +195,10 @@ export async function getPayerView(id: unknown, payToken: unknown): Promise<Paye
     paidBy,
     network,
     preferredAsset,
+    expired,
+    expiresAt,
+    successUrl,
+    fiatAvailable,
   };
 }
 
@@ -171,7 +218,7 @@ async function loadIssuerLogo(wallet: string): Promise<string | null> {
 // ---------------------------------------------------------------------------
 // Owner-scoped invoice CRUD (PR B). Every query filters on the session wallet.
 // ---------------------------------------------------------------------------
-import { checkAmounts, isFeePayableStatus, isPayableStatus } from './pay-math';
+import { checkAmounts, isFeePayableStatus, isInvoiceExpired, isPayableStatus } from './pay-math';
 import { canOwnerTransition } from './transitions';
 import { fetchLedgerTx } from '../xrpl-tx';
 import { getXumm } from '../xaman.server';
@@ -439,7 +486,152 @@ export async function markInvoicePaidVerified(
   if (error && isMissingCol(error)) ({ data, error } = await run({ status: 'paid_fee_due' }));
   if (error && isUnique(error)) throw new DalError(409, 'Transaction already used for another invoice');
   if (error) dbFail(error);
-  return Array.isArray(data) && data.length === 1;
+  const won = Array.isArray(data) && data.length === 1;
+  if (won) {
+    try {
+      const { data: meta, error: metaErr } = await db()
+        .from('invoices')
+        .select('app_id, total')
+        .eq('id', id)
+        .maybeSingle();
+      const appId = !metaErr ? (meta as { app_id?: string | null } | null)?.app_id : null;
+      if (appId) {
+        const { data: appRow } = await db()
+          .from('saas_apps')
+          .select('auto_waive_fee')
+          .eq('id', appId)
+          .maybeSingle();
+        if ((appRow as { auto_waive_fee?: boolean } | null)?.auto_waive_fee) {
+          const now = new Date().toISOString();
+          await db()
+            .from('invoices')
+            .update({ status: 'settled', fee_paid_at: now, fee_waived_at: now, fee_waived_by: 'saas_auto' })
+            .eq('id', id);
+        }
+        await dispatchSaasWebhook({
+          type: 'checkout.session.completed',
+          invoiceId: id,
+          eventRef: txid,
+          settlementRail: 'xrpl',
+          amountTotalUsd: Number((meta as { total?: number } | null)?.total ?? 0),
+          externalRef: txid,
+        });
+      }
+    } catch {
+      // Never fail XRPL payment verification if optional SaaS hook fails.
+    }
+  }
+  return won;
+}
+
+/**
+ * Record a verified native-USD fiat settlement from Stripe Checkout webhook.
+ * Idempotent by status/fiat_session_id; validates integer cents before marking paid.
+ */
+export async function markInvoiceFiatPaid(args: {
+  invoiceId: string;
+  sessionId: string;
+  paymentIntentId: string | null;
+  rail: 'fiat_card' | 'fiat_ach';
+  amountTotalCents: number;
+}): Promise<boolean> {
+  const { data: inv, error: invErr } = await db()
+    .from('invoices')
+    .select(`${COLS}, app_id, fiat_session_id`)
+    .eq('id', args.invoiceId)
+    .maybeSingle();
+  if (invErr) dbFail(invErr);
+  if (!inv) return false;
+  const row = inv as InvoiceRow & { app_id?: string | null; fiat_session_id?: string | null };
+  if (row.fiat_session_id === args.sessionId && !isPayableStatus(row.status)) {
+    return false; // already processed
+  }
+  if (!isPayableStatus(row.status)) return false;
+
+  const amounts = checkAmounts(row);
+  if (!amounts.ok || amounts.totalCents !== args.amountTotalCents) {
+    throw new DalError(409, 'Fiat settlement amount mismatch');
+  }
+
+  let autoSettle = false;
+  if (row.app_id) {
+    const { data: appRow } = await db()
+      .from('saas_apps')
+      .select('auto_waive_fee')
+      .eq('id', row.app_id)
+      .maybeSingle();
+    autoSettle = Boolean((appRow as { auto_waive_fee?: boolean } | null)?.auto_waive_fee);
+  }
+  const now = new Date().toISOString();
+  const patch: Record<string, unknown> = {
+    status: autoSettle ? 'settled' : 'paid_fee_due',
+    settlement_rail: args.rail,
+    fiat_session_id: args.sessionId,
+    fiat_payment_intent_id: args.paymentIntentId,
+    payer: 'human',
+    ...(autoSettle ? { fee_paid_at: now, fee_waived_at: now, fee_waived_by: 'saas_auto' } : {}),
+  };
+
+  const { data, error } = await db()
+    .from('invoices')
+    .update(patch)
+    .eq('id', args.invoiceId)
+    .in('status', ['sent', 'overdue'])
+    .select('id');
+  if (error && isUnique(error)) throw new DalError(409, 'Fiat session already applied to another invoice');
+  if (error) dbFail(error);
+  const won = Array.isArray(data) && data.length === 1;
+  if (won && row.app_id) {
+    await dispatchSaasWebhook({
+      type: 'checkout.session.completed',
+      invoiceId: args.invoiceId,
+      eventRef: args.sessionId,
+      settlementRail: args.rail,
+      amountTotalUsd: amounts.total,
+      externalRef: args.paymentIntentId || args.sessionId,
+    });
+  }
+  return won;
+}
+
+/** Handle Stripe charge.refunded / charge.dispute.created so SaaS apps can revoke access. */
+export async function markInvoiceFiatReversed(args: {
+  paymentIntentId: string;
+  kind: 'refunded' | 'disputed';
+  eventRef: string;
+}): Promise<boolean> {
+  const { data: inv, error: invErr } = await db()
+    .from('invoices')
+    .select('id, app_id, total, settlement_rail')
+    .eq('fiat_payment_intent_id', args.paymentIntentId)
+    .maybeSingle();
+  if (invErr) dbFail(invErr);
+  if (!inv) return false;
+  const row = inv as { id: string; app_id?: string | null; total?: number; settlement_rail?: string | null };
+  const now = new Date().toISOString();
+  const patch =
+    args.kind === 'refunded'
+      ? { status: 'refunded', refunded_at: now }
+      : { status: 'disputed', disputed_at: now };
+
+  const { data, error } = await db()
+    .from('invoices')
+    .update(patch)
+    .eq('id', row.id)
+    .select('id');
+  if (error) dbFail(error);
+  const updated = Array.isArray(data) && data.length === 1;
+  if (updated && row.app_id) {
+    await dispatchSaasWebhook({
+      type: args.kind === 'refunded' ? 'payment.refunded' : 'charge.disputed',
+      invoiceId: row.id,
+      eventRef: args.eventRef,
+      settlementRail: row.settlement_rail || 'fiat_card',
+      amountTotalUsd: Number(row.total ?? 0),
+      externalRef: args.paymentIntentId,
+    });
+  }
+  return updated;
 }
 
 /** Fee already paid? settled status, or fee_paid_at set (column from 0003; missing -> status only). */

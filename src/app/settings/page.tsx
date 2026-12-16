@@ -3,7 +3,7 @@
 import { useWallet } from '@/context/WalletContext';
 import Link from 'next/link';
 import LeftSidebar from '@/components/layout/LeftSidebar';
-import { Settings, Wallet, LogOut, Shield } from 'lucide-react';
+import { Settings, Wallet, LogOut, Shield, KeyRound } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { isDemoWallet } from '@/lib/demo';
 
@@ -96,6 +96,28 @@ export default function SettingsPage() {
             </div>
           </div>
 
+
+          {isConnected && !isDemoWallet(wallet?.address) && (
+            <div className="bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-2xl p-6 mt-6">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h2 className="text-lg font-semibold flex items-center gap-2">
+                    <KeyRound className="w-5 h-5 text-[var(--brand-primary)]" />
+                    SaaS Checkout Keys
+                  </h2>
+                  <p className="text-sm text-[var(--text-secondary)] mt-1">
+                    Issue Bearer API keys and signed webhooks to connect your SaaS apps.
+                  </p>
+                </div>
+                <Link
+                  href="/settings/apps"
+                  className="shrink-0 inline-flex items-center px-4 py-2 rounded-full text-sm font-medium border border-[var(--border-color)] hover:bg-[var(--bg-primary)] transition"
+                >
+                  Open
+                </Link>
+              </div>
+            </div>
+          )}
 
           {isAdmin && (
             <div className="bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-2xl p-6 mt-6">

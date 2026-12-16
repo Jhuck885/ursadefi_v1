@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import PayInvoiceButton from '@/components/invoice/PayInvoiceButton';
 import ExchangePayBox from '@/components/invoice/ExchangePayBox';
+import FiatPayBox from '@/components/invoice/FiatPayBox';
 import type { Invoice } from '@/types';
 import { readAndStripPayToken, qtyText } from '@/lib/pay-link';
 import PoweredByUrsa from '@/components/brand/PoweredByUrsa';
@@ -32,6 +33,10 @@ type View = {
   /** Preferred settlement asset when present (legacy unpaid may be USDC). */
   preferredAsset?: string | null;
   settlement_rail?: string | null;
+  expired?: boolean;
+  expiresAt?: string | null;
+  successUrl?: string | null;
+  fiatAvailable?: boolean;
 };
 
 const usd = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? '—' : `$${n.toFixed(2)}`);
@@ -45,8 +50,11 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
   const [view, setView] = useState<View | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [paid, setPaid] = useState(false);
+  const [fiatHint, setFiatHint] = useState<'success' | 'canceled' | null>(null);
 
   useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get('fiat');
+    if (q === 'success' || q === 'canceled') setFiatHint(q);
     // Read #t=<token> once, then remove the fragment from the address bar so it can't leak via
     // copy/paste, history sync, analytics or share buttons. Kept only in memory.
     // Keep the token across effect re-runs (React strict mode): the fragment is already stripped then.
@@ -73,8 +81,11 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
         }
         const inv = d.invoice as View;
         setView(inv);
+        const st = String(inv.status || '').toLowerCase();
         if (!inv.payable || inv.paidBy === 'agent' || inv.paidBy === 'human') {
-          if (String(inv.status || '').includes('paid') || inv.paidBy === 'agent' || inv.paidBy === 'human') setPaid(true);
+          if (st === 'settled' || st === 'minted' || st.includes('paid') || inv.paidBy === 'agent' || inv.paidBy === 'human') {
+            setPaid(true);
+          }
         }
       } catch {
         setErr('Could not load the invoice.');
@@ -177,8 +188,21 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
             <PayInvoiceButton invoice={invoiceForButton} onPaid={() => setPaid(true)} xrpAvailable={view.xrpAvailable === true} />
           ) : (
             !paid && view.paidBy !== 'agent' && (
-              <p className="text-sm text-[var(--text-muted)]">This invoice is not open for payment.</p>
+              <p className="text-sm text-[var(--text-muted)]">
+                {view.expired ? 'This checkout session has expired.' : 'This invoice is not open for payment.'}
+              </p>
             )
+          )}
+          {view.payable && !paid && view.fiatAvailable && (
+            <FiatPayBox invoiceId={view.id} token={token} totalUsd={view.total} />
+          )}
+          {!paid && fiatHint === 'success' && view.payable && (
+            <p className="text-xs text-[var(--text-secondary)]">
+              USD payment submitted. Bank ACH transfers can take 1–4 business days to clear; card payments confirm within seconds.
+            </p>
+          )}
+          {!paid && fiatHint === 'canceled' && view.payable && (
+            <p className="text-xs text-[var(--text-secondary)]">USD checkout canceled. You can still pay below.</p>
           )}
           {view.payable && !paid && (
             <ExchangePayBox
@@ -208,7 +232,17 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
             </div>
           )}
           {paid && view.paidBy !== 'agent' && (
-            <p className="text-sm text-green-500">Payment verified on the XRP Ledger. Thank you!</p>
+            <div className="space-y-2">
+              <p className="text-sm text-green-500">Payment verified. Thank you!</p>
+              {view.successUrl && (
+                <a
+                  href={view.successUrl}
+                  className="inline-flex items-center px-4 py-2 rounded-full text-sm font-medium btn-primary transition"
+                >
+                  Continue to app
+                </a>
+              )}
+            </div>
           )}
         </div>
       )}

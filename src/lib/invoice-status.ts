@@ -19,6 +19,9 @@ export type InvoiceStatus =
   | 'minted'
   | 'burned'
   | 'overdue'
+  | 'expired'
+  | 'refunded'
+  | 'disputed'
   | string;
 
 /** Client money received; platform fee not yet confirmed */
@@ -60,6 +63,12 @@ export function statusLabel(status?: string | null): string {
       return 'Sent';
     case 'overdue':
       return 'Overdue';
+    case 'expired':
+      return 'Expired';
+    case 'refunded':
+      return 'Refunded';
+    case 'disputed':
+      return 'Disputed';
     default:
       return s || 'draft';
   }

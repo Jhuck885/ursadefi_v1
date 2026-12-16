@@ -12,6 +12,8 @@ export interface InvoiceRow {
   status?: string | null;
   /** 0008 */
   destination_tag?: number | string | null;
+  /** 0014: SaaS checkout expiry */
+  expires_at?: string | null;
 }
 
 /** Statuses where the client (payer) may still pay the invoice. Allow-list. */
@@ -26,6 +28,13 @@ export const FEE_PAYABLE_STATUSES = ['paid_fee_due', 'paid', 'activated', 'minte
 const norm = (s?: string | null) => (s || '').toLowerCase();
 export const isPayableStatus = (s?: string | null) => (PAYABLE_INVOICE_STATUSES as readonly string[]).includes(norm(s));
 export const isFeePayableStatus = (s?: string | null) => (FEE_PAYABLE_STATUSES as readonly string[]).includes(norm(s));
+
+/** 0014: true when an invoice has a finite expires_at timestamp in the past. */
+export function isInvoiceExpired(row: { expires_at?: string | null }, nowMs: number = Date.now()): boolean {
+  if (!row.expires_at) return false;
+  const ms = Date.parse(String(row.expires_at));
+  return Number.isFinite(ms) && ms <= nowMs;
+}
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 
@@ -81,6 +90,7 @@ export function feeQuote(row: InvoiceRow): PayQuote {
 /** Payment quote for the payer (pay-invoice): amount and destination come from the stored row. */
 export function invoiceQuote(row: InvoiceRow): PayQuote {
   if (!isPayableStatus(row.status)) return { ok: false, error: 'Invoice is not payable', status: 409 };
+  if (isInvoiceExpired(row)) return { ok: false, error: 'Invoice has expired', status: 409 };
   const a = checkAmounts(row);
   if (!a.ok) return a;
   const destination = String(row.receiver || row.wallet_address || '').trim();
