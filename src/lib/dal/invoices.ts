@@ -899,6 +899,63 @@ export async function verifyBtcPayment(invoiceId: unknown, payToken: unknown): P
   return check;
 }
 
+/**
+ * Record an XLS-56 atomic Batch settlement (principal + platform fee in one validated tx).
+ * Transitions sent/overdue -> settled directly and records both payment_tx_hash and fee_tx_hash.
+ */
+export async function markInvoiceBatchSettled(
+  id: string,
+  txid: string,
+  feeAsset: 'RLUSD' | 'XRP',
+): Promise<boolean> {
+  const now = new Date().toISOString();
+  const fullPatch: Record<string, unknown> = {
+    status: 'settled',
+    payment_tx_hash: txid,
+    fee_tx_hash: txid,
+    fee_paid_at: now,
+    fee_asset: feeAsset,
+    settlement_rail: feeAsset === 'XRP' ? 'xrpl_xrp' : 'xrpl_rlusd',
+    payer: 'human',
+  };
+  const run = (patch: Record<string, unknown>) =>
+    db().from('invoices').update(patch).eq('id', id).in('status', ['sent', 'overdue']).select('id');
+
+  let { data, error } = await run(fullPatch);
+  if (error && isMissingCol(error)) {
+    ({ data, error } = await run({
+      status: 'settled',
+      payment_tx_hash: txid,
+      fee_tx_hash: txid,
+      fee_paid_at: now,
+    }));
+  }
+  if (error && isMissingCol(error)) ({ data, error } = await run({ status: 'settled' }));
+  if (error && isUnique(error)) throw new DalError(409, 'Transaction already used for another invoice');
+  if (error) dbFail(error);
+
+  const won = Array.isArray(data) && data.length === 1;
+  if (won) {
+    try {
+      const { data: meta } = await db().from('invoices').select('app_id, total').eq('id', id).maybeSingle();
+      const appId = (meta as { app_id?: string | null } | null)?.app_id;
+      if (appId) {
+        await dispatchSaasWebhook({
+          type: 'checkout.session.completed',
+          invoiceId: id,
+          eventRef: txid,
+          settlementRail: feeAsset === 'XRP' ? 'xrpl_xrp' : 'xrpl_rlusd',
+          amountTotalUsd: Number((meta as { total?: number } | null)?.total ?? 0),
+          externalRef: txid,
+        });
+      }
+    } catch {
+      // Non-fatal: webhook_deliveries handles retries if needed.
+    }
+  }
+  return won;
+}
+
 /** Fee already paid? settled status, or fee_paid_at set (column from 0003; missing -> status only). */
 /** Current payment_tx_hash for an invoice (null if unset/unreadable). Used to confirm who won a race. */
 export async function getPaymentTxHash(id: string): Promise<string | null> {

@@ -9,7 +9,11 @@ import { errorStatus } from '@/lib/dal/core';
 import { assertSameOrigin } from '@/lib/session';
 import { AuthStoreUnavailable, clientIp, consumeAttempt, hasRecentKey, markKey } from '@/lib/auth-store';
 import { getXrpQuoteEligibility } from '@/lib/xrp-price';
-import { XRP_UNAVAILABLE_MESSAGE } from '@/lib/invoice-xrp-quote';
+import { XRP_UNAVAILABLE_MESSAGE, invoiceDrops } from '@/lib/invoice-xrp-quote';
+import { PLATFORM_FEE_RECEIVER } from '@/lib/constants';
+import { serverEnv } from '@/lib/env.server';
+import { buildAtomicSplitBatchTx } from '@/lib/xrpl-batch';
+import { readSession } from '@/lib/session';
 
 
 /**
@@ -104,29 +108,92 @@ export async function POST(request: NextRequest) {
     const xrplAmount = toXrplAmount(asset.id, amount);
     const memoPayload = { invoiceId, asset: asset.symbol, amount };
 
-    const payload = await getXumm().payload.create({
-      txjson: {
-        TransactionType: 'Payment',
-        Account: '',
-        Destination: destination,
-        // 0008: same tag exchange payers use, so either path matches the invoice.
-        ...(isDestinationTag(Number(row.destination_tag)) ? { DestinationTag: Number(row.destination_tag) } : {}),
-        Amount: xrplAmount as any,
-        Memos: [
-          {
-            Memo: {
-              MemoType: Buffer.from('ursadefi-invoice', 'utf8').toString('hex').toUpperCase(),
-              MemoData: Buffer.from(JSON.stringify(memoPayload), 'utf8')
-                .toString('hex')
-                .toUpperCase(),
+    const canBatchSplit =
+      (serverEnv.xrplBatchEnabled() || body?.atomicSplit === true) &&
+      typeof PLATFORM_FEE_RECEIVER === 'string' &&
+      /^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(PLATFORM_FEE_RECEIVER) &&
+      PLATFORM_FEE_RECEIVER !== destination &&
+      quote.feeUsd > 0;
+
+    let payload: any = null;
+    let atomicSplit = false;
+
+    if (canBatchSplit) {
+      try {
+        const sessionWallet = (await readSession().catch(() => null))?.wallet || '';
+        const aCheck = checkAmounts(row);
+        if (aCheck.ok) {
+          let subtotalAmount: string | { currency: string; issuer: string; value: string };
+          let feeAmount: string | { currency: string; issuer: string; value: string };
+          let batchBlobExtras: Record<string, unknown> = {};
+
+          if (asset.id === 'XRP' && xrpQuote) {
+            const subDrops = invoiceDrops(aCheck.subtotalCents, xrpQuote.rate);
+            if (!subDrops) throw new Error('Could not compute XRP subtotal drops');
+            const fDrops = Math.max(1, xrpQuote.drops - subDrops);
+            subtotalAmount = String(subDrops);
+            feeAmount = String(fDrops);
+            batchBlobExtras = { batchSplit: true, subtotalDrops: subDrops, feeDrops: fDrops };
+          } else {
+            subtotalAmount = toXrplAmount(asset.id, quote.subtotal) as { currency: string; issuer: string; value: string };
+            feeAmount = toXrplAmount(asset.id, quote.feeUsd) as { currency: string; issuer: string; value: string };
+          }
+
+          const batchTx = buildAtomicSplitBatchTx({
+            account: sessionWallet,
+            invoiceId,
+            sellerDestination: destination,
+            destinationTag: isDestinationTag(Number(row.destination_tag)) ? Number(row.destination_tag) : null,
+            feeDestination: PLATFORM_FEE_RECEIVER,
+            subtotalAmount,
+            feeAmount,
+            subtotalUsd: quote.subtotal,
+            feeUsd: quote.feeUsd,
+            assetSymbol: asset.id === 'XRP' ? 'XRP' : 'RLUSD',
+          });
+
+          const batchPayload = await getXumm().payload.create({
+            txjson: batchTx as any,
+            options: { submit: true, expire: PAY_PAYLOAD_EXPIRE_MIN },
+            ...(xrpQuote ? { custom_meta: { blob: { ...xrpQuote, ...batchBlobExtras } } } : {}),
+          } as any);
+          if (batchPayload?.uuid) {
+            payload = batchPayload;
+            atomicSplit = true;
+          }
+        }
+      } catch (batchErr) {
+        console.warn('XLS-56 Batch payload fallback to single Payment:', (batchErr as Error)?.message);
+        payload = null;
+        atomicSplit = false;
+      }
+    }
+
+    if (!payload) {
+      payload = await getXumm().payload.create({
+        txjson: {
+          TransactionType: 'Payment',
+          Account: '',
+          Destination: destination,
+          // 0008: same tag exchange payers use, so either path matches the invoice.
+          ...(isDestinationTag(Number(row.destination_tag)) ? { DestinationTag: Number(row.destination_tag) } : {}),
+          Amount: xrplAmount as any,
+          Memos: [
+            {
+              Memo: {
+                MemoType: Buffer.from('ursadefi-invoice', 'utf8').toString('hex').toUpperCase(),
+                MemoData: Buffer.from(JSON.stringify(memoPayload), 'utf8')
+                  .toString('hex')
+                  .toUpperCase(),
+              },
             },
-          },
-        ],
-      },
-      options: { submit: true, expire: PAY_PAYLOAD_EXPIRE_MIN },
-      // Written by our server with the API secret; verify-payment checks the payment against it.
-      ...(xrpQuote ? { custom_meta: { blob: { ...xrpQuote } } } : {}),
-    } as any);
+          ],
+        },
+        options: { submit: true, expire: PAY_PAYLOAD_EXPIRE_MIN },
+        // Written by our server with the API secret; verify-payment checks the payment against it.
+        ...(xrpQuote ? { custom_meta: { blob: { ...xrpQuote } } } : {}),
+      } as any);
+    }
 
     if (!payload?.uuid) {
       return NextResponse.json(
@@ -146,6 +213,7 @@ export async function POST(request: NextRequest) {
       amount,
       issued: isIssued(asset.id),
       issuer: asset.issuer || null,
+      atomicSplit,
       ...(xrpQuote ? { drops: xrpQuote.drops, rate: xrpQuote.rate, rateSource: xrpQuote.source, quoteExpiresAt: new Date(xrpQuote.expiresAt).toISOString() } : {}),
       message: `Pay ${amount} ${asset.symbol} to settle invoice ${invoiceId}`.trim(),
     });

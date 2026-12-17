@@ -2,12 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getXumm } from '@/lib/xaman.server';
 import { assertSameOrigin } from '@/lib/session';
 import { errorStatus } from '@/lib/dal/core';
-import { getPayableInvoice, markInvoicePaidVerified } from '@/lib/dal/invoices';
+import { getPayableInvoice, markInvoiceBatchSettled, markInvoicePaidVerified } from '@/lib/dal/invoices';
 import { checkAmounts, invoiceQuote } from '@/lib/dal/pay-math';
 import { decodeXrpQuote, isLateForQuote } from '@/lib/invoice-xrp-quote';
 import { deliveredIsXrp, isDestinationTag, creationFloorMs, ledgerCloseMs, txidFromPayload, verifyLedgerTx } from '@/lib/dal/verify-payload';
 import { fetchLedgerTx } from '@/lib/xrpl-tx';
 import { AuthStoreUnavailable, clientIp, consumeAttempt } from '@/lib/auth-store';
+import { PLATFORM_FEE_RECEIVER } from '@/lib/constants';
+import { verifyBatchSplitTx } from '@/lib/xrpl-batch';
 
 /**
  * Body: { uuid, invoiceId }. Gets the txid from the Xaman payload, then verifies the VALIDATED
@@ -46,6 +48,44 @@ export async function POST(request: NextRequest) {
     if (!x.ok) return NextResponse.json({ paid: false, pending: !!x.pending, reason: x.reason }, { status: x.pending ? 202 : 422 });
 
     const ledger = await fetchLedgerTx(x.txid);
+    const txType = String(ledger?.TransactionType || ledger?.tx_json?.TransactionType || '');
+    if (txType === 'Batch') {
+      const rawBlob = payloadData?.custom_meta?.blob;
+      const parsedBlob = typeof rawBlob === 'string' ? (() => { try { return JSON.parse(rawBlob); } catch { return null; } })() : rawBlob;
+      const xqBatch = decodeXrpQuote(rawBlob, String(row.id));
+      const isBatchXrp = Boolean(xqBatch && parsedBlob?.batchSplit === true);
+      if (isBatchXrp) {
+        const a = checkAmounts(row);
+        if (!xqBatch || !a.ok || xqBatch.totalCents !== a.totalCents) {
+          return NextResponse.json({ paid: false, reason: 'no matching XRP batch quote for this payment' }, { status: 422 });
+        }
+      }
+      const bv = verifyBatchSplitTx(ledger, {
+        txid: x.txid,
+        invoiceId: String(row.id),
+        sellerDestination: quote.destination,
+        feeDestination: PLATFORM_FEE_RECEIVER,
+        subtotalUsd: quote.subtotal,
+        feeUsd: quote.feeUsd,
+        destinationTag: isDestinationTag(Number(row.destination_tag)) ? Number(row.destination_tag) : null,
+        ...(isBatchXrp && parsedBlob
+          ? {
+              asset: 'XRP' as const,
+              minSubtotalDrops: Number(parsedBlob.subtotalDrops),
+              minFeeDrops: Number(parsedBlob.feeDrops),
+            }
+          : {}),
+      });
+      if (!bv.ok) {
+        return NextResponse.json({ paid: false, pending: !!bv.pending, reason: bv.reason }, { status: bv.pending ? 202 : 422 });
+      }
+      if (xqBatch && isLateForQuote(xqBatch, bv.closeMs)) {
+        return NextResponse.json({ paid: false, reason: 'XRP quote expired before the payment was validated' }, { status: 409 });
+      }
+      const updated = await markInvoiceBatchSettled(String(row.id), bv.txid, bv.asset);
+      return NextResponse.json({ paid: true, updated, txid: bv.txid, status: 'settled', atomicSplit: true });
+    }
+
     // XRP: checked against the server's locked quote (drops, expiry), never a live price.
     const isXrp = deliveredIsXrp(ledger);
     const xq = isXrp ? decodeXrpQuote(payloadData?.custom_meta?.blob, String(row.id)) : null;

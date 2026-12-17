@@ -94,4 +94,8 @@ export const serverEnv = {
     const n = Number(process.env.BTC_MIN_CONFIRMATIONS ?? 1);
     return Number.isInteger(n) && n >= 1 && n <= 6 ? n : 1;
   },
+  /** Opt-in XLS-56 atomic Batch fee splitting on Xaman pay-invoice payloads. */
+  xrplBatchEnabled(): boolean {
+    return process.env.XRPL_BATCH_ENABLED === 'true';
+  },
 };
