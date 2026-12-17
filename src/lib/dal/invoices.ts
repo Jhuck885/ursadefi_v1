@@ -239,7 +239,7 @@ async function loadIssuerLogo(wallet: string): Promise<string | null> {
 // ---------------------------------------------------------------------------
 // Owner-scoped invoice CRUD (PR B). Every query filters on the session wallet.
 // ---------------------------------------------------------------------------
-import { checkAmounts, isFeePayableStatus, isInvoiceExpired, isPayableStatus } from './pay-math';
+import { checkAmounts, invoiceQuote, isFeePayableStatus, isInvoiceExpired, isPayableStatus } from './pay-math';
 import { canOwnerTransition } from './transitions';
 import { fetchLedgerTx } from '../xrpl-tx';
 import { getXumm } from '../xaman.server';
