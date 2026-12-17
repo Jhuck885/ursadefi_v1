@@ -3,7 +3,7 @@
 import { useWallet } from '@/context/WalletContext';
 import Link from 'next/link';
 import LeftSidebar from '@/components/layout/LeftSidebar';
-import { Settings, Wallet, LogOut, Shield, KeyRound } from 'lucide-react';
+import { Settings, Wallet, LogOut, Shield, KeyRound, Bitcoin } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { isDemoWallet } from '@/lib/demo';
 
@@ -11,6 +11,9 @@ export default function SettingsPage() {
   const { wallet, disconnect, isConnected } = useWallet();
   const [allMsg, setAllMsg] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [btcXpub, setBtcXpub] = useState('');
+  const [btcSaving, setBtcSaving] = useState(false);
+  const [btcMsg, setBtcMsg] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -20,10 +23,39 @@ export default function SettingsPage() {
       .then((j: { isAdmin?: boolean }) => {
         if (!cancelled) setIsAdmin(!!j.isAdmin);
       });
+    if (isConnected && !isDemoWallet(wallet?.address)) {
+      fetch('/api/data/profile', { credentials: 'same-origin', cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : { data: null }))
+        .catch(() => ({ data: null }))
+        .then((j: { data?: { btc_xpub?: string | null } | null }) => {
+          if (!cancelled && j?.data?.btc_xpub) setBtcXpub(j.data.btc_xpub);
+        });
+    }
     return () => {
       cancelled = true;
     };
   }, [wallet?.address, isConnected]);
+
+  const saveBtcXpub = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBtcSaving(true);
+    setBtcMsg(null);
+    try {
+      const res = await fetch('/api/data/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ btc_xpub: btcXpub.trim() || null }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) setBtcMsg(d?.error || 'Could not save Bitcoin XPUB');
+      else setBtcMsg(btcXpub.trim() ? 'Watch-only Bitcoin XPUB saved.' : 'Bitcoin XPUB cleared.');
+    } catch {
+      setBtcMsg('Could not save Bitcoin XPUB');
+    } finally {
+      setBtcSaving(false);
+    }
+  };
 
   /** R2: revoke every session for this wallet on all devices, then disconnect here. */
   const logoutEverywhere = async () => {
@@ -117,6 +149,39 @@ export default function SettingsPage() {
                 </Link>
               </div>
             </div>
+          )}
+
+          {isConnected && !isDemoWallet(wallet?.address) && (
+            <form
+              onSubmit={saveBtcXpub}
+              className="bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-2xl p-6 mt-6 space-y-3"
+            >
+              <div>
+                <h2 className="text-lg font-semibold flex items-center gap-2">
+                  <Bitcoin className="w-5 h-5 text-amber-500" />
+                  Bitcoin (BTC) Watch-Only XPUB
+                </h2>
+                <p className="text-sm text-[var(--text-secondary)] mt-1">
+                  Accept native BTC with 0% processor or conversion fees. Derives a unique <code className="text-xs">bc1q...</code> address per invoice—never enter private keys.
+                </p>
+              </div>
+              <input
+                value={btcXpub}
+                onChange={(e) => setBtcXpub(e.target.value)}
+                placeholder="zpub... or xpub..."
+                className="w-full px-3 py-2 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-mono"
+              />
+              <div className="flex items-center gap-3">
+                <button
+                  type="submit"
+                  disabled={btcSaving}
+                  className="px-4 py-2 rounded-full btn-primary text-sm font-medium disabled:opacity-50"
+                >
+                  {btcSaving ? 'Saving…' : 'Save BTC XPUB'}
+                </button>
+                {btcMsg && <span className="text-xs text-[var(--text-secondary)]">{btcMsg}</span>}
+              </div>
+            </form>
           )}
 
           {isAdmin && (

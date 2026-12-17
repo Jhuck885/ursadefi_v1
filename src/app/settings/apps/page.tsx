@@ -188,7 +188,7 @@ export default function SaasAppsSettingsPage() {
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="Leviathan 3.0"
+                    placeholder="My SaaS App"
                     className="w-full px-3 py-2 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-color)] text-sm"
                   />
                 </label>

@@ -87,7 +87,7 @@ import type { SaasAppRecord } from '../saas/apps';
 const APP: SaasAppRecord = {
   id: 'app_test',
   wallet_address: 'rAliceAAAAAAAAAAAAAAAAAAAAAAAAAAA',
-  name: 'Leviathan 3.0',
+  name: 'Test SaaS App',
   api_key_prefix: 'ursa_live_123456',
   mode: 'live',
   webhook_url: 'https://example.com/webhooks/ursadefi',
@@ -164,7 +164,7 @@ describe('saas/checkout rogue-agent guardrails', () => {
 
     const first = await createCheckoutSession(
       APP,
-      { external_customer_id: 'u1', subtotal_usd: 50, success_url: 'https://leviathan.app/ok' },
+      { external_customer_id: 'u1', subtotal_usd: 50, success_url: 'https://example.com/ok' },
       'https://www.ursadefi.com',
       'idem_key_0001',
     );

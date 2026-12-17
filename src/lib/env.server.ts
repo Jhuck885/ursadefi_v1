@@ -85,4 +85,13 @@ export const serverEnv = {
   isStripeConfigured(): boolean {
     return Boolean(process.env.STRIPE_SECRET_KEY?.trim() && process.env.STRIPE_WEBHOOK_SECRET?.trim());
   },
+  /** Optional fallback watch-only BTC XPUB/ZPUB for native Bitcoin settlement. */
+  btcXpub(): string | null {
+    const v = process.env.BTC_XPUB?.trim();
+    return v || null;
+  },
+  btcMinConfirmations(): number {
+    const n = Number(process.env.BTC_MIN_CONFIRMATIONS ?? 1);
+    return Number.isInteger(n) && n >= 1 && n <= 6 ? n : 1;
+  },
 };

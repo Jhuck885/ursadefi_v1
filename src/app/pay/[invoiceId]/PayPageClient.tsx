@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import PayInvoiceButton from '@/components/invoice/PayInvoiceButton';
 import ExchangePayBox from '@/components/invoice/ExchangePayBox';
 import FiatPayBox from '@/components/invoice/FiatPayBox';
+import BtcPayBox from '@/components/invoice/BtcPayBox';
 import type { Invoice } from '@/types';
 import { readAndStripPayToken, qtyText } from '@/lib/pay-link';
 import PoweredByUrsa from '@/components/brand/PoweredByUrsa';
@@ -37,6 +38,7 @@ type View = {
   expiresAt?: string | null;
   successUrl?: string | null;
   fiatAvailable?: boolean;
+  btcAvailable?: boolean;
 };
 
 const usd = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? '—' : `$${n.toFixed(2)}`);
@@ -195,6 +197,9 @@ export default function PayPageClient({ invoiceId }: { invoiceId: string }) {
           )}
           {view.payable && !paid && view.fiatAvailable && (
             <FiatPayBox invoiceId={view.id} token={token} totalUsd={view.total} />
+          )}
+          {view.payable && !paid && view.btcAvailable && (
+            <BtcPayBox invoiceId={view.id} token={token} onPaid={() => setPaid(true)} />
           )}
           {!paid && fiatHint === 'success' && view.payable && (
             <p className="text-xs text-[var(--text-secondary)]">

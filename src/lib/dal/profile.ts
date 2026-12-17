@@ -2,6 +2,7 @@ import 'server-only';
 import { DalError, db, requireWallet } from './core';
 import { isAvatarId } from '@/lib/avatars';
 import { signupToProfileRow, type SignupInput } from '@/lib/signup';
+import { parseWatchOnlyXpub } from '@/lib/btc/xpub';
 
 const FIELDS = ['public_key', 'username', 'contact_name', 'company_name', 'website', 'phone', 'email', 'address', 'city_state_zip', 'country', 'ein', 'tagline', 'logo_data_url'] as const;
 const MAX: Record<string, number> = { logo_data_url: 500_000 };
@@ -42,7 +43,26 @@ export async function upsertMyProfile(input: Record<string, unknown>) {
     else if (isAvatarId(v)) row.avatar = v;
     else throw new DalError(400, 'Unknown avatar');
   }
+  // 0015 watch-only Bitcoin XPUB/ZPUB/TPUB/VPUB (never private keys).
+  if (input && 'btc_xpub' in input) {
+    const v = input.btc_xpub;
+    if (v === null || v === undefined || String(v).trim() === '') {
+      row.btc_xpub = null;
+    } else {
+      const cleaned = String(v).trim();
+      try {
+        parseWatchOnlyXpub(cleaned);
+      } catch (e) {
+        throw new DalError(422, (e as Error)?.message || 'Invalid watch-only Bitcoin XPUB');
+      }
+      row.btc_xpub = cleaned;
+    }
+  }
   let { data, error } = await db().from('profiles').upsert(row, { onConflict: 'wallet_address' }).select().single();
+  if (error && 'btc_xpub' in row && isMissingColumn(error)) {
+    console.warn('[profile] btc_xpub column missing (apply 0015_btc_rail.sql)');
+    throw new DalError(503, 'Bitcoin XPUB setting requires database migration 0015');
+  }
   if (error && 'contact_name' in row && isMissingColumn(error)) {
     // 0013 not applied yet: save everything else rather than fail the whole profile.
     console.warn('[profile] contact_name column missing (apply 0013_profile_contact_name.sql)');

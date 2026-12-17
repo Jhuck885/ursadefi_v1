@@ -7,6 +7,9 @@ import { isValidClassicAddress } from 'xrpl';
 import { serverXrplNetwork } from '../xrpl-network';
 import { serverEnv } from '../env.server';
 import { dispatchSaasWebhook } from '../saas/webhooks';
+import { deriveBip84Address } from '../btc/xpub';
+import { BTC_QUOTE_WINDOW_MIN, getBtcUsdSpot, satsForUsdCents } from '../btc/quote';
+import { checkBtcAddressPayment, type BtcPaymentCheckResult } from '../btc/mempool';
 
 const COLS = 'id, wallet_address, items, total, xrp_amount, receiver, status, created_at';
 
@@ -110,6 +113,8 @@ export interface PayerView {
   successUrl: string | null;
   /** 0014: true when native USD (Stripe) Checkout is configured on the server. */
   fiatAvailable: boolean;
+  /** 0015: true when seller has a watch-only BTC XPUB (or BTC_XPUB env) configured. */
+  btcAvailable: boolean;
 }
 
 export async function getPayerView(id: unknown, payToken: unknown): Promise<PayerView> {
@@ -171,6 +176,21 @@ export async function getPayerView(id: unknown, payToken: unknown): Promise<Paye
   } catch {
     fiatAvailable = false;
   }
+  let btcAvailable = false;
+  try {
+    if (serverEnv.btcXpub()) {
+      btcAvailable = true;
+    } else if (r.wallet_address) {
+      const { data: bx } = await db()
+        .from('profiles')
+        .select('btc_xpub')
+        .eq('wallet_address', String(r.wallet_address))
+        .maybeSingle();
+      btcAvailable = Boolean((bx as { btc_xpub?: string | null } | null)?.btc_xpub);
+    }
+  } catch {
+    btcAvailable = false;
+  }
   return {
     id: String(r.id),
     status: expired && isPayableStatus(status) ? 'expired' : status,
@@ -199,6 +219,7 @@ export async function getPayerView(id: unknown, payToken: unknown): Promise<Paye
     expiresAt,
     successUrl,
     fiatAvailable,
+    btcAvailable,
   };
 }
 
@@ -632,6 +653,250 @@ export async function markInvoiceFiatReversed(args: {
     });
   }
   return updated;
+}
+
+export interface BtcQuoteResult {
+  address: string;
+  network: 'mainnet' | 'testnet';
+  sats: number;
+  btcAmount: string;
+  rateUsd: number;
+  expiresAt: string;
+  bip21Uri: string;
+  confirmationsRequired: number;
+}
+
+async function resolveSellerBtcXpub(walletAddress: string): Promise<{ xpub: string; fromProfile: boolean; nextIndex: number }> {
+  const { data: pRow, error: pErr } = await db()
+    .from('profiles')
+    .select('btc_xpub, btc_next_index')
+    .eq('wallet_address', walletAddress)
+    .maybeSingle();
+  if (pErr && isMissingCol(pErr)) {
+    throw new DalError(503, 'Bitcoin rail needs database migration 0015');
+  }
+  if (!pErr && pRow) {
+    const xpub = String((pRow as { btc_xpub?: string | null }).btc_xpub || '').trim();
+    if (xpub) {
+      return {
+        xpub,
+        fromProfile: true,
+        nextIndex: Number((pRow as { btc_next_index?: number }).btc_next_index ?? 0),
+      };
+    }
+  }
+  const envXpub = serverEnv.btcXpub();
+  if (!envXpub) throw new DalError(409, 'Bitcoin is not enabled for this invoice');
+  return {
+    xpub: envXpub,
+    fromProfile: Boolean(pRow),
+    nextIndex: Number((pRow as { btc_next_index?: number } | null)?.btc_next_index ?? 0),
+  };
+}
+
+/**
+ * Assign a unique BIP84 BTC address (derived from watch-only XPUB) and lock a 15-min BTC/USD quote.
+ * Reuses the existing address/quote if still valid so page reloads never churn addresses.
+ */
+export async function assignOrRefreshBtcQuote(invoiceId: unknown, payToken: unknown): Promise<BtcQuoteResult> {
+  const row = await getPayableInvoice(invoiceId, payToken);
+  const quote = invoiceQuote(row);
+  if (!quote.ok) throw new DalError((quote.status ?? 409) as 409, quote.error);
+  const amounts = checkAmounts(row);
+  if (!amounts.ok) throw new DalError(400, amounts.error);
+
+  const confirmationsRequired = serverEnv.btcMinConfirmations();
+  const { data: cur, error: curErr } = await db()
+    .from('invoices')
+    .select('btc_address, btc_derivation_index, btc_sats, btc_quote_rate, btc_quote_expires_at')
+    .eq('id', row.id)
+    .maybeSingle();
+  if (curErr && isMissingCol(curErr)) {
+    throw new DalError(503, 'Bitcoin rail needs database migration 0015');
+  }
+  if (curErr) dbFail(curErr);
+
+  const c = (cur ?? {}) as {
+    btc_address?: string | null;
+    btc_sats?: number | null;
+    btc_quote_rate?: number | null;
+    btc_quote_expires_at?: string | null;
+  };
+  const nowMs = Date.now();
+  if (c.btc_address && c.btc_sats && c.btc_quote_expires_at && Date.parse(String(c.btc_quote_expires_at)) > nowMs + 30_000) {
+    const sats = Number(c.btc_sats);
+    const btcAmount = (sats / 1e8).toFixed(8);
+    return {
+      address: String(c.btc_address),
+      network: String(c.btc_address).startsWith('tb1') ? 'testnet' : 'mainnet',
+      sats,
+      btcAmount,
+      rateUsd: Number(c.btc_quote_rate ?? 0),
+      expiresAt: String(c.btc_quote_expires_at),
+      bip21Uri: `bitcoin:${c.btc_address}?amount=${btcAmount}`,
+      confirmationsRequired,
+    };
+  }
+
+  const spot = await getBtcUsdSpot();
+  if (!spot) throw new DalError(503, 'Bitcoin price unavailable, try again shortly');
+  const sats = satsForUsdCents(amounts.totalCents, spot);
+  if (!sats) throw new DalError(400, 'Could not compute BTC quote');
+  const expiresAt = new Date(nowMs + BTC_QUOTE_WINDOW_MIN * 60_000).toISOString();
+
+  let address = c.btc_address ? String(c.btc_address) : '';
+  let network: 'mainnet' | 'testnet' = address.startsWith('tb1') ? 'testnet' : 'mainnet';
+  let derivIndex: number | null = null;
+
+  if (!address) {
+    const seller = await resolveSellerBtcXpub(String(row.wallet_address));
+    let idx = Math.max(0, seller.nextIndex);
+    for (let attempt = 0; attempt < 5; attempt++) {
+      if (seller.fromProfile) {
+        const { data: adv } = await db()
+          .from('profiles')
+          .update({ btc_next_index: idx + 1 })
+          .eq('wallet_address', row.wallet_address)
+          .eq('btc_next_index', idx)
+          .select('btc_next_index')
+          .maybeSingle();
+        if (!adv) {
+          const { data: latest } = await db()
+            .from('profiles')
+            .select('btc_next_index')
+            .eq('wallet_address', row.wallet_address)
+            .maybeSingle();
+          idx = Number((latest as { btc_next_index?: number } | null)?.btc_next_index ?? idx + 1);
+          continue;
+        }
+      } else {
+        idx = randomInt(1, 1_000_000_000);
+      }
+      const derived = deriveBip84Address(seller.xpub, idx);
+      address = derived.address;
+      network = derived.network;
+      derivIndex = idx;
+      const { error: upErr } = await db()
+        .from('invoices')
+        .update({
+          btc_address: address,
+          btc_derivation_index: derivIndex,
+          btc_sats: sats,
+          btc_quote_rate: spot,
+          btc_quote_expires_at: expiresAt,
+        })
+        .eq('id', row.id)
+        .in('status', ['sent', 'overdue']);
+      if (!upErr) break;
+      if (isUnique(upErr)) {
+        address = '';
+        idx++;
+        continue;
+      }
+      dbFail(upErr);
+    }
+    if (!address) throw new DalError(503, 'Could not allocate Bitcoin address');
+  } else {
+    const { error: upErr } = await db()
+      .from('invoices')
+      .update({ btc_sats: sats, btc_quote_rate: spot, btc_quote_expires_at: expiresAt })
+      .eq('id', row.id)
+      .in('status', ['sent', 'overdue']);
+    if (upErr) dbFail(upErr);
+  }
+
+  const btcAmount = (sats / 1e8).toFixed(8);
+  return {
+    address,
+    network,
+    sats,
+    btcAmount,
+    rateUsd: spot,
+    expiresAt,
+    bip21Uri: `bitcoin:${address}?amount=${btcAmount}`,
+    confirmationsRequired,
+  };
+}
+
+/** Check Mempool/Blockstream for an invoice's assigned BTC address and settle once confirmed. */
+export async function verifyBtcPayment(invoiceId: unknown, payToken: unknown): Promise<BtcPaymentCheckResult> {
+  const row = await getPayableInvoice(invoiceId, payToken);
+  const quote = invoiceQuote(row);
+  if (!quote.ok) throw new DalError((quote.status ?? 409) as 409, quote.error);
+  const amounts = checkAmounts(row);
+  if (!amounts.ok) throw new DalError(400, amounts.error);
+
+  const { data: btcRow, error: btcErr } = await db()
+    .from('invoices')
+    .select('btc_address, btc_sats, btc_quote_expires_at, app_id')
+    .eq('id', row.id)
+    .maybeSingle();
+  if (btcErr && isMissingCol(btcErr)) throw new DalError(503, 'Bitcoin rail needs database migration 0015');
+  if (btcErr) dbFail(btcErr);
+
+  const br = (btcRow ?? {}) as {
+    btc_address?: string | null;
+    btc_sats?: number | null;
+    btc_quote_expires_at?: string | null;
+    app_id?: string | null;
+  };
+  if (!br.btc_address || !br.btc_sats) {
+    throw new DalError(409, 'Generate a Bitcoin payment address first');
+  }
+
+  const network: 'mainnet' | 'testnet' = String(br.btc_address).startsWith('tb1') ? 'testnet' : 'mainnet';
+  const check = await checkBtcAddressPayment({
+    address: String(br.btc_address),
+    network,
+    requiredSats: Number(br.btc_sats),
+    minConfirmations: serverEnv.btcMinConfirmations(),
+  });
+
+  if (!check.paid) {
+    // If quote expired with no incoming tx at all, ask payer to refresh quote.
+    if (!check.pending && br.btc_quote_expires_at && Date.parse(String(br.btc_quote_expires_at)) <= Date.now()) {
+      return { paid: false, pending: false, reason: 'BTC quote expired. Refresh quote for current BTC price.' };
+    }
+    return check;
+  }
+
+  let autoSettle = false;
+  if (br.app_id) {
+    const { data: appRow } = await db()
+      .from('saas_apps')
+      .select('auto_waive_fee')
+      .eq('id', br.app_id)
+      .maybeSingle();
+    autoSettle = Boolean((appRow as { auto_waive_fee?: boolean } | null)?.auto_waive_fee);
+  }
+  const now = new Date().toISOString();
+  const patch: Record<string, unknown> = {
+    status: autoSettle ? 'settled' : 'paid_fee_due',
+    settlement_rail: 'btc',
+    btc_txid: check.txid,
+    btc_confirmations: check.confirmations,
+    payer: 'human',
+    ...(autoSettle ? { fee_paid_at: now, fee_waived_at: now, fee_waived_by: 'saas_auto' } : {}),
+  };
+  const { data: updated, error: upErr } = await db()
+    .from('invoices')
+    .update(patch)
+    .eq('id', row.id)
+    .in('status', ['sent', 'overdue'])
+    .select('id');
+  if (upErr && isUnique(upErr)) throw new DalError(409, 'Bitcoin transaction already used for another invoice');
+  if (upErr) dbFail(upErr);
+  if (Array.isArray(updated) && updated.length === 1 && br.app_id) {
+    await dispatchSaasWebhook({
+      type: 'checkout.session.completed',
+      invoiceId: row.id,
+      eventRef: check.txid,
+      settlementRail: 'btc',
+      amountTotalUsd: amounts.total,
+      externalRef: check.txid,
+    });
+  }
+  return check;
 }
 
 /** Fee already paid? settled status, or fee_paid_at set (column from 0003; missing -> status only). */
