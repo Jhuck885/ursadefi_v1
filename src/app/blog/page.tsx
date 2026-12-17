@@ -7,6 +7,10 @@ import {
   getPaper as getAgenticPaper,
   PAPER_PATH as AGENTIC_PAPER_PATH,
 } from '@/lib/whitepaper/agentic-transactions';
+import {
+  getPaper as getSentimentPaper,
+  PAPER_PATH as SENTIMENT_PAPER_PATH,
+} from '@/lib/whitepaper/btc-sentiment-index';
 
 const TITLE = 'Ursa Invoice Blog: stablecoin and XRPL payments for small businesses';
 const DESCRIPTION =
@@ -25,7 +29,9 @@ export const dynamic = 'force-static';
 function indexItems() {
   const paper = getPaper();
   const agentic = getAgenticPaper();
+  const sentiment = getSentimentPaper();
   return [
+    { href: SENTIMENT_PAPER_PATH, title: sentiment.title, date: sentiment.date, summary: sentiment.summary },
     { href: AGENTIC_PAPER_PATH, title: agentic.title, date: agentic.date, summary: agentic.summary },
     { href: PAPER_PATH, title: paper.title, date: paper.date, summary: paper.summary },
     ...POSTS.map((p) => ({ href: `/blog/${p.slug}`, title: p.title, date: p.date, summary: p.summary })),
@@ -36,7 +42,13 @@ export default function BlogIndex() {
   return (
     <main className="max-w-3xl mx-auto px-4 py-12 text-[var(--text-secondary)]">
       <HeaderBanner name="blog-index" title="Ursa Invoice Blog" />
-      <h1 className="text-4xl font-bold tracking-tight text-[var(--text-primary)] mb-8">Blog</h1>
+      <h1 className="text-4xl font-bold tracking-tight text-[var(--text-primary)] mb-4">Blog</h1>
+      <p className="mb-8 text-sm">
+        Explore our live experimental dashboard:{' '}
+        <Link href="/btc-sentiment" className="text-[var(--brand-primary)] underline font-medium">
+          UrsaDeFi Bitcoin Fear &amp; Greed Index (/btc-sentiment)
+        </Link>
+      </p>
       <ul className="space-y-8" data-testid="post-list">
         {indexItems().map((p) => (
           <li key={p.href} className="border-b border-[var(--border-color)] pb-8">

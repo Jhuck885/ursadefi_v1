@@ -1,0 +1,1 @@
+UrsaDeFi Real-Time Bitcoin Sentiment Index (rev3): a four-pillar, real-money and live-intent Bitcoin sentiment indicator combining X BTC intent, US spot ETF flows, derivatives funding and basis, and Polymarket international touch odds, with a read-only Kalshi cross-check and Alternative.me reference.

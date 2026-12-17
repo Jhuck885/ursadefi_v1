@@ -1,0 +1,485 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  annualiseExcessFundingPct,
+  computeComposite,
+  computeKalshiCrossCheck,
+  downsampleTicks,
+  driftlessNeutral,
+  floorTo15MinUtc,
+  formatCentralTime,
+  interpolateBasis90d,
+  normalizePolymarketLadder,
+  parseFarsideHtml,
+  parsePolymarketStrikeAndDir,
+  scoreBasisComponent,
+  scoreEtfFlows,
+  scorePolymarketFromTouchProbs,
+  scorePolymarketPillar,
+  scoreXIntent,
+  type KalshiRawMarket,
+  type PolymarketRawEvent,
+} from '@/lib/sentiment/scoring';
+import { FIXED_WEIGHTS, type PillarKey, type PillarReading } from '@/lib/sentiment/types';
+import { X_QUERIES_V1 } from '@/lib/sentiment/x-queries.v1';
+
+function makePillar(score: number | null, status: 'live' | 'stale' | 'dropped' = 'live'): PillarReading {
+  return {
+    score,
+    status,
+    source_url: 'https://example.com',
+    source_time_utc: '2026-12-17T20:45:00Z',
+    fetched_utc: '2026-12-17T20:58:00Z',
+    n_or_liquidity: 100,
+    note: 'test',
+  };
+}
+
+describe('btc sentiment scoring engine (v3)', () => {
+  it('composite regression: rev1 46.0/10.6/42.1/43.1 -> 35.6', () => {
+    const out = computeComposite(
+      {
+        x: makePillar(46.0),
+        etf: makePillar(10.6),
+        deriv: makePillar(42.1),
+        pm: makePillar(43.1),
+      },
+      FIXED_WEIGHTS,
+    );
+    expect(out.composite_status).toBe('live');
+    expect(out.live_pillars).toBe(4);
+    expect(Math.round(out.composite! * 10) / 10).toBe(35.6);
+  });
+
+  it('rev3 reference composite: 46.0/10.6/41.0/46.4 -> 35.98 (36.0 displayed)', () => {
+    const out = computeComposite(
+      {
+        x: makePillar(46.0),
+        etf: makePillar(10.6),
+        deriv: makePillar(41.0),
+        pm: makePillar(46.4),
+      },
+      FIXED_WEIGHTS,
+    );
+    expect(out.composite_status).toBe('live');
+    expect(out.live_pillars).toBe(4);
+    expect(out.composite).toBe(35.98);
+    expect(Math.round(out.composite! * 10) / 10).toBe(36.0);
+    expect(out.weights_used).toEqual({ x: 30, etf: 25, deriv: 25, pm: 20 });
+  });
+
+  it('enforces degraded (3 live) and unavailable (<3 live) safeguards without dividing by zero', () => {
+    // 3 live + 1 stale (stale must NOT count as live)
+    const degraded = computeComposite({
+      x: makePillar(46.0, 'live'),
+      etf: makePillar(10.6, 'stale'),
+      deriv: makePillar(41.0, 'live'),
+      pm: makePillar(46.4, 'live'),
+    });
+    expect(degraded.composite_status).toBe('degraded');
+    expect(degraded.live_pillars).toBe(3);
+    expect(degraded.weights_used.etf).toBeUndefined();
+    expect(degraded.dropped_reasons.etf).toContain('stale');
+    expect(degraded.composite).not.toBeNull();
+
+    // 2 live -> unavailable, composite null
+    const twoLive = computeComposite({
+      x: makePillar(46.0, 'live'),
+      etf: makePillar(10.6, 'stale'),
+      deriv: makePillar(41.0, 'dropped'),
+      pm: makePillar(46.4, 'live'),
+    });
+    expect(twoLive.composite_status).toBe('unavailable');
+    expect(twoLive.live_pillars).toBe(2);
+    expect(twoLive.composite).toBeNull();
+
+    // 0 live -> no crash, composite null
+    const zeroLive = computeComposite({
+      x: makePillar(null, 'dropped'),
+      etf: makePillar(null, 'dropped'),
+      deriv: makePillar(null, 'dropped'),
+      pm: makePillar(null, 'dropped'),
+    });
+    expect(zeroLive.composite_status).toBe('unavailable');
+    expect(zeroLive.live_pillars).toBe(0);
+    expect(zeroLive.composite).toBeNull();
+  });
+
+  it('X rolling 24h window spans 00:00 UTC without resetting, gates N < 200, and checks 2h freshness', () => {
+    const nowUtc = new Date('2026-12-17T02:30:00Z'); // 2.5h past UTC midnight
+    const buckets = [
+      // Prior UTC day buckets inside trailing 24h
+      { hour_utc: '2026-12-16T22:00:00Z', greed_count: 100, fear_count: 100 },
+      { hour_utc: '2026-12-16T23:00:00Z', greed_count: 50, fear_count: 50 },
+      // After 00:00 UTC reset boundary
+      { hour_utc: '2026-12-17T00:00:00Z', greed_count: 30, fear_count: 20 },
+      { hour_utc: '2026-12-17T01:00:00Z', greed_count: 20, fear_count: 30 },
+    ];
+    const reading = scoreXIntent(buckets, nowUtc);
+    expect(reading.status).toBe('live'); // newest 01:00Z is 1.5h old <= 2h
+    expect(reading.n_or_liquidity).toBe(400); // includes 12-16 buckets across 00:00 UTC
+    expect(reading.score).toBe(50);
+
+    // Low sample (< 200) drops visibly
+    const low = scoreXIntent(
+      [{ hour_utc: '2026-12-17T02:00:00Z', greed_count: 80, fear_count: 80 }],
+      nowUtc,
+    );
+    expect(low.status).toBe('dropped');
+    expect(low.score).toBeNull();
+    expect(low.note).toContain('low sample');
+  });
+
+  it('Polymarket driftless neutral correction and rev3 Pillar 4 arithmetic (M5, K1)', () => {
+    expect(Math.round(driftlessNeutral(0.10) * 10000) / 100).toBe(47.5);
+    expect(Math.round(driftlessNeutral(0.20) * 10000) / 100).toBe(45.02);
+
+    const rev3 = scorePolymarketFromTouchProbs({
+      k10: { pu: 0.4146, pd: 0.4774 },
+      k20: { pu: 0.1234, pd: 0.1942 },
+    });
+    expect(rev3.k10.share).toBe(46.48);
+    expect(rev3.k10.neutral).toBe(47.5);
+    expect(rev3.k10.score).toBe(48.98);
+    expect(rev3.k20.share).toBe(38.85);
+    expect(rev3.k20.neutral).toBe(45.02);
+    // Note: 38.8539 - 45.0166 + 50 = 43.84; mean of 48.98 and 43.84 is 46.41 -> 46.4
+    expect(rev3.k20.score).toBe(43.84);
+    expect(rev3.score).toBe(46.4);
+
+    // Clamps to [0, 100]
+    const extremeHigh = scorePolymarketFromTouchProbs({
+      k10: { pu: 0.99, pd: 0.01 },
+      k20: { pu: 0.99, pd: 0.01 },
+    });
+    expect(extremeHigh.score).toBeLessThanOrEqual(100);
+    const extremeLow = scorePolymarketFromTouchProbs({
+      k10: { pu: 0.01, pd: 0.99 },
+      k20: { pu: 0.01, pd: 0.99 },
+    });
+    expect(extremeLow.score).toBeGreaterThanOrEqual(0);
+  });
+
+  it('Polymarket parses slug strikes (ignoring sort-index groupItemThreshold), deduplicates deterministically, anchors to Binance, and handles 72h rollover (M3, M4, M5)', () => {
+    const sample = parsePolymarketStrikeAndDir({
+      slug: 'will-bitcoin-dip-to-40k-in-december-2026',
+      question: 'Will Bitcoin dip to $40,000 in December?',
+      groupItemThreshold: '18',
+    });
+    expect(sample).toEqual({ dir: 'down', strike: 40000 });
+
+    const deduped = normalizePolymarketLadder([
+      // Wider spread duplicate at 40k down -> should lose
+      {
+        slug: 'will-bitcoin-dip-to-40k-in-december-2026',
+        conditionId: '0xwide',
+        acceptingOrders: true,
+        bestBid: 0.28,
+        bestAsk: 0.35,
+        liquidity: 999999,
+      },
+      // Tighter spread at 40k down -> should win
+      {
+        slug: 'will-bitcoin-dip-to-40k-in-december-2026',
+        conditionId: '0xtight',
+        acceptingOrders: true,
+        bestBid: 0.317,
+        bestAsk: 0.321,
+        liquidity: 90716,
+      },
+      // Spread > 30% -> rejected
+      {
+        slug: 'will-bitcoin-reach-60k-in-december-2026',
+        conditionId: '0xwide30',
+        acceptingOrders: true,
+        bestBid: 0.05,
+        bestAsk: 0.15,
+        liquidity: 50000,
+      },
+    ]);
+    expect(deduped).toHaveLength(1);
+    expect(deduped[0].conditionId).toBe('0xtight');
+
+    // 72h rollover test: current event ends in 24h -> must switch to Jan event
+    const binanceSpot = 46095.36;
+    const decMarkets = [
+      { slug: 'will-bitcoin-reach-50k-in-dec', acceptingOrders: true, bestBid: 0.44, bestAsk: 0.45, liquidity: 50000 },
+      { slug: 'will-bitcoin-reach-60k-in-dec', acceptingOrders: true, bestBid: 0.09, bestAsk: 0.10, liquidity: 50000 },
+      { slug: 'will-bitcoin-dip-to-45k-in-dec', acceptingOrders: true, bestBid: 0.65, bestAsk: 0.66, liquidity: 50000 },
+      { slug: 'will-bitcoin-dip-to-35k-in-dec', acceptingOrders: true, bestBid: 0.12, bestAsk: 0.13, liquidity: 50000 },
+    ];
+    const janMarkets = [
+      { slug: 'will-bitcoin-reach-48k-in-jan', acceptingOrders: true, bestBid: 0.54, bestAsk: 0.55, liquidity: 80000 },
+      { slug: 'will-bitcoin-reach-58k-in-jan', acceptingOrders: true, bestBid: 0.14, bestAsk: 0.15, liquidity: 80000 },
+      { slug: 'will-bitcoin-dip-to-44k-in-jan', acceptingOrders: true, bestBid: 0.59, bestAsk: 0.60, liquidity: 80000 },
+      { slug: 'will-bitcoin-dip-to-34k-in-jan', acceptingOrders: true, bestBid: 0.15, bestAsk: 0.16, liquidity: 80000 },
+    ];
+    const events: PolymarketRawEvent[] = [
+      {
+        slug: 'what-price-will-bitcoin-hit-in-december-2026',
+        title: 'What price will Bitcoin hit in December?',
+        endDate: '2026-12-31T05:00:00Z',
+        markets: decMarkets,
+      },
+      {
+        slug: 'what-price-will-bitcoin-hit-in-january-2027',
+        title: 'What price will Bitcoin hit in January?',
+        endDate: '2027-02-01T05:00:00Z',
+        markets: janMarkets,
+      },
+    ];
+    const res = scorePolymarketPillar({
+      events,
+      binanceSpot,
+      nowUtc: new Date('2026-12-30T10:00:00Z'), // within 72h of Dec 31
+      fetchedAtUtc: '2026-12-30T10:00:00Z',
+    });
+    expect(res.selectedEvent?.slug).toBe('what-price-will-bitcoin-hit-in-january-2027');
+    expect(res.pillar.status).toBe('live');
+    expect((res.pillar.extra as { spot_binance: number }).spot_binance).toBe(binanceSpot);
+  });
+
+  it('Derivatives basis (2.37% vs 4.18% SOFR -> 41.0), constant-90d interpolation, and ETF parser (S2, S3)', () => {
+    expect(Math.round(scoreBasisComponent(2.37, 4.18) * 10) / 10).toBe(41.0);
+    // 0.01% per 8h settled funding == 0.00%/yr excess over OKX baseline
+    expect(Math.round(annualiseExcessFundingPct(0.0001, 8 * 3600_000) * 100) / 100).toBe(0);
+
+    const basis90 = interpolateBasis90d([
+      { instrument: 'BTC-WEEKLY', daysToExpiry: 7, annualisedBasisPct: 9.0 }, // <20d ignored when bracket exists
+      { instrument: 'BTC-60D', daysToExpiry: 60, annualisedBasisPct: 2.0 },
+      { instrument: 'BTC-120D', daysToExpiry: 120, annualisedBasisPct: 4.0 },
+    ]);
+    expect(basis90).toBe(3.0);
+
+    const html = `
+      <table>
+        <tr><td>Date</td><td>IBIT</td><td>FBTC</td><td>Total</td></tr>
+        <tr><td>15 Dec 2026</td><td>(100.0)</td><td>(150.8)</td><td>(250.8)</td></tr>
+        <tr><td>16 Dec 2026</td><td>(200.0)</td><td>(81.6)</td><td>(281.6)</td></tr>
+        <tr><td>17 Dec 2026</td><td>-</td><td>12.0</td><td>-</td></tr>
+      </table>`;
+    const parsed = parseFarsideHtml(html);
+    expect(parsed).toEqual([
+      { day_utc: '2026-12-15', total_m: -250.8 },
+      { day_utc: '2026-12-16', total_m: -281.6 },
+    ]);
+
+    const etf = scoreEtfFlows(
+      [
+        { day_utc: '2026-12-10', total_m: -40.8 },
+        { day_utc: '2026-12-11', total_m: -197.2 },
+        { day_utc: '2026-12-14', total_m: -293.2 },
+        { day_utc: '2026-12-15', total_m: -250.8 },
+        { day_utc: '2026-12-16', total_m: -281.6 },
+      ],
+      [],
+      new Date('2026-12-17T20:58:00Z'),
+    );
+    expect(Math.round(etf.score! * 10) / 10).toBe(10.6);
+    expect(etf.note).toContain('provisional scale');
+    expect(etf.note).toContain('non-primary');
+  });
+
+  it('Kalshi read-only cross-check: alignment thresholds, live *_fp parsing, fallback exclusion of race contracts, and 0% weight invariance', () => {
+    const now = new Date('2026-12-17T20:58:00Z');
+    const fetched = '2026-12-17T20:58:00Z';
+
+    const kalshiLive: KalshiRawMarket[] = [
+      {
+        ticker: 'KXBTCMINY-27JAN01-40000.00',
+        strike_type: 'less',
+        floor_strike: null,
+        yes_bid: null,
+        yes_ask: null,
+        yes_bid_dollars: '0.3000',
+        yes_ask_dollars: '0.3100',
+        open_interest: null,
+        open_interest_fp: '573129.47',
+        close_time: '2027-01-01T05:00:00Z',
+        expiration_time: null,
+      },
+    ];
+    const pmMarkets = [
+      {
+        slug: 'will-bitcoin-dip-to-40k-in-december-2026',
+        question: 'Will Bitcoin dip to $40,000 in December?',
+        bestBid: 0.317,
+        bestAsk: 0.321,
+        acceptingOrders: true,
+      },
+    ];
+
+    const aligned = computeKalshiCrossCheck({
+      kalshiMarkets: kalshiLive,
+      pmMarkets,
+      coinbaseSpot: 46046.75,
+      coinbaseFetchedUtc: fetched,
+      kalshiFetchedUtc: fetched,
+      pmFetchedUtc: fetched,
+      nowUtc: now,
+    });
+    expect(aligned.kalshi_mid).toBe(0.305);
+    expect(aligned.pm_mid).toBe(0.319);
+    expect(aligned.divergence_pp).toBe(-1.4);
+    expect(aligned.status).toBe('aligned');
+    expect(aligned.coinbase_spot).toBe(46046.75);
+
+    // Thresholds +5.0 -> aligned; +5.1 -> divergent; -5.1 -> divergent
+    const divPos50 = computeKalshiCrossCheck({
+      kalshiMarkets: [{ ...kalshiLive[0], yes_bid_dollars: '0.3690', yes_ask_dollars: '0.3690' }],
+      pmMarkets,
+      coinbaseSpot: 46046.75,
+      coinbaseFetchedUtc: fetched,
+      kalshiFetchedUtc: fetched,
+      pmFetchedUtc: fetched,
+      nowUtc: now,
+    });
+    expect(divPos50.divergence_pp).toBe(5.0);
+    expect(divPos50.status).toBe('aligned');
+
+    const divPos51 = computeKalshiCrossCheck({
+      kalshiMarkets: [{ ...kalshiLive[0], yes_bid_dollars: '0.3700', yes_ask_dollars: '0.3700' }],
+      pmMarkets,
+      coinbaseSpot: 46046.75,
+      coinbaseFetchedUtc: fetched,
+      kalshiFetchedUtc: fetched,
+      pmFetchedUtc: fetched,
+      nowUtc: now,
+    });
+    expect(divPos51.divergence_pp).toBe(5.1);
+    expect(divPos51.status).toBe('divergent');
+
+    const divNeg51 = computeKalshiCrossCheck({
+      kalshiMarkets: [{ ...kalshiLive[0], yes_bid_dollars: '0.2680', yes_ask_dollars: '0.2680' }],
+      pmMarkets,
+      coinbaseSpot: 46046.75,
+      coinbaseFetchedUtc: fetched,
+      kalshiFetchedUtc: fetched,
+      pmFetchedUtc: fetched,
+      nowUtc: now,
+    });
+    expect(divNeg51.divergence_pp).toBe(-5.1);
+    expect(divNeg51.status).toBe('divergent');
+
+    // Wide spread (> 5c), 0 OI, or stale -> unavailable & divergence_pp null
+    const badSpread = computeKalshiCrossCheck({
+      kalshiMarkets: [{ ...kalshiLive[0], yes_bid_dollars: '0.2500', yes_ask_dollars: '0.3500' }],
+      pmMarkets,
+      coinbaseSpot: 46046.75,
+      coinbaseFetchedUtc: fetched,
+      kalshiFetchedUtc: fetched,
+      pmFetchedUtc: fetched,
+      nowUtc: now,
+    });
+    expect(badSpread.status).toBe('unavailable');
+    expect(badSpread.divergence_pp).toBeNull();
+
+    // Dynamic fallback picks nearest below spot, never race contracts KXBTC*VS*
+    const fallback = computeKalshiCrossCheck({
+      kalshiMarkets: [
+        {
+          ticker: 'KXBTC40VS50-26DEC31',
+          strike_type: 'less',
+          yes_bid_dollars: '0.40',
+          yes_ask_dollars: '0.42',
+          open_interest_fp: '999999',
+          close_time: '2027-01-01T05:00:00Z',
+        },
+        {
+          ticker: 'KXBTCMINMON-BTC-26DEC31-4000000',
+          strike_type: 'less',
+          yes_bid_dollars: '0.31',
+          yes_ask_dollars: '0.32',
+          open_interest_fp: '122417.83',
+          close_time: '2027-01-01T04:59:59Z',
+        },
+      ],
+      pmMarkets,
+      coinbaseSpot: 46046.75,
+      coinbaseFetchedUtc: fetched,
+      kalshiFetchedUtc: fetched,
+      pmFetchedUtc: fetched,
+      nowUtc: now,
+    });
+    expect(fallback.ticker).toBe('KXBTCMINMON-BTC-26DEC31-4000000');
+    expect(fallback.status).toBe('aligned');
+
+    // Invariance: composite never depends on Kalshi cross-check state
+    const pillars: Record<PillarKey, PillarReading> = {
+      x: makePillar(46.0),
+      etf: makePillar(10.6),
+      deriv: makePillar(41.0),
+      pm: makePillar(46.4),
+    };
+    expect(computeComposite(pillars).composite).toBe(35.98);
+  });
+
+  it('time helpers floor to 15-min UTC, downsample 7d to hourly UTC, and display CT labels (M8, S7)', () => {
+    expect(floorTo15MinUtc(new Date('2026-12-17T20:58:12Z')).toISOString()).toBe('2026-12-17T20:45:00.000Z');
+    expect(formatCentralTime('2026-12-17T20:58:00Z')).toContain('CT');
+
+    const baseTick = {
+      computed_utc: '2026-12-17T20:58:00Z',
+      method_version: 'v3.0',
+      composite: 36.0,
+      composite_status: 'live' as const,
+      live_pillars: 4,
+      weights_used: FIXED_WEIGHTS,
+      dropped_reasons: {},
+      x_pillar: makePillar(46),
+      etf_pillar: makePillar(10.6),
+      deriv_pillar: makePillar(41),
+      pm_pillar: makePillar(46.4),
+      kalshi_xcheck: null,
+      kalshi_xcheck_ticker: null,
+      kalshi_xcheck_strike: null,
+      kalshi_xcheck_mid: null,
+      pm_xcheck_mid: null,
+      divergence_pp: null,
+      xcheck_status: null,
+      xcheck_coinbase_spot: null,
+      btc_coinbase: 46052,
+      btc_binance: 46095,
+      altme_fng: 8,
+      altme_fng_day: '2026-12-17',
+    };
+    const sampled7d = downsampleTicks(
+      [
+        { ...baseTick, tick_utc: '2026-12-17T20:15:00Z', composite: 35.1 },
+        { ...baseTick, tick_utc: '2026-12-17T20:45:00Z', composite: 36.0 },
+      ],
+      '7d',
+    );
+    expect(sampled7d).toHaveLength(1);
+    expect(sampled7d[0].composite).toBe(36.0);
+  });
+
+  it('client UI and versioned X queries adhere to M2, S4, and checklist guardrails', () => {
+    const joinedQueries = X_QUERIES_V1.map((q) => q.query).join('\n');
+    expect(X_QUERIES_V1).toHaveLength(5);
+    expect(joinedQueries).not.toMatch(/how to buy|btc 100k|btc 80k|bitcoin 100k/i);
+
+    const uiSrc = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'components', 'sentiment', 'SentimentDashboard.tsx'),
+      'utf8',
+    );
+    // Page never calls third-party APIs directly
+    for (const forbidden of [
+      'api.elections.kalshi.com',
+      'gamma-api.polymarket.com',
+      'farside.co.uk/btc',
+      'api.alternative.me',
+      'api.twitter.com',
+      'SUPABASE_SECRET_KEY',
+      'SUPABASE_SERVICE_ROLE_KEY',
+      'CRON_SECRET',
+      'SENTIMENT_INGEST_SECRET',
+    ]) {
+      expect(uiSrc).not.toContain(forbidden);
+    }
+    expect(uiSrc).toContain('Experimental prototype. Not financial advice. Not calibrated.');
+    expect(uiSrc).toContain('Cross-check · not scored · 0%');
+    expect(uiSrc).toContain('third-party reference, separate uncalibrated scale');
+  });
+});

@@ -6,6 +6,10 @@ import {
   PAPER_DATE as AGENTIC_DATE,
   PAPER_PATH as AGENTIC_PATH,
 } from '@/lib/whitepaper/agentic-transactions';
+import {
+  PAPER_DATE as SENTIMENT_DATE,
+  PAPER_PATH as SENTIMENT_PATH,
+} from '@/lib/whitepaper/btc-sentiment-index';
 
 // Public, indexable pages only. /pay is never listed (noindex + disallowed).
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -20,6 +24,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: 'monthly' as const,
       priority: 0.6,
     })),
+    {
+      url: `${SITE_URL}/btc-sentiment`,
+      lastModified: SENTIMENT_DATE,
+      changeFrequency: 'hourly',
+      priority: 0.7,
+    },
+    {
+      url: `${SITE_URL}${SENTIMENT_PATH}`,
+      lastModified: SENTIMENT_DATE,
+      changeFrequency: 'monthly',
+      priority: 0.6,
+    },
     {
       url: `${SITE_URL}${AGENTIC_PATH}`,
       lastModified: AGENTIC_DATE,
