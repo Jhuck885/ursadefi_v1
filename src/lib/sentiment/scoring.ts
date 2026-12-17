@@ -282,10 +282,10 @@ export function scoreEtfFlows(
     const variance = win.reduce((s, v) => s + (v - mean) ** 2, 0) / win.length;
     const stdev = Math.sqrt(variance);
     const z = stdev > 0 ? (f5 - mean) / stdev : 0;
-    score = roundTo(clamp0100(50 + 50 * Math.tanh(z / 1.5)), 2);
+    score = roundTo(clamp0100(50 + 50 * Math.tanh(z / 1.5)), 4);
     scaleNote = `60d z-score (z=${roundTo(z, 2)})`;
   } else {
-    score = roundTo(clamp0100(50 + 50 * Math.tanh(f5 / 1000)), 2);
+    score = roundTo(clamp0100(50 + 50 * Math.tanh(f5 / 1000)), 4);
     scaleNote = `provisional scale (${trailing60F5.length}/60d)`;
   }
 
@@ -398,11 +398,11 @@ export function interpolateBasis90d(contracts: FuturesBasisContract[]): number |
 }
 
 export function scoreFundingComponent(excessFundingAnnualPct: number): number {
-  return roundTo(clamp0100(50 + 50 * Math.tanh(excessFundingAnnualPct / 10)), 2);
+  return clamp0100(50 + 50 * Math.tanh(excessFundingAnnualPct / 10));
 }
 
 export function scoreBasisComponent(basisAnnualPct: number, sofrPct: number): number {
-  return roundTo(clamp0100(50 + 50 * Math.tanh((basisAnnualPct - sofrPct) / 10)), 2);
+  return clamp0100(50 + 50 * Math.tanh((basisAnnualPct - sofrPct) / 10));
 }
 
 /**

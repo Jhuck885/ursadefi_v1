@@ -14,7 +14,7 @@ export const PDF_HREF = `/whitepaper/${PDF_FILE}`;
 
 export const PDF_SHA256 = '559b215d8d48f7b1577fe64ed83fef5def4882627589df02a18b8e7a6b4a39b3';
 export const MD_SHA256 = '4a40a6e5ce994ab10869ac42860745d3763d207952272b3d5aeb0aafe611f819';
-export const SUMMARY_SHA256 = 'bc92f0a46d018fc459fe865b6d184e917cb9fa9dd6cee8c272d0feb386255be';
+export const SUMMARY_SHA256 = 'bc92f0a46d018fc459fe865b6d184e917cb9fa9dd6cee8c272d0feb386255be6';
 
 export const MD_PATH = path.join(process.cwd(), 'content', 'whitepaper', 'btc-sentiment-index.md');
 export const SUMMARY_PATH = path.join(process.cwd(), 'content', 'whitepaper', 'btc-sentiment-index.summary.txt');

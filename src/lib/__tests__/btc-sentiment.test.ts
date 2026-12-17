@@ -464,11 +464,11 @@ describe('btc sentiment scoring engine (v3)', () => {
       path.join(process.cwd(), 'src', 'components', 'sentiment', 'SentimentDashboard.tsx'),
       'utf8',
     );
-    // Page never calls third-party APIs directly
+    // Page never calls third-party APIs or leaks secrets directly (footer attribution links to farside.co.uk/btc/ are allowed)
+    expect(uiSrc).not.toMatch(/fetch\s*\([^)]*(kalshi|polymarket|farside|alternative\.me|twitter|binance)/i);
     for (const forbidden of [
       'api.elections.kalshi.com',
       'gamma-api.polymarket.com',
-      'farside.co.uk/btc',
       'api.alternative.me',
       'api.twitter.com',
       'SUPABASE_SECRET_KEY',
