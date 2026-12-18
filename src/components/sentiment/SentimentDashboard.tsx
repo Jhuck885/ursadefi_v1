@@ -14,10 +14,17 @@ import type {
   SentimentApiResponse,
   SentimentRange,
   SentimentSeriesPoint,
+  SentimentTickRow,
   XCheckStatus,
 } from '@/lib/sentiment/types';
 import { FIXED_WEIGHTS } from '@/lib/sentiment/types';
 import { X_QUERIES_V1, X_QUERY_VERSION } from '@/lib/sentiment/x-queries.v1';
+
+function toFiniteNum(v: unknown): number | null {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
 
 const PILLAR_META: { key: PillarKey; shortLabel: string; title: string; weight: number }[] = [
   { key: 'x', shortLabel: 'X', title: 'X BTC intent (keywords + @grok)', weight: FIXED_WEIGHTS.x },
@@ -399,6 +406,519 @@ function TrendChart({
   );
 }
 
+function KalshiCrossCheckChart({
+  latest,
+  series,
+  xcheckStatus,
+}: {
+  latest: SentimentTickRow | null;
+  series: SentimentSeriesPoint[];
+  xcheckStatus: XCheckStatus;
+}) {
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+
+  const xcheck = latest?.kalshi_xcheck ?? null;
+  const strike = toFiniteNum(latest?.kalshi_xcheck_strike ?? xcheck?.strike);
+  const strikeK = strike ? Math.round(strike / 1000) : 40;
+  const spot = toFiniteNum(latest?.xcheck_coinbase_spot ?? xcheck?.coinbase_spot ?? latest?.btc_coinbase);
+  const kalshiMid = toFiniteNum(latest?.kalshi_xcheck_mid ?? xcheck?.kalshi_mid);
+  const kalshiBid = toFiniteNum(xcheck?.kalshi_bid);
+  const kalshiAsk = toFiniteNum(xcheck?.kalshi_ask);
+  const pmMid = toFiniteNum(latest?.pm_xcheck_mid ?? xcheck?.pm_mid);
+  const pmBid = toFiniteNum(xcheck?.pm_bid);
+  const pmAsk = toFiniteNum(xcheck?.pm_ask);
+  const divergencePp = toFiniteNum(latest?.divergence_pp ?? xcheck?.divergence_pp);
+  const openInterest = toFiniteNum(xcheck?.kalshi_open_interest);
+
+  const dropToStrikePct =
+    spot && strike && spot > 0 ? ((strike - spot) / spot) * 100 : null;
+
+  const maxQuotePct = Math.max(
+    0,
+    ...[kalshiMid, kalshiAsk, pmMid, pmAsk]
+      .filter((v): v is number => v !== null)
+      .map((v) => v * 100),
+  );
+  const axisMaxPct = maxQuotePct <= 45 ? 50 : maxQuotePct <= 72 ? 80 : 100;
+  const gridTicks =
+    axisMaxPct === 50
+      ? [0, 10, 20, 30, 40, 50]
+      : axisMaxPct === 80
+        ? [0, 20, 40, 60, 80]
+        : [0, 25, 50, 75, 100];
+
+  const toTrackPct = (prob01: number) =>
+    Math.max(0, Math.min(100, ((prob01 * 100) / axisMaxPct) * 100));
+
+  const formatProbPct = (prob01: number | null) =>
+    prob01 !== null ? `${(prob01 * 100).toFixed(1)}%` : '—';
+
+  const formatSpread = (bid: number | null, ask: number | null) =>
+    bid !== null && ask !== null
+      ? `Bid ${(bid * 100).toFixed(1)}% · Ask ${(ask * 100).toFixed(1)}%`
+      : 'No quote';
+
+  const venues = [
+    {
+      id: 'kalshi',
+      name: 'Kalshi (US CFTC)',
+      contract: `Below $${strikeK}k`,
+      mid: kalshiMid,
+      bid: kalshiBid,
+      ask: kalshiAsk,
+      color: 'var(--brand-primary)',
+    },
+    {
+      id: 'polymarket',
+      name: 'Polymarket (Intl)',
+      contract: `Dip to $${strikeK}k`,
+      mid: pmMid,
+      bid: pmBid,
+      ask: pmAsk,
+      color: '#0EA5E9',
+    },
+  ];
+
+  // Historical cross-check line chart when >= 2 logged ticks carry cross-check quotes
+  const historyPts = useMemo(
+    () =>
+      series
+        .map((pt) => {
+          const k = toFiniteNum(pt.kalshi_mid);
+          const p = toFiniteNum(pt.pm_mid);
+          const d = toFiniteNum(pt.divergence_pp);
+          return {
+            tick_utc: pt.tick_utc,
+            kalshiPct: k !== null ? k * 100 : null,
+            pmPct: p !== null ? p * 100 : null,
+            divergencePp: d,
+          };
+        })
+        .filter((pt) => pt.kalshiPct !== null || pt.pmPct !== null),
+    [series],
+  );
+
+  const histWidth = 760;
+  const histHeight = 180;
+  const histPad = { l: 44, r: 20, t: 16, b: 28 };
+  const histInnerW = histWidth - histPad.l - histPad.r;
+  const histInnerH = histHeight - histPad.t - histPad.b;
+
+  const histMaxPct = useMemo(() => {
+    const m = Math.max(
+      axisMaxPct,
+      ...historyPts.flatMap((pt) => [pt.kalshiPct ?? 0, pt.pmPct ?? 0]),
+    );
+    return m <= 50 ? 50 : m <= 80 ? 80 : 100;
+  }, [axisMaxPct, historyPts]);
+
+  const xHist = (i: number) =>
+    histPad.l + (historyPts.length <= 1 ? histInnerW / 2 : (i / (historyPts.length - 1)) * histInnerW);
+  const yHist = (pct: number) =>
+    histPad.t + histInnerH - (Math.max(0, Math.min(histMaxPct, pct)) / histMaxPct) * histInnerH;
+
+  const buildHistSegs = (getter: (pt: (typeof historyPts)[number]) => number | null) => {
+    const segs: string[] = [];
+    let current: string[] = [];
+    historyPts.forEach((pt, i) => {
+      const val = getter(pt);
+      if (val === null || !Number.isFinite(val)) {
+        if (current.length > 0) {
+          segs.push(current.join(' '));
+          current = [];
+        }
+      } else {
+        current.push(`${xHist(i).toFixed(1)},${yHist(val).toFixed(1)}`);
+      }
+    });
+    if (current.length > 0) segs.push(current.join(' '));
+    return segs;
+  };
+
+  const kHistSegs = buildHistSegs((pt) => pt.kalshiPct);
+  const pHistSegs = buildHistSegs((pt) => pt.pmPct);
+  const activeHistPt = hoverIdx !== null ? historyPts[hoverIdx] : historyPts[historyPts.length - 1] ?? null;
+
+  const divClamped = divergencePp !== null ? Math.max(-10, Math.min(10, divergencePp)) : 0;
+  const divPinPct = 50 + (divClamped / 10) * 50;
+  const divIsAligned = divergencePp !== null && Math.abs(divergencePp) <= 5;
+  const divBarLeftPct = divClamped >= 0 ? 50 : divPinPct;
+  const divBarWidthPct = Math.abs(divPinPct - 50);
+
+  return (
+    <section className="card rounded-2xl p-5 border-l-4 border-l-[var(--brand-primary)] space-y-5">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="px-2.5 py-0.5 rounded-full text-xs font-medium border border-[var(--border-color)] bg-[var(--bg-tertiary)] text-[var(--text-secondary)]">
+            Cross-check · not scored · 0%
+          </span>
+          <h2 className="text-sm sm:text-base font-semibold">
+            Kalshi (CFTC-regulated) vs Polymarket International Downside Check
+          </h2>
+        </div>
+        <StatusBadge status={xcheckStatus} />
+      </div>
+
+      {/* Prompting question + Strike / Spot Context */}
+      <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs sm:text-sm">
+        <p className="font-medium text-[var(--text-primary)]">
+          Implied probability of BTC dipping below <span className="font-mono font-semibold">${strikeK},000</span>
+        </p>
+        {spot !== null && (
+          <p className="text-xs text-[var(--text-muted)] font-mono">
+            Spot ${spot.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            {dropToStrikePct !== null
+              ? ` · $${strikeK}k strike (${dropToStrikePct >= 0 ? '+' : ''}${dropToStrikePct.toFixed(1)}% vs spot)`
+              : ''}
+          </p>
+        )}
+      </div>
+
+      {kalshiMid === null && pmMid === null ? (
+        <div className="rounded-xl border border-dashed border-[var(--border-color)] p-4 text-xs text-[var(--text-muted)]">
+          {xcheck?.note || 'No qualifying liquid Kalshi downside contract currently matched to Polymarket.'}
+        </div>
+      ) : (
+        <div className="space-y-5">
+          {/* Part 1: Implied Probability & Bid-Ask Range Chart */}
+          <div className="space-y-3">
+            {venues.map((v) => {
+              const midPct = v.mid !== null ? toTrackPct(v.mid) : null;
+              const bidPct = v.bid !== null ? toTrackPct(v.bid) : null;
+              const askPct = v.ask !== null ? toTrackPct(v.ask) : null;
+              return (
+                <div
+                  key={v.id}
+                  className="grid grid-cols-1 sm:grid-cols-[175px_1fr_145px] gap-2 sm:gap-4 items-center"
+                >
+                  <div className="flex sm:flex-col items-baseline sm:items-start justify-between gap-2">
+                    <span className="text-xs sm:text-sm font-semibold text-[var(--text-primary)] inline-flex items-center gap-2">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full inline-block shrink-0"
+                        style={{ backgroundColor: v.color }}
+                      />
+                      {v.name}
+                    </span>
+                    <span className="text-[11px] text-[var(--text-muted)] sm:pl-[18px]">{v.contract}</span>
+                  </div>
+
+                  {/* Bar + Bid/Ask Whisker Track */}
+                  <div className="relative h-8 rounded-lg bg-[var(--bg-tertiary)] border border-[var(--border-color)]">
+                    {/* Vertical scale gridlines */}
+                    {gridTicks.slice(1, -1).map((tick) => (
+                      <div
+                        key={tick}
+                        className="absolute inset-y-0 w-px border-l border-dashed border-[var(--border-color)]"
+                        style={{ left: `${(tick / axisMaxPct) * 100}%` }}
+                      />
+                    ))}
+
+                    {/* Midpoint probability fill bar */}
+                    {midPct !== null && (
+                      <div className="absolute inset-0 overflow-hidden rounded-lg">
+                        <div
+                          className="absolute inset-y-0 left-0 rounded-l-lg transition-all"
+                          style={{ width: `${midPct}%`, backgroundColor: v.color, opacity: 0.22 }}
+                        />
+                      </div>
+                    )}
+
+                    {/* Bid-Ask spread band */}
+                    {bidPct !== null && askPct !== null && (
+                      <div
+                        className="absolute top-1/2 h-2.5 -translate-y-1/2 rounded-sm"
+                        style={{
+                          left: `${Math.min(bidPct, askPct)}%`,
+                          width: `${Math.max(0.75, Math.abs(askPct - bidPct))}%`,
+                          backgroundColor: v.color,
+                          opacity: 0.55,
+                        }}
+                      />
+                    )}
+
+                    {/* Midpoint marker dot */}
+                    {midPct !== null && (
+                      <div
+                        className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--card-bg)] shadow-sm"
+                        style={{ left: `${midPct}%`, backgroundColor: v.color }}
+                      />
+                    )}
+                  </div>
+
+                  {/* Right Numeric Readout */}
+                  <div className="flex sm:flex-col items-baseline sm:items-end justify-between">
+                    <span className="text-base sm:text-lg font-bold font-mono text-[var(--text-primary)]">
+                      {formatProbPct(v.mid)}
+                    </span>
+                    <span className="text-[11px] font-mono text-[var(--text-muted)]">
+                      {formatSpread(v.bid, v.ask)}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* Probability Axis Ticks */}
+            <div className="grid grid-cols-1 sm:grid-cols-[175px_1fr_145px] gap-2 sm:gap-4 items-center">
+              <div className="hidden sm:block text-[11px] text-[var(--text-muted)]">Implied odds scale</div>
+              <div className="relative h-4 text-[11px] font-mono text-[var(--text-muted)]">
+                {gridTicks.map((tick, idx) => {
+                  const pct = (tick / axisMaxPct) * 100;
+                  const alignCls =
+                    idx === 0
+                      ? 'left-0'
+                      : idx === gridTicks.length - 1
+                        ? 'right-0'
+                        : '-translate-x-1/2';
+                  return (
+                    <span
+                      key={tick}
+                      className={`absolute top-0 ${alignCls}`}
+                      style={idx === gridTicks.length - 1 ? undefined : { left: `${pct}%` }}
+                    >
+                      {tick}%
+                    </span>
+                  );
+                })}
+              </div>
+              <div className="hidden sm:block" />
+            </div>
+          </div>
+
+          {/* Part 2: Divergence / Alignment Meter (-10 pp to +10 pp) */}
+          <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-[var(--text-secondary)]">
+                Venue Divergence (Kalshi − Polymarket)
+              </span>
+              <span className="font-mono font-semibold text-[var(--text-primary)]">
+                {divergencePp !== null
+                  ? `${divergencePp >= 0 ? '+' : ''}${divergencePp.toFixed(1)} pp · ${
+                      divIsAligned ? 'Aligned within ±5.0 pp' : 'Divergent (> ±5.0 pp)'
+                    }`
+                  : '—'}
+              </span>
+            </div>
+
+            <div className="relative h-6 rounded-md bg-[var(--bg-tertiary)] border border-[var(--border-color)] overflow-hidden">
+              {/* Green ±5 pp aligned zone */}
+              <div
+                className="absolute inset-y-0 border-x border-dashed border-[var(--success-border)] bg-[var(--success-bg)]"
+                style={{ left: '25%', width: '50%' }}
+              />
+              {/* Center 0 pp parity tick */}
+              <div className="absolute inset-y-0 left-1/2 w-px bg-[var(--text-muted)] opacity-60" />
+
+              {divergencePp !== null && (
+                <>
+                  <div
+                    className="absolute top-1/2 h-2 -translate-y-1/2 rounded-full"
+                    style={{
+                      left: `${divBarLeftPct}%`,
+                      width: `${Math.max(0.75, divBarWidthPct)}%`,
+                      backgroundColor: divIsAligned ? 'var(--success-fg)' : 'var(--danger)',
+                      opacity: 0.55,
+                    }}
+                  />
+                  <div
+                    className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--card-bg)] shadow-sm"
+                    style={{
+                      left: `${divPinPct}%`,
+                      backgroundColor: divIsAligned ? 'var(--success-fg)' : 'var(--danger)',
+                    }}
+                  />
+                </>
+              )}
+            </div>
+
+            <div className="relative h-4 text-[10.5px] font-mono text-[var(--text-muted)]">
+              <span className="absolute left-0">-10 pp (PM higher)</span>
+              <span className="hidden sm:inline absolute left-[25%] -translate-x-1/2">-5 pp</span>
+              <span className="absolute left-1/2 -translate-x-1/2">0 pp</span>
+              <span className="hidden sm:inline absolute left-[75%] -translate-x-1/2">+5 pp</span>
+              <span className="absolute right-0">+10 pp (Kalshi higher)</span>
+            </div>
+          </div>
+
+          {/* Part 3: Cross-Check Historical Trend (when >= 2 ticks exist in selected range) */}
+          {historyPts.length >= 2 ? (
+            <div className="space-y-2 pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-[var(--text-secondary)]">
+                  Downside Odds History (Kalshi vs Polymarket)
+                </span>
+                {activeHistPt && (
+                  <span className="font-mono text-[11px] text-[var(--text-secondary)]">
+                    {formatCentralTimeShort(activeHistPt.tick_utc)} · Kalshi{' '}
+                    {activeHistPt.kalshiPct !== null ? `${activeHistPt.kalshiPct.toFixed(1)}%` : '—'} · PM{' '}
+                    {activeHistPt.pmPct !== null ? `${activeHistPt.pmPct.toFixed(1)}%` : '—'}
+                    {activeHistPt.divergencePp !== null
+                      ? ` (${activeHistPt.divergencePp >= 0 ? '+' : ''}${activeHistPt.divergencePp.toFixed(1)} pp)`
+                      : ''}
+                  </span>
+                )}
+              </div>
+
+              <div className="overflow-x-auto">
+                <svg
+                  viewBox={`0 0 ${histWidth} ${histHeight}`}
+                  className="w-full h-auto min-w-[460px]"
+                  role="img"
+                  aria-label="Kalshi vs Polymarket downside probability history"
+                >
+                  {[0, 0.25, 0.5, 0.75, 1].map((frac) => {
+                    const tick = Math.round(histMaxPct * frac);
+                    const y = yHist(tick);
+                    return (
+                      <g key={tick}>
+                        <line
+                          x1={histPad.l}
+                          x2={histPad.l + histInnerW}
+                          y1={y}
+                          y2={y}
+                          stroke="var(--border-color)"
+                          strokeWidth={1}
+                        />
+                        <text
+                          x={histPad.l - 8}
+                          y={y + 4}
+                          textAnchor="end"
+                          fill="var(--text-muted)"
+                          fontSize="10.5"
+                        >
+                          {tick}%
+                        </text>
+                      </g>
+                    );
+                  })}
+
+                  {pHistSegs.map((pts, idx) => (
+                    <polyline
+                      key={`pm-hist-${idx}`}
+                      fill="none"
+                      stroke="#0EA5E9"
+                      strokeWidth={2}
+                      strokeDasharray="5 4"
+                      points={pts}
+                    />
+                  ))}
+
+                  {kHistSegs.map((pts, idx) => (
+                    <polyline
+                      key={`kalshi-hist-${idx}`}
+                      fill="none"
+                      stroke="var(--brand-primary)"
+                      strokeWidth={2.5}
+                      points={pts}
+                    />
+                  ))}
+
+                  {historyPts.map((pt, i) => {
+                    const x = xHist(i);
+                    return (
+                      <g key={pt.tick_utc}>
+                        {pt.kalshiPct !== null && (
+                          <circle
+                            cx={x}
+                            cy={yHist(pt.kalshiPct)}
+                            r={hoverIdx === i ? 4.5 : 2.5}
+                            fill="var(--brand-primary)"
+                          />
+                        )}
+                        {pt.pmPct !== null && (
+                          <circle
+                            cx={x}
+                            cy={yHist(pt.pmPct)}
+                            r={hoverIdx === i ? 4.5 : 2.5}
+                            fill="#0EA5E9"
+                          />
+                        )}
+                        <rect
+                          x={x - Math.max(6, histInnerW / Math.max(historyPts.length * 2, 1))}
+                          y={histPad.t}
+                          width={Math.max(12, histInnerW / Math.max(historyPts.length, 1))}
+                          height={histInnerH}
+                          fill="transparent"
+                          onMouseEnter={() => setHoverIdx(i)}
+                          onFocus={() => setHoverIdx(i)}
+                        />
+                      </g>
+                    );
+                  })}
+
+                  {Array.from(new Set([0, Math.floor(historyPts.length / 2), historyPts.length - 1]))
+                    .filter((i) => i >= 0 && i < historyPts.length)
+                    .map((i) => (
+                      <text
+                        key={`hxl-${i}`}
+                        x={xHist(i)}
+                        y={histHeight - 6}
+                        textAnchor="middle"
+                        fill="var(--text-muted)"
+                        fontSize="10.5"
+                      >
+                        {formatCentralTimeShort(historyPts[i].tick_utc)}
+                      </text>
+                    ))}
+                </svg>
+              </div>
+              <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--text-muted)]">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-3 h-0.5 bg-[var(--brand-primary)] inline-block" /> Kalshi (CFTC US)
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-3 h-0.5 border-t-2 border-dashed border-[#0EA5E9] inline-block" /> Polymarket (Intl)
+                </span>
+              </div>
+            </div>
+          ) : (
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Downside odds history line chart appears once 2+ ticks are logged in this time range.
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* Compact Diagnostic Metadata Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-[var(--text-muted)] pt-3 border-t border-[var(--border-color)]">
+        <div>
+          Kalshi Ticker:{' '}
+          <span className="font-mono text-[var(--text-secondary)]">{latest?.kalshi_xcheck_ticker ?? '—'}</span>
+          {openInterest !== null && (
+            <>
+              <br />
+              Kalshi OI:{' '}
+              <span className="font-mono text-[var(--text-secondary)]">
+                {Math.round(openInterest).toLocaleString('en-US')} contracts
+              </span>
+            </>
+          )}
+        </div>
+        <div>
+          Polymarket Contract:{' '}
+          <span className="text-[var(--text-secondary)]">
+            {xcheck?.pm_question ?? `Will Bitcoin dip to $${strikeK},000?`}
+          </span>
+          <br />
+          Data as of:{' '}
+          <span className="font-mono">{formatCentralTime(xcheck?.kalshi_fetched_utc ?? latest?.computed_utc)}</span>
+        </div>
+        <div>
+          Coinbase BTC-USD (BRTI proxy):{' '}
+          <span className="font-mono text-[var(--text-secondary)]">
+            {spot !== null
+              ? `$${spot.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+              : '—'}
+          </span>
+          <br />
+          Isolation: 0% composite weight; failure never degrades Pillar 4.
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function SentimentDashboard({
   initialData,
 }: {
@@ -442,24 +962,9 @@ export default function SentimentDashboard({
     }
   };
 
-  const xcheck = latest?.kalshi_xcheck ?? null;
-  const kalshiMidPct =
-    latest?.kalshi_xcheck_mid != null
-      ? `${(Number(latest.kalshi_xcheck_mid) * 100).toFixed(1)}%`
-      : xcheck?.kalshi_mid != null
-        ? `${(xcheck.kalshi_mid * 100).toFixed(1)}%`
-        : '—';
-  const pmMidPct =
-    latest?.pm_xcheck_mid != null
-      ? `${(Number(latest.pm_xcheck_mid) * 100).toFixed(1)}%`
-      : xcheck?.pm_mid != null
-        ? `${(xcheck.pm_mid * 100).toFixed(1)}%`
-        : '—';
-  const divergenceStr =
-    latest?.divergence_pp != null
-      ? `${Number(latest.divergence_pp) >= 0 ? '+' : ''}${Number(latest.divergence_pp).toFixed(1)} pp`
-      : '—';
-  const xcheckStatus: XCheckStatus = (latest?.xcheck_status ?? xcheck?.status ?? 'unavailable') as XCheckStatus;
+  const xcheckStatus: XCheckStatus = (
+    latest?.xcheck_status ?? latest?.kalshi_xcheck?.status ?? 'unavailable'
+  ) as XCheckStatus;
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-8 sm:py-10 space-y-6 text-[var(--text-primary)]">
@@ -692,63 +1197,8 @@ export default function SentimentDashboard({
         </div>
       </section>
 
-      {/* Separate Read-Only Kalshi CFTC Cross-Check Badge (0% weight) */}
-      <section className="card rounded-2xl p-5 border-l-4 border-l-[var(--brand-accent)] space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-medium border border-[var(--border-color)] bg-[var(--bg-tertiary)] text-[var(--text-secondary)]">
-              Cross-check · not scored · 0%
-            </span>
-            <h2 className="text-sm sm:text-base font-semibold">
-              Kalshi (CFTC-regulated) vs Polymarket International Downside Check
-            </h2>
-          </div>
-          <StatusBadge status={xcheckStatus} />
-        </div>
-
-        <p className="text-sm text-[var(--text-secondary)]">
-          Kalshi (CFTC-regulated) &lsquo;Below ${latest?.kalshi_xcheck_strike ? Math.round(Number(latest.kalshi_xcheck_strike) / 1000) : 40}k&rsquo;{' '}
-          <strong className="font-mono text-[var(--text-primary)]">{kalshiMidPct}</strong> vs Polymarket &lsquo;dip to $
-          {latest?.kalshi_xcheck_strike ? Math.round(Number(latest.kalshi_xcheck_strike) / 1000) : 40}k&rsquo;{' '}
-          <strong className="font-mono text-[var(--text-primary)]">{pmMidPct}</strong> · divergence{' '}
-          <strong className="font-mono text-[var(--text-primary)]">{divergenceStr}</strong> ·{' '}
-          <span className="capitalize font-semibold">{xcheckStatus}</span>
-        </p>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-[var(--text-muted)] pt-2 border-t border-[var(--border-color)]">
-          <div>
-            Ticker: <span className="font-mono text-[var(--text-secondary)]">{latest?.kalshi_xcheck_ticker ?? '—'}</span>
-            <br />
-            Kalshi Bid/Ask:{' '}
-            <span className="font-mono">
-              {xcheck?.kalshi_bid != null && xcheck?.kalshi_ask != null
-                ? `${xcheck.kalshi_bid.toFixed(2)} / ${xcheck.kalshi_ask.toFixed(2)}`
-                : '—'}
-            </span>
-          </div>
-          <div>
-            Polymarket Bid/Ask:{' '}
-            <span className="font-mono">
-              {xcheck?.pm_bid != null && xcheck?.pm_ask != null
-                ? `${xcheck.pm_bid.toFixed(3)} / ${xcheck.pm_ask.toFixed(3)}`
-                : '—'}
-            </span>
-            <br />
-            Data as of:{' '}
-            <span className="font-mono">{formatCentralTime(xcheck?.kalshi_fetched_utc ?? latest?.computed_utc)}</span>
-          </div>
-          <div>
-            Coinbase BTC-USD (BRTI proxy):{' '}
-            <span className="font-mono text-[var(--text-secondary)]">
-              {latest?.xcheck_coinbase_spot != null
-                ? `$${Number(latest.xcheck_coinbase_spot).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                : '—'}
-            </span>
-            <br />
-            Note: 0% composite weight; failure never degrades Pillar 4.
-          </div>
-        </div>
-      </section>
+      {/* Separate Read-Only Kalshi CFTC Cross-Check Chart (0% weight) */}
+      <KalshiCrossCheckChart latest={latest} series={data.series} xcheckStatus={xcheckStatus} />
 
       {/* Collapsible Methodology & Audit Drawer */}
       {drawerOpen && (

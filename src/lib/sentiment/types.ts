@@ -103,6 +103,9 @@ export interface SentimentSeriesPoint {
   pm: number | null;
   btc_coinbase: number | null;
   altme_fng: number | null;
+  kalshi_mid?: number | null;
+  pm_mid?: number | null;
+  divergence_pp?: number | null;
 }
 
 export interface SentimentApiResponse {

@@ -1072,6 +1072,12 @@ export function downsampleTicks(
 ): SentimentSeriesPoint[] {
   const sorted = [...ticks].sort((a, b) => a.tick_utc.localeCompare(b.tick_utc));
 
+  const toNum = (v: number | string | null | undefined): number | null => {
+    if (v === null || v === undefined) return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  };
+
   const toPoint = (t: SentimentTickRow): SentimentSeriesPoint => ({
     tick_utc: t.tick_utc,
     composite: t.composite,
@@ -1082,6 +1088,9 @@ export function downsampleTicks(
     pm: t.pm_pillar?.score ?? null,
     btc_coinbase: t.btc_coinbase ?? null,
     altme_fng: t.altme_fng ?? null,
+    kalshi_mid: toNum(t.kalshi_xcheck_mid ?? t.kalshi_xcheck?.kalshi_mid),
+    pm_mid: toNum(t.pm_xcheck_mid ?? t.kalshi_xcheck?.pm_mid),
+    divergence_pp: toNum(t.divergence_pp ?? t.kalshi_xcheck?.divergence_pp),
   });
 
   if (range === 'intraday') {
