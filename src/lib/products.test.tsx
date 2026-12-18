@@ -71,39 +71,41 @@ describe('product pages', () => {
     expect(productsHtml).toContain('href="/"');
   });
 
-  it('states FAIL or ESCALATE only, with PASS = 0 and line-level proof', () => {
-    expect(polarisHtml).toContain('FAIL');
-    expect(polarisHtml).toContain('ESCALATE');
-    expect(polarisHtml).toContain('PASS = 0');
-    expect(polarisHtml).toContain('never PASS');
-    expect(polarisHtml).toContain('mismatched-family multi-model verification');
-    expect(polarisHtml).toContain('deterministic line-level code checks');
-    for (const proof of ['Wrong total', 'Wrong due date', 'Wrong currency', 'Wrong buyer', 'Purchase Order', 'Packing Slip', 'Credit Memo', 'Draft/Void']) {
-      expect(polarisHtml).toContain(proof);
-    }
-    expect(polarisHtml).toContain('A person always decides payment.');
+  it('keeps the products overview consistent with v1 verdicts', () => {
+    expect(productsHtml).toContain('PASS only when policy checks and a 3-of-3 document screen agree.');
+    expect(productsHtml).toContain('FAIL names the line. ESCALATE routes the invoice to a person.');
+    expect(productsHtml).toContain('Verdicts are advice. Your own rules decide payment.');
+    expect(productsHtml).toContain('not named here');
+    expect(productsHtml).not.toContain('PASS = 0');
+    expect(productsHtml).not.toMatch(VENDORS);
   });
 
-  it('keeps a score-free evidence section and unnamed integrations', () => {
-    expect(polarisHtml).toContain('Stage 1 is wrapping up.');
-    expect(polarisHtml).toContain('Stage 2 held-out audit is next.');
-    expect(polarisHtml).toContain('No scores are published here until the audit is sealed.');
-    const visible = polarisHtml.replace(/href="[^"]*"/g, '');
-    expect(visible).not.toContain('%');
-    expect(polarisHtml).not.toMatch(/\b(accuracy|users|customers|traction)\b/i);
-    expect(polarisHtml).toContain('not named here');
+  it('renders the public Polaris workbench without an Ursa Invoice login wall', () => {
+    expect(polarisHtml).toContain('Verification API · v1');
+    expect(polarisHtml).toContain('Demo sandbox');
+    expect(polarisHtml).toContain('Clean invoice');
+    expect(polarisHtml).toContain('Altered payout');
+    expect(polarisHtml).toContain('Over cap / no PO');
+    expect(polarisHtml).toContain('Verify Invoice');
+    expect(polarisHtml).toContain('Demo sandbox. Scenarios use sample fixtures.');
+    expect(polarisHtml).toContain('A product of Ursa Holdings');
+    expect(polarisHtml).toContain('Verdicts are advice. Your own rules decide payment.');
+    expect(polarisHtml).not.toContain('PASS = 0');
+    expect(polarisHtml).not.toContain('Login');
+    expect(polarisHtml).not.toContain('Sign up');
+    expect(polarisHtml).not.toContain('Xaman');
     expect(polarisHtml).not.toMatch(VENDORS);
     expect(polarisHtml).not.toMatch(/<img/i);
   });
 
-  it('wires Request a Shadow-Mode Pilot through the mailto convention and the public X contact', () => {
+  it('wires Request a Shadow-Mode Pilot from the products page', () => {
     expect(PILOT.label).toBe('Request a Shadow-Mode Pilot');
     expect(pilotMailto().startsWith('mailto:?subject=')).toBe(true);
     expect(pilotMailto()).toContain(encodeURIComponent(PILOT_SUBJECT));
-    expect(polarisHtml).toContain('Request a Shadow-Mode Pilot');
-    expect(polarisHtml).toContain(pilotMailto().replaceAll('&', '&amp;'));
-    expect(polarisHtml).toContain('https://x.com/UrsaDeFi');
-    expect(polarisHtml.match(/Request a Shadow-Mode Pilot/g)).toHaveLength(2);
+    expect(productsHtml).toContain('Request a Shadow-Mode Pilot');
+    expect(productsHtml).toContain(pilotMailto().replaceAll('&', '&amp;'));
+    expect(productsHtml.match(/Request a Shadow-Mode Pilot/g)).toHaveLength(1);
+    expect(polarisHtml).not.toContain('Request a Shadow-Mode Pilot');
   });
 
   it('adds both URLs to the sitemap and keeps /pay out', () => {
@@ -121,6 +123,7 @@ describe('product pages', () => {
       readFileSync('src/lib/products.ts', 'utf8'),
       readFileSync('src/app/products/page.tsx', 'utf8'),
       readFileSync('src/app/products/polaris-one/page.tsx', 'utf8'),
+      readFileSync('src/components/polaris/PolarisWorkbench.tsx', 'utf8'),
       productsHtml,
       polarisHtml,
     ].join('\n');

@@ -4,9 +4,11 @@ import {
   ATTRIBUTION,
   HOLDINGS,
   INVOICE_CARD,
+  PILOT,
   POLARIS_CARD,
   PRODUCTS_META,
   PRODUCTS_PATH,
+  pilotMailto,
   productsLdJson,
 } from '@/lib/products';
 
@@ -56,12 +58,15 @@ export default function ProductsPage() {
                   <li key={point}>{point}</li>
                 ))}
               </ul>
-              <Link
-                href={POLARIS_CARD.href}
-                className="btn-primary mt-8 px-5 py-2.5 text-sm inline-flex items-center"
-              >
-                View Polaris One
-              </Link>
+              <p className="mt-6 text-sm text-[var(--text-secondary)] leading-relaxed">{POLARIS_CARD.note}</p>
+              <div className="hero-cta-row mt-8">
+                <Link href={POLARIS_CARD.href} className="btn-primary px-5 py-2.5 text-sm inline-flex items-center">
+                  View Polaris One
+                </Link>
+                <a href={pilotMailto()} className="btn-outline px-5 py-2.5 text-sm inline-flex items-center">
+                  {PILOT.label}
+                </a>
+              </div>
             </article>
 
             <article className="home-card">
