@@ -18,6 +18,7 @@ import {
   scorePolymarketFromTouchProbs,
   scorePolymarketPillar,
   scoreXIntent,
+  selectPolymarketEvent,
   type KalshiRawMarket,
   type PolymarketRawEvent,
 } from '@/lib/sentiment/scoring';
@@ -238,6 +239,62 @@ describe('btc sentiment scoring engine (v3)', () => {
     expect(res.selectedEvent?.slug).toBe('what-price-will-bitcoin-hit-in-january-2027');
     expect(res.pillar.status).toBe('live');
     expect((res.pillar.extra as { spot_binance: number }).spot_binance).toBe(binanceSpot);
+
+    // Live Gamma regression: pt-encoded half strikes (47pt5k, 42pt5k) and annual "hit in 2026" exclusion
+    expect(
+      parsePolymarketStrikeAndDir({
+        slug: 'will-bitcoin-reach-47pt5k-in-december-2026-from-december-14',
+        groupItemTitle: '↑ 47,500',
+        question: 'Will Bitcoin reach $47,500 in December?',
+      }),
+    ).toEqual({ dir: 'up', strike: 47500 });
+    expect(
+      parsePolymarketStrikeAndDir({
+        slug: 'will-bitcoin-dip-to-42pt5k-in-december-2026-from-december-5',
+        groupItemTitle: '↓ 42,500',
+        question: 'Will Bitcoin dip to $42,500 in December?',
+      }),
+    ).toEqual({ dir: 'down', strike: 42500 });
+    expect(
+      parsePolymarketStrikeAndDir({
+        slug: 'custom-slug-without-strike',
+        groupItemTitle: '↑ 52,500',
+      }),
+    ).toEqual({ dir: 'up', strike: 52500 });
+
+    const annualAndDec = selectPolymarketEvent(
+      [
+        {
+          slug: 'what-price-will-bitcoin-hit-before-2027',
+          title: 'What price will Bitcoin hit in 2026?',
+          endDate: '2027-01-01T05:00:00Z',
+          markets: [{ slug: 'will-bitcoin-reach-95000-by-december-31-2026', acceptingOrders: true, bestBid: 0.002, bestAsk: 0.003 }],
+        },
+        {
+          slug: 'what-price-will-bitcoin-hit-in-december-2026',
+          title: 'What price will Bitcoin hit in December?',
+          endDate: '2027-01-01T05:00:00Z',
+          markets: [
+            { slug: 'will-bitcoin-reach-50k-in-december-2026-from-december-10', acceptingOrders: true, bestBid: 0.43, bestAsk: 0.44 },
+            { slug: 'will-bitcoin-reach-52pt5k-in-december-2026', acceptingOrders: true, bestBid: 0.22, bestAsk: 0.23 },
+            { slug: 'will-bitcoin-reach-55k-in-december-2026', acceptingOrders: true, bestBid: 0.11, bestAsk: 0.12 },
+            { slug: 'will-bitcoin-reach-57pt5k-in-december-2026', acceptingOrders: true, bestBid: 0.06, bestAsk: 0.07 },
+            { slug: 'will-bitcoin-dip-to-42pt5k-in-december-2026-from-december-5', acceptingOrders: true, bestBid: 0.545, bestAsk: 0.554 },
+            { slug: 'will-bitcoin-dip-to-40k-in-december-2026', acceptingOrders: true, bestBid: 0.299, bestAsk: 0.309 },
+            { slug: 'will-bitcoin-dip-to-37pt5k-in-december-2026', acceptingOrders: true, bestBid: 0.173, bestAsk: 0.181 },
+            { slug: 'will-bitcoin-dip-to-35k-in-december-2026', acceptingOrders: true, bestBid: 0.09, bestAsk: 0.10 },
+          ],
+        },
+      ],
+      45699.22,
+      new Date('2026-12-18T16:28:00Z'),
+    );
+    expect('event' in annualAndDec).toBe(true);
+    if ('event' in annualAndDec) {
+      expect(annualAndDec.event.slug).toBe('what-price-will-bitcoin-hit-in-december-2026');
+      expect(annualAndDec.ladder.some((s) => s.strike === 42500 && s.dir === 'down')).toBe(true);
+      expect(annualAndDec.ladder.some((s) => s.strike === 52500 && s.dir === 'up')).toBe(true);
+    }
   });
 
   it('Derivatives basis (2.37% vs 4.18% SOFR -> 41.0), constant-90d interpolation, and ETF parser (S2, S3)', () => {

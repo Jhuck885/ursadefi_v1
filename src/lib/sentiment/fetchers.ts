@@ -227,15 +227,66 @@ function parseDeribitExpiryMs(instrumentName: string): number | null {
   return Date.UTC(year, month, day, 8, 0, 0);
 }
 
-export async function fetchPolymarketEvents(): Promise<FetchAttempt<PolymarketRawEvent[]>> {
-  const res = await fetchJson<PolymarketRawEvent[]>(
-    'polymarket_gamma',
-    'https://gamma-api.polymarket.com/events?tag_slug=bitcoin&active=true&closed=false&limit=100',
-  );
-  if (!res.ok || !Array.isArray(res.data)) {
-    return { ...res, ok: false, data: null, error: res.error ?? 'invalid polymarket gamma response' };
+const MONTH_SLUGS = [
+  'january', 'february', 'march', 'april', 'may', 'june',
+  'july', 'august', 'september', 'october', 'november', 'december',
+] as const;
+
+function monthlyTouchSlug(utcYear: number, utcMonthIdx: number): string {
+  return `what-price-will-bitcoin-hit-in-${MONTH_SLUGS[utcMonthIdx]}-${utcYear}`;
+}
+
+export async function fetchPolymarketEvents(
+  nowUtc: Date = new Date(),
+): Promise<FetchAttempt<PolymarketRawEvent[]>> {
+  const y = nowUtc.getUTCFullYear();
+  const m = nowUtc.getUTCMonth();
+  const nextY = m === 11 ? y + 1 : y;
+  const nextM = (m + 1) % 12;
+
+  const [currRes, nextRes, tagRes] = await Promise.all([
+    fetchJson<PolymarketRawEvent[]>(
+      'polymarket_gamma_curr',
+      `https://gamma-api.polymarket.com/events?slug=${monthlyTouchSlug(y, m)}`,
+    ),
+    fetchJson<PolymarketRawEvent[]>(
+      'polymarket_gamma_next',
+      `https://gamma-api.polymarket.com/events?slug=${monthlyTouchSlug(nextY, nextM)}`,
+    ),
+    fetchJson<PolymarketRawEvent[]>(
+      'polymarket_gamma',
+      'https://gamma-api.polymarket.com/events?tag_slug=bitcoin&active=true&closed=false&limit=100',
+    ),
+  ]);
+
+  const byKey = new Map<string, PolymarketRawEvent>();
+  for (const res of [currRes, nextRes, tagRes]) {
+    if (res.ok && Array.isArray(res.data)) {
+      for (const ev of res.data) {
+        const key = ev.slug ?? ev.title ?? '';
+        if (key && !byKey.has(key)) byKey.set(key, ev);
+      }
+    }
   }
-  return res;
+
+  if (byKey.size === 0 && !tagRes.ok && !currRes.ok && !nextRes.ok) {
+    return {
+      source: 'polymarket_gamma',
+      ok: false,
+      httpStatus: currRes.httpStatus ?? tagRes.httpStatus,
+      data: null,
+      fetchedUtc: tagRes.fetchedUtc,
+      error: currRes.error ?? tagRes.error ?? 'invalid polymarket gamma response',
+    };
+  }
+
+  return {
+    source: 'polymarket_gamma',
+    ok: true,
+    httpStatus: 200,
+    data: Array.from(byKey.values()),
+    fetchedUtc: tagRes.fetchedUtc,
+  };
 }
 
 export async function fetchKalshiMarkets(): Promise<FetchAttempt<KalshiRawMarket[]>> {
@@ -286,6 +337,7 @@ export async function fetchFarsideEtfs(): Promise<FetchAttempt<EtfDailyRow[]>> {
         'User-Agent':
           'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
         Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'en-US,en;q=0.9',
       },
       signal: AbortSignal.timeout(TIMEOUT_MS),
       cache: 'no-store',

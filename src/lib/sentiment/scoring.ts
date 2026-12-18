@@ -500,30 +500,36 @@ export interface NormalizedPmStrike {
 
 /**
  * Extracts numeric BTC strike and direction ("up" = reach/above, "down" = dip/below)
- * primarily from slug or groupItemTitle (never relying on groupItemThreshold which is a Gamma sort index).
+ * primarily from slug or groupItemTitle/question (never relying on groupItemThreshold which is a Gamma sort index).
  */
 export function parsePolymarketStrikeAndDir(m: PolymarketRawMarket): { dir: 'up' | 'down'; strike: number } | null {
   const slug = (m.slug ?? '').toLowerCase();
-  const title = (m.groupItemTitle ?? m.question ?? '').toLowerCase();
+  const groupTitle = (m.groupItemTitle ?? '').toLowerCase();
+  const question = (m.question ?? '').toLowerCase();
+  const title = `${groupTitle} ${question}`.trim();
 
   let dir: 'up' | 'down' | null = null;
   if (/(reach|above|hit-\d|over|↑)/.test(slug) || /(↑|reach|above)/.test(title)) dir = 'up';
   if (/(dip|below|under|drop|↓)/.test(slug) || /(↓|dip|below)/.test(title)) dir = 'down';
   if (!dir) return null;
 
-  // Prefer strike token in slug (e.g. "will-bitcoin-dip-to-40k-in-december-2026" or "...-52500-...")
-  const slugMatch = slug.match(/(?:to|above|below|reach|dip|hit)-(\d+(?:\.\d+)?)(k|m)?(?:-|$)/i);
+  const parseScaled = (rawNum: string, unit?: string): number => {
+    const base = Number(rawNum.replace(/,/g, '').replace(/pt/gi, '.'));
+    const mult = unit?.toLowerCase() === 'k' ? 1000 : unit?.toLowerCase() === 'm' ? 1_000_000 : 1;
+    return base * mult;
+  };
+
+  // Prefer strike token in slug (e.g. "will-bitcoin-dip-to-40k-in-december-2026" or "...-47pt5k-..." or "...-52500-...")
+  const slugMatch = slug.match(/(?:to|above|below|reach|dip|hit)-(\d+(?:(?:\.|pt)\d+)?)(k|m)?(?:-|$)/i);
   let strike: number | null = null;
   if (slugMatch) {
-    const base = Number(slugMatch[1]);
-    const mult = slugMatch[2]?.toLowerCase() === 'k' ? 1000 : slugMatch[2]?.toLowerCase() === 'm' ? 1_000_000 : 1;
-    strike = base * mult;
+    strike = parseScaled(slugMatch[1], slugMatch[2]);
   } else {
-    const titleMatch = title.match(/\$\s*([0-9][0-9,]*(?:\.\d+)?)\s*(k|m)?/i);
-    if (titleMatch) {
-      const base = Number(titleMatch[1].replace(/,/g, ''));
-      const mult = titleMatch[2]?.toLowerCase() === 'k' ? 1000 : titleMatch[2]?.toLowerCase() === 'm' ? 1_000_000 : 1;
-      strike = base * mult;
+    const dollarMatch = `${question} ${groupTitle}`.match(/\$\s*([0-9][0-9,]*(?:\.\d+)?)\s*(k|m)?/i);
+    const arrowMatch = groupTitle.match(/^\s*[↑↓]\s*([0-9][0-9,]*(?:\.\d+)?)\s*(k|m)?/i);
+    const match = dollarMatch ?? arrowMatch;
+    if (match) {
+      strike = parseScaled(match[1], match[2]);
     }
   }
 
@@ -651,8 +657,12 @@ function eventBracketsK(ladder: NormalizedPmStrike[], spotBinance: number): bool
   );
 }
 
+const MONTH_NAME_RE =
+  /\b(january|february|march|april|may|june|july|august|september|october|november|december)\b/i;
+
 /**
  * Selects the active monthly Polymarket touch-ladder event by UTC endDate (M4).
+ * Requires a calendar month name so annual events ("hit in 2026") sharing Dec 31 endDate never match.
  * Within 72h of expiry, rolls to next month's event if it brackets both k=0.10 and k=0.20; otherwise drops cleanly.
  */
 export function selectPolymarketEvent(
@@ -666,13 +676,18 @@ export function selectPolymarketEvent(
       if (e.closed) return false;
       const title = (e.title ?? '').toLowerCase();
       const slug = (e.slug ?? '').toLowerCase();
-      const looksMonthlyTouch =
+      const matchesMonthlyPhrase =
         title.includes('what price will bitcoin hit in') || slug.includes('what-price-will-bitcoin-hit-in');
-      if (!looksMonthlyTouch || !e.endDate) return false;
+      const hasMonthName = MONTH_NAME_RE.test(title) || MONTH_NAME_RE.test(slug.replace(/-/g, ' '));
+      if (!matchesMonthlyPhrase || !hasMonthName || !e.endDate) return false;
       const endMs = new Date(e.endDate).getTime();
       return Number.isFinite(endMs) && endMs > nowMs;
     })
-    .sort((a, b) => new Date(a.endDate!).getTime() - new Date(b.endDate!).getTime());
+    .sort((a, b) => {
+      const diff = new Date(a.endDate!).getTime() - new Date(b.endDate!).getTime();
+      if (diff !== 0) return diff;
+      return (a.slug ?? '').localeCompare(b.slug ?? '');
+    });
 
   if (candidates.length === 0) {
     return { dropReason: 'No active non-expired monthly Polymarket Bitcoin touch event' };
