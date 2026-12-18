@@ -46,7 +46,7 @@ import {
   upsertDailyRows,
   upsertTickRow,
 } from './store';
-import { GOOGLE_TRENDS_REFRESH_MS } from './x-queries.v1';
+import { GOOGLE_TRENDS_REFRESH_MS, GOOGLE_TRENDS_VERSION } from './x-queries.v1';
 
 /**
  * Executes one idempotent 15-minute scoring cycle (cron-triggered only, never on page view).
@@ -81,6 +81,7 @@ export async function runSentimentScoringCycle(nowUtc: Date = new Date()): Promi
   const shouldRefreshTrends =
     Boolean(serpApiKey) &&
     (!cachedTrendsSnap ||
+      cachedTrendsSnap.query_version !== GOOGLE_TRENDS_VERSION ||
       !Number.isFinite(cachedTrendsMs) ||
       nowUtc.getTime() - cachedTrendsMs >= GOOGLE_TRENDS_REFRESH_MS);
 

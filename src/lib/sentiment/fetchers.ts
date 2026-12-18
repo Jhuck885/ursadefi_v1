@@ -6,7 +6,7 @@ import type {
 } from './types';
 import {
   parseFarsideHtml,
-  parseSerpApiGoogleTrends,
+  parseSerpApiGoogleTrends7dPair,
   type FuturesBasisContract,
   type KalshiRawMarket,
   type PolymarketRawEvent,
@@ -433,38 +433,53 @@ export async function fetchXApiHourlyBuckets(
 }
 
 /**
- * Fetches comparative 24h Google Trends interest over time via SerpApi (1 request for all keywords).
+ * Fetches 7-day Google Trends series in 2 independent comparative requests (bull terms vs. bear terms)
+ * so high-baseline buy volume never squashes sell/crash interest, and scores 24h vs. prior 6d surge.
  */
 export async function fetchSerpApiGoogleTrends(
   apiKey: string,
   nowUtc: Date = new Date(),
 ): Promise<FetchAttempt<GoogleTrendsSnapshot>> {
   const fetchedUtc = nowUtc.toISOString();
-  const params = new URLSearchParams({
-    engine: 'google_trends',
-    q: GOOGLE_TRENDS_KEYWORDS_V1.map((k) => k.term).join(','),
-    data_type: 'TIMESERIES',
-    date: 'now 1-d',
-    hl: 'en',
-    api_key: apiKey,
-  });
-  const res = await fetchJson<SerpApiGoogleTrendsResponse>(
-    'serpapi_google_trends',
-    `https://serpapi.com/search.json?${params.toString()}`,
-  );
-  const safeError = res.error ? res.error.replace(/api_key=[^&\s]+/gi, 'api_key=[redacted]') : undefined;
-  if (!res.ok || !res.data) {
+  const bullQ = GOOGLE_TRENDS_KEYWORDS_V1.filter((k) => k.role === 'greed')
+    .map((k) => k.term)
+    .join(',');
+  const bearQ = GOOGLE_TRENDS_KEYWORDS_V1.filter((k) => k.role === 'fear')
+    .map((k) => k.term)
+    .join(',');
+
+  const buildUrl = (q: string) => {
+    const params = new URLSearchParams({
+      engine: 'google_trends',
+      q,
+      data_type: 'TIMESERIES',
+      date: 'now 7-d',
+      hl: 'en',
+      api_key: apiKey,
+    });
+    return `https://serpapi.com/search.json?${params.toString()}`;
+  };
+
+  const [bullRes, bearRes] = await Promise.all([
+    fetchJson<SerpApiGoogleTrendsResponse>('serpapi_google_trends_bull', buildUrl(bullQ)),
+    fetchJson<SerpApiGoogleTrendsResponse>('serpapi_google_trends_bear', buildUrl(bearQ)),
+  ]);
+
+  const scrub = (err?: string) => (err ? err.replace(/api_key=[^&\s]+/gi, 'api_key=[redacted]') : undefined);
+  if (!bullRes.ok || !bullRes.data || !bearRes.ok || !bearRes.data) {
     return {
       source: 'serpapi_google_trends',
       ok: false,
-      httpStatus: res.httpStatus,
+      httpStatus: bullRes.httpStatus ?? bearRes.httpStatus,
       data: null,
       fetchedUtc,
-      error: safeError ?? 'serpapi request failed',
+      error: scrub(bullRes.error ?? bearRes.error) ?? 'serpapi request failed',
     };
   }
-  const snap = parseSerpApiGoogleTrends(
-    res.data,
+
+  const snap = parseSerpApiGoogleTrends7dPair(
+    bullRes.data,
+    bearRes.data,
     GOOGLE_TRENDS_KEYWORDS_V1,
     nowUtc,
     'serpapi_google_trends',
@@ -473,16 +488,16 @@ export async function fetchSerpApiGoogleTrends(
     return {
       source: 'serpapi_google_trends',
       ok: false,
-      httpStatus: res.httpStatus,
+      httpStatus: bullRes.httpStatus ?? bearRes.httpStatus,
       data: null,
       fetchedUtc,
-      error: 'no valid Google Trends timeline points in SerpApi response',
+      error: 'no valid 7d Google Trends timeline points in SerpApi response',
     };
   }
   return {
     source: 'serpapi_google_trends',
     ok: true,
-    httpStatus: res.httpStatus,
+    httpStatus: 200,
     data: snap,
     fetchedUtc: snap.fetched_utc,
   };

@@ -93,6 +93,9 @@ export interface GoogleTrendTermStat {
   term: string;
   role: 'greed' | 'fear';
   sum: number;
+  recent_mean?: number;
+  baseline_mean?: number;
+  ratio?: number;
 }
 
 export interface GoogleTrendsSnapshot {
@@ -106,6 +109,9 @@ export interface GoogleTrendsSnapshot {
   source: string;
   source_url: string;
   terms: GoogleTrendTermStat[];
+  mode?: '7d_surge' | 'raw_ratio';
+  bull_ratio?: number;
+  bear_ratio?: number;
 }
 
 export interface EtfDailyRow {

@@ -216,11 +216,12 @@ Kalshi cross-check weight = 0% (display badge only, never scored).
 
 ```text
 X_posts = 100 * G / (G + F)                      [trailing 24 completed UTC hours, N >= 200, <= 2h fresh]
-GTrends = 100 * BullSum / (BullSum + BearSum)    [comparative 24h "now 1-d" Google Trends, <= 12h fresh]
+ratio_s = (mean_24h(s) + 1) / (mean_prior_6d(s) + 1)   [bull & bear queries pulled separately on "now 7-d"]
+GTrends = 50 + 50 * tanh(ln(ratio_bull / ratio_bear) / 0.5)   [self-normalised surge, <= 12h fresh]
 Pillar 1 = (X_posts + GTrends) / 2               [50/50 when both live; explicit single-feed fallback if one offline]
 ```
 
-In live operation after publication, Pillar 1 dropped the `@grok` query subset (`x-posts-v2`, 2 X queries per run covering `greed_core` and `fear_core`, ~48 calls/day hourly or ~24 calls/day at 2h intervals) and blended it 50/50 with comparative Google Trends keyword interest (`gtrends-v1`: `"buy bitcoin"`, `"bitcoin bull"` vs `"sell bitcoin"`, `"bitcoin crash"`, refreshed every 4h via SerpApi or `/api/ingest/btc-sentiment-trends`). Noisy prototype terms (`"how to buy"`, `"btc 100k"`, `"btc 80k"`, `"bitcoin 100k"`) remain excluded. When only one sub-feed is live, Pillar 1 scores from the live half and labels the offline sub-feed explicitly on the dashboard and in tick metadata.
+In live operation after publication, Pillar 1 dropped the `@grok` query subset (`x-posts-v2`, 2 X queries per run covering `greed_core` and `fear_core`, ~48 calls/day hourly or ~24 calls/day at 2h intervals) and blended it 50/50 with self-normalised 7-day Google Trends search surges (`gtrends-v2`: bullish `"buy bitcoin", "bitcoin bull"` and bearish `"sell bitcoin", "bitcoin crash"` pulled in two separate `now 7-d` calls every 8h via SerpApi or `/api/ingest/btc-sentiment-trends`, so baseline volume asymmetry between `"buy bitcoin"` and `"sell bitcoin"` cancels out completely). Noisy prototype terms (`"how to buy"`, `"btc 100k"`, `"btc 80k"`, `"bitcoin 100k"`) remain excluded. When only one sub-feed is live, Pillar 1 scores from the live half and labels the offline sub-feed explicitly on the dashboard and in tick metadata.
 
 ### 5.2 Pillar 2 — US spot ETF flows, 25%
 

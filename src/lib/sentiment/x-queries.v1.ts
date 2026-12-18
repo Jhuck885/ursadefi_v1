@@ -3,13 +3,14 @@
  * Removes @grok queries and noisy terms ("how to buy", "btc 100k", "btc 80k", "bitcoin 100k"),
  * excludes posts matching both sides, and retains "-is:retweet lang:en".
  * X API budget: 2 count queries per run (~48 calls/day hourly, ~24 calls/day every 2h).
- * Google Trends budget: 1 comparative request every 4h (~180 calls/month inside SerpApi 250/mo free tier).
+ * Google Trends budget: 2 comparative "now 7-d" calls every 8h (bull vs bear separately so buy baseline
+ * does not squash crash/sell terms; 6 calls/day = ~180 calls/month inside SerpApi 250/mo free tier).
  */
 export const X_QUERY_VERSION = 'x-posts-v2';
 export const X_MIN_SAMPLE_24H = 200;
 
-export const GOOGLE_TRENDS_VERSION = 'gtrends-v1';
-export const GOOGLE_TRENDS_REFRESH_MS = 4 * 3600_000;
+export const GOOGLE_TRENDS_VERSION = 'gtrends-v2';
+export const GOOGLE_TRENDS_REFRESH_MS = 8 * 3600_000;
 
 export interface XQuerySpec {
   id: 'greed_core' | 'fear_core';

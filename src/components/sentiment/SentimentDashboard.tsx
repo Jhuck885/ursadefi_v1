@@ -1206,7 +1206,10 @@ export default function SentimentDashboard({
                         key={t.term}
                         className="px-1.5 py-0.5 rounded bg-[var(--bg-secondary)] border border-[var(--border-color)]"
                       >
-                        {t.term} ({t.role === 'greed' ? '+' : '-'}): {Math.round(t.sum)}
+                        {t.term} ({t.role === 'greed' ? '+' : '-'}):{' '}
+                        {t.ratio != null
+                          ? `${t.ratio >= 1 ? '+' : ''}${Math.round((t.ratio - 1) * 100)}% vs 7d`
+                          : Math.round(t.sum)}
                       </span>
                     ))}
                   </div>
@@ -1248,11 +1251,12 @@ export default function SentimentDashboard({
           <div className="space-y-2 text-[var(--text-secondary)]">
             <p>
               <strong>Composite &amp; Pillar 1 / Pillar 4:</strong> Weights are fixed at 30% social &amp; search intent
-              (50/50 blend of X buy/sell posts + comparative 24h Google Trends keywords, with explicitly disclosed
-              single-feed fallback if one sub-feed is offline), 25% US spot ETF flows, 25% derivatives (7d settled
-              multi-venue funding + constant-90d basis vs NY Fed SOFR), and 20% prediction markets (Polymarket&apos;s
-              international monthly touch ladder using log-symmetric targets from Binance BTC/USDT with driftless
-              neutral correction <code className="px-1 rounded bg-[var(--bg-tertiary)]">1/(1+e^k)</code>).
+              (50/50 blend of X buy/sell posts + self-normalised 7-day Google Trends surge score comparing trailing 24h vs
+              prior 6-day baseline independently for bull vs bear terms, with explicitly disclosed single-feed fallback if
+              one sub-feed is offline), 25% US spot ETF flows, 25% derivatives (7d settled multi-venue funding +
+              constant-90d basis vs NY Fed SOFR), and 20% prediction markets (Polymarket&apos;s international monthly
+              touch ladder using log-symmetric targets from Binance BTC/USDT with driftless neutral correction{' '}
+              <code className="px-1 rounded bg-[var(--bg-tertiary)]">1/(1+e^k)</code>).
             </p>
             <p>
               <strong>rev2 → rev3 audit change:</strong> A 60/40 Polymarket/Kalshi race-contract blend tested in rev2 was

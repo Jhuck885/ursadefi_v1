@@ -4,6 +4,7 @@ import { verifyIngestSecret } from '@/lib/sentiment/auth';
 import {
   clamp0100,
   parseSerpApiGoogleTrends,
+  parseSerpApiGoogleTrends7dPair,
   roundTo,
   type SerpApiGoogleTrendsResponse,
 } from '@/lib/sentiment/scoring';
@@ -58,8 +59,29 @@ export async function POST(request: Request) {
 
   let snapshot: GoogleTrendsSnapshot | null = null;
 
-  // Accept raw SerpApi payload directly
-  if (body.interest_over_time && typeof body.interest_over_time === 'object') {
+  // Accept paired 7d SerpApi payloads directly
+  if (
+    body.bull_interest_over_time &&
+    typeof body.bull_interest_over_time === 'object' &&
+    body.bear_interest_over_time &&
+    typeof body.bear_interest_over_time === 'object'
+  ) {
+    snapshot = parseSerpApiGoogleTrends7dPair(
+      { interest_over_time: body.bull_interest_over_time } as unknown as SerpApiGoogleTrendsResponse,
+      { interest_over_time: body.bear_interest_over_time } as unknown as SerpApiGoogleTrendsResponse,
+      GOOGLE_TRENDS_KEYWORDS_V1,
+      nowUtc,
+      source,
+      'https://trends.google.com/',
+    );
+    if (!snapshot) {
+      return NextResponse.json(
+        { error: 'No valid 7d timeline points found in bull/bear interest_over_time' },
+        { status: 400 },
+      );
+    }
+    snapshot = { ...snapshot, query_version: queryVersion };
+  } else if (body.interest_over_time && typeof body.interest_over_time === 'object') {
     snapshot = parseSerpApiGoogleTrends(
       body as unknown as SerpApiGoogleTrendsResponse,
       GOOGLE_TRENDS_KEYWORDS_V1,

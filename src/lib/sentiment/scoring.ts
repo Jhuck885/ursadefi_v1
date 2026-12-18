@@ -245,6 +245,132 @@ export function parseSerpApiGoogleTrends(
     source,
     source_url: sourceUrl,
     terms,
+    mode: 'raw_ratio',
+  };
+}
+
+/**
+ * Parses a pair of independent 7-day SerpApi Google Trends series (bullish vs. bearish separately)
+ * so high-baseline buy volume never squashes sell/crash terms to zero, and scores each side's
+ * trailing 24h mean relative to its own prior 6-day baseline:
+ *   ratio_s = (mean_24h(s) + 1) / (mean_prior_6d(s) + 1)
+ *   score   = 50 + 50 * tanh(ln(ratio_bull / ratio_bear) / 0.5)
+ */
+export function parseSerpApiGoogleTrends7dPair(
+  bullPayload: SerpApiGoogleTrendsResponse | null | undefined,
+  bearPayload: SerpApiGoogleTrendsResponse | null | undefined,
+  keywords: readonly GoogleTrendTermSpec[] = GOOGLE_TRENDS_KEYWORDS_V1,
+  nowUtc: Date = new Date(),
+  source = 'serpapi_google_trends',
+  sourceUrl = 'https://serpapi.com/search.json?engine=google_trends&data_type=TIMESERIES',
+): GoogleTrendsSnapshot | null {
+  const bullSpecs = keywords.filter((k) => k.role === 'greed');
+  const bearSpecs = keywords.filter((k) => k.role === 'fear');
+  if (bullSpecs.length === 0 || bearSpecs.length === 0) return null;
+
+  const nowMs = nowUtc.getTime();
+  const recentCutoffMs = nowMs - 24 * 3600_000;
+  const baseStartMs = nowMs - 7 * 86400_000 - 3600_000;
+  const maxAllowedMs = nowMs + 15 * 60_000;
+
+  const computeGroup = (
+    payload: SerpApiGoogleTrendsResponse | null | undefined,
+    specs: readonly GoogleTrendTermSpec[],
+  ) => {
+    const timeline = payload?.interest_over_time?.timeline_data;
+    if (!Array.isArray(timeline) || timeline.length === 0) return null;
+
+    const allPts = timeline
+      .map((pt) => {
+        const tsSec = Number(pt.timestamp);
+        const tsMs = Number.isFinite(tsSec) ? tsSec * 1000 : NaN;
+        return { pt, tsMs };
+      })
+      .filter(({ tsMs }) => Number.isFinite(tsMs) && tsMs >= baseStartMs && tsMs <= maxAllowedMs)
+      .sort((a, b) => a.tsMs - b.tsMs);
+
+    const recentRaw = allPts.filter(({ tsMs }) => tsMs > recentCutoffMs);
+    const nonPartialRecent = recentRaw.filter(({ pt }) => !pt.partial_data);
+    const recent = nonPartialRecent.length >= 3 ? nonPartialRecent : recentRaw;
+    const baseline = allPts.filter(({ tsMs, pt }) => tsMs <= recentCutoffMs && !pt.partial_data);
+
+    if (recent.length < 3 || baseline.length < 12) return null;
+
+    const sumBuckets = (buckets: typeof recent) => {
+      const termTotals = specs.map(() => 0);
+      let groupTotal = 0;
+      for (const { pt } of buckets) {
+        const vals = Array.isArray(pt.values) ? pt.values : [];
+        for (const v of vals) {
+          const rawQuery = typeof v.query === 'string' ? v.query.trim().toLowerCase() : '';
+          let idx = specs.findIndex((s) => s.term.toLowerCase() === rawQuery);
+          if (idx === -1 && typeof v.query_index === 'number' && v.query_index >= 0 && v.query_index < specs.length) {
+            idx = v.query_index;
+          }
+          if (idx === -1) continue;
+          const numeric =
+            typeof v.extracted_value === 'number' && Number.isFinite(v.extracted_value)
+              ? v.extracted_value
+              : Number(v.value);
+          if (Number.isFinite(numeric) && numeric > 0) {
+            termTotals[idx] += numeric;
+            groupTotal += numeric;
+          }
+        }
+      }
+      return { termTotals, groupTotal };
+    };
+
+    const rec = sumBuckets(recent);
+    const base = sumBuckets(baseline);
+    const recentMean = rec.groupTotal / recent.length;
+    const baseMean = base.groupTotal / baseline.length;
+    const ratio = (recentMean + 1) / (baseMean + 1);
+
+    const stats = specs.map((spec, idx) => {
+      const tRecent = rec.termTotals[idx] / recent.length;
+      const tBase = base.termTotals[idx] / baseline.length;
+      return {
+        term: spec.term,
+        role: spec.role,
+        sum: roundTo(rec.termTotals[idx], 2),
+        recent_mean: roundTo(tRecent, 2),
+        baseline_mean: roundTo(tBase, 2),
+        ratio: roundTo((tRecent + 1) / (tBase + 1), 3),
+      };
+    });
+
+    return {
+      ratio,
+      recentTotal: roundTo(rec.groupTotal, 2),
+      recentCount: recent.length,
+      latestTs: recent[recent.length - 1].tsMs,
+      stats,
+    };
+  };
+
+  const bull = computeGroup(bullPayload, bullSpecs);
+  const bear = computeGroup(bearPayload, bearSpecs);
+  if (!bull || !bear) return null;
+
+  const delta = Math.log(bull.ratio / bear.ratio);
+  const score = roundTo(clamp0100(50 + 50 * Math.tanh(delta / 0.5)), 2);
+  const latestTs = Math.max(bull.latestTs, bear.latestTs);
+
+  return {
+    score,
+    greed_sum: bull.recentTotal,
+    fear_sum: bear.recentTotal,
+    points: Math.min(bull.recentCount, bear.recentCount),
+    latest_point_utc: new Date(latestTs).toISOString(),
+    fetched_utc: nowUtc.toISOString(),
+    query_version: GOOGLE_TRENDS_VERSION,
+    source,
+    source_url: sourceUrl,
+    terms: [...bull.stats, ...bear.stats],
+    mode: '7d_surge',
+    bull_ratio: roundTo(bull.ratio, 3),
+    bear_ratio: roundTo(bear.ratio, 3),
   };
 }
 
@@ -271,7 +397,11 @@ export function scoreGoogleTrends(
   const snapMs = Date.parse(snapshot.fetched_utc);
   const isStale = !Number.isFinite(snapMs) || nowUtc.getTime() - snapMs > TRENDS_FRESHNESS_LIMIT_MS;
   const score = roundTo(clamp0100(snapshot.score), 2);
-  const termSummary = snapshot.terms?.map((t) => `${t.term}:${Math.round(t.sum)}`).join(', ');
+  const formatPct = (r: number) => `${r >= 1 ? '+' : ''}${Math.round((r - 1) * 100)}%`;
+  const termSummary =
+    snapshot.mode === '7d_surge' && snapshot.bull_ratio != null && snapshot.bear_ratio != null
+      ? `bull ${snapshot.bull_ratio.toFixed(2)}x (${formatPct(snapshot.bull_ratio)}) vs bear ${snapshot.bear_ratio.toFixed(2)}x (${formatPct(snapshot.bear_ratio)})`
+      : snapshot.terms?.map((t) => `${t.term}:${Math.round(t.sum)}`).join(', ');
 
   return {
     score,
@@ -282,7 +412,9 @@ export function scoreGoogleTrends(
     n_or_liquidity: `${snapshot.points} pts`,
     note: isStale
       ? `Google Trends stale (>12h); ${termSummary || `score ${score}`}`
-      : `24h Google Trends (${termSummary || `${snapshot.greed_sum}/${snapshot.fear_sum}`})`,
+      : snapshot.mode === '7d_surge'
+        ? `24h vs 7d baseline: ${termSummary}`
+        : `24h Google Trends (${termSummary || `${snapshot.greed_sum}/${snapshot.fear_sum}`})`,
     extra: {
       google_trends: snapshot,
     },

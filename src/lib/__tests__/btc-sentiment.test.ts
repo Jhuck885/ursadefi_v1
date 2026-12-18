@@ -15,6 +15,7 @@ import {
   parseFarsideHtml,
   parsePolymarketStrikeAndDir,
   parseSerpApiGoogleTrends,
+  parseSerpApiGoogleTrends7dPair,
   scoreBasisComponent,
   scoreEtfFlows,
   scoreGoogleTrends,
@@ -588,6 +589,63 @@ describe('btc sentiment scoring engine (v3)', () => {
     expect(xOnly.status).toBe('live');
     expect(xOnly.score).toBe(40);
     expect(xOnly.note).toContain('Google Trends unavailable');
+
+    // 7d self-normalised Google Trends cancels out baseline volume asymmetry ("buy bitcoin" >> "sell bitcoin")
+    const make7dSeries = (recentBuy: number, baseBuy: number, recentSell: number, baseSell: number) => {
+      const bullPts = [];
+      const bearPts = [];
+      const nowMs = nowUtc.getTime();
+      for (let h = 167; h >= 1; h -= 1) {
+        const ts = String(Math.floor((nowMs - h * 3600_000) / 1000));
+        const isRecent = h <= 24;
+        bullPts.push({
+          timestamp: ts,
+          values: [
+            { query: 'buy bitcoin', extracted_value: isRecent ? recentBuy : baseBuy },
+            { query: 'bitcoin bull', extracted_value: 0 },
+          ],
+        });
+        bearPts.push({
+          timestamp: ts,
+          values: [
+            { query: 'sell bitcoin', extracted_value: isRecent ? recentSell : baseSell },
+            { query: 'bitcoin crash', extracted_value: isRecent ? recentSell : baseSell },
+          ],
+        });
+      }
+      return {
+        bull: { interest_over_time: { timeline_data: bullPts } },
+        bear: { interest_over_time: { timeline_data: bearPts } },
+      };
+    };
+
+    const steady7d = make7dSeries(80, 80, 20, 20);
+    const neutral7d = parseSerpApiGoogleTrends7dPair(
+      steady7d.bull,
+      steady7d.bear,
+      GOOGLE_TRENDS_KEYWORDS_V1,
+      nowUtc,
+    );
+    expect(neutral7d).not.toBeNull();
+    expect(neutral7d!.score).toBe(50);
+
+    const fearSurge7d = make7dSeries(60, 80, 40, 20);
+    const fear7d = parseSerpApiGoogleTrends7dPair(
+      fearSurge7d.bull,
+      fearSurge7d.bear,
+      GOOGLE_TRENDS_KEYWORDS_V1,
+      nowUtc,
+    );
+    expect(fear7d!.score).toBeLessThan(20);
+
+    const greedSurge7d = make7dSeries(95, 50, 15, 25);
+    const greed7d = parseSerpApiGoogleTrends7dPair(
+      greedSurge7d.bull,
+      greedSurge7d.bear,
+      GOOGLE_TRENDS_KEYWORDS_V1,
+      nowUtc,
+    );
+    expect(greed7d!.score).toBeGreaterThan(80);
 
     const uiSrc = fs.readFileSync(
       path.join(process.cwd(), 'src', 'components', 'sentiment', 'SentimentDashboard.tsx'),
