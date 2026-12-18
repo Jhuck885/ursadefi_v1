@@ -19,12 +19,21 @@ import type {
 import { FIXED_WEIGHTS } from '@/lib/sentiment/types';
 import { X_QUERIES_V1, X_QUERY_VERSION } from '@/lib/sentiment/x-queries.v1';
 
-const PILLAR_META: { key: PillarKey; title: string; weight: number }[] = [
-  { key: 'x', title: 'X BTC intent (keywords + @grok)', weight: FIXED_WEIGHTS.x },
-  { key: 'etf', title: 'US spot ETF flows', weight: FIXED_WEIGHTS.etf },
-  { key: 'deriv', title: 'Derivatives positioning', weight: FIXED_WEIGHTS.deriv },
-  { key: 'pm', title: 'Prediction markets: Polymarket', weight: FIXED_WEIGHTS.pm },
+const PILLAR_META: { key: PillarKey; shortLabel: string; title: string; weight: number }[] = [
+  { key: 'x', shortLabel: 'X', title: 'X BTC intent (keywords + @grok)', weight: FIXED_WEIGHTS.x },
+  { key: 'etf', shortLabel: 'ETF', title: 'US spot ETF flows', weight: FIXED_WEIGHTS.etf },
+  { key: 'deriv', shortLabel: 'Deriv', title: 'Derivatives positioning', weight: FIXED_WEIGHTS.deriv },
+  { key: 'pm', shortLabel: 'PM', title: 'Prediction markets: Polymarket', weight: FIXED_WEIGHTS.pm },
 ];
+
+function formatWeightsSummary(weights: Partial<Record<PillarKey, number>> | null | undefined): string {
+  if (!weights) return 'none';
+  const parts = PILLAR_META.flatMap((m) => {
+    const val = weights[m.key];
+    return typeof val === 'number' && Number.isFinite(val) ? [`${m.shortLabel} ${val.toFixed(1)}%`] : [];
+  });
+  return parts.length > 0 ? parts.join(' · ') : 'none';
+}
 
 const SOURCES_LIST = [
   { data: 'BTC price (display & BRTI proxy)', source: 'Coinbase Exchange BTC-USD', url: 'https://www.coinbase.com/', type: 'Primary exchange price standard' },
@@ -470,7 +479,7 @@ export default function SentimentDashboard({
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
                 UrsaDeFi Real-Time Bitcoin Sentiment Index
               </h1>
-              <span className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-[var(--warning-bg)] text-[var(--warning-fg)] border border-[var(--warning-border)]">
+              <span className="px-2.5 py-0.5 text-xs font-medium rounded-full bg-[var(--bg-tertiary)] text-[var(--text-secondary)] border border-[var(--border-color)]">
                 Experimental
               </span>
             </div>
@@ -500,20 +509,20 @@ export default function SentimentDashboard({
       {showDegradedBanner && (
         <div
           role="status"
-          className="rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-fg)] px-4 py-3 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2"
+          className="rounded-xl border border-[var(--border-color)] border-l-4 border-l-[var(--warning-fg)] bg-[var(--bg-secondary)] text-[var(--text-secondary)] px-4 py-3 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2"
         >
           <div>
-            <strong>
+            <strong className="text-[var(--warning-fg)]">
               {!latest
                 ? 'Awaiting initial snapshot: '
                 : latest.composite_status === 'unavailable'
                   ? 'Composite unavailable (<3 live pillars): '
-                  : 'Degraded or stale reading: '}
+                  : 'Degraded reading (3/4 live pillars): '}
             </strong>
             {!latest
               ? 'Run migration 0014_btc_sentiment.sql and trigger /api/cron/btc-sentiment to populate live ticks.'
               : missingPillars.length > 0
-                ? `Non-live pillar(s): ${missingPillars.join(', ')}. Weights actually used: ${JSON.stringify(latest.weights_used)}.`
+                ? `Missing ${missingPillars.join(', ')}. Active weights: ${formatWeightsSummary(latest.weights_used)}.`
                 : 'One or more pillars are using cached/stale inputs.'}
           </div>
         </div>
@@ -559,13 +568,6 @@ export default function SentimentDashboard({
             </button>
           </div>
 
-          {latest?.composite_status === 'degraded' && (
-            <div className="text-xs rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-fg)] px-3 py-2">
-              Degraded mode (3 live pillars). Missing: {missingPillars.join(', ')}. Renormalised weights used:{' '}
-              <span className="font-mono">{JSON.stringify(latest.weights_used)}</span>.
-            </div>
-          )}
-
           {/* S6: Explicit 30-day gating notice before word labels */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--border-color)] text-xs text-[var(--text-muted)]">
             <span>
@@ -589,7 +591,7 @@ export default function SentimentDashboard({
                 / 100 ({latest?.altme_fng_day ?? '—'})
               </span>
             </div>
-            <p className="mt-2 inline-block px-2 py-0.5 rounded border border-[var(--border-color)] text-[11px] font-medium text-[var(--warning-fg)] bg-[var(--warning-bg)]">
+            <p className="mt-2 inline-block px-2 py-0.5 rounded border border-[var(--border-color)] text-[11px] font-medium text-[var(--text-secondary)] bg-[var(--bg-tertiary)]">
               third-party reference, separate uncalibrated scale
             </p>
           </div>
@@ -694,7 +696,7 @@ export default function SentimentDashboard({
       <section className="card rounded-2xl p-5 border-l-4 border-l-[var(--brand-accent)] space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-fg)]">
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-medium border border-[var(--border-color)] bg-[var(--bg-tertiary)] text-[var(--text-secondary)]">
               Cross-check · not scored · 0%
             </span>
             <h2 className="text-sm sm:text-base font-semibold">
