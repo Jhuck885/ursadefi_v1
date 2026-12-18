@@ -664,8 +664,16 @@ export default function PolarisWorkbench() {
 
         <details className="po-receipt">
           <summary>
-            <span>Signed audit receipt</span>
-            {receipt?.ed25519_signature ? <span className="po-tag">Ed25519-signed</span> : <span className="po-help">Available after verification</span>}
+            <span className="po-receipt-main">
+              <span className="po-cue-closed" aria-hidden="true">▸</span>
+              <span className="po-cue-open" aria-hidden="true">▾</span>
+              <span>Signed audit receipt</span>
+            </span>
+            <span className="po-receipt-side">
+              <span className="po-when-closed">Show JSON & cURL</span>
+              <span className="po-when-open">Hide JSON & cURL</span>
+              {receipt?.ed25519_signature ? <span className="po-tag">Ed25519-signed</span> : <span className="po-help">Available after verification</span>}
+            </span>
           </summary>
           {receipt ? (
             <div className="po-receipt-body">

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
+import PilotRequestForm from '@/components/polaris/PilotRequestForm';
 import PolarisWorkbench from '@/components/polaris/PolarisWorkbench';
-import { POLARIS_META, POLARIS_PATH, polarisLdJson } from '@/lib/products';
+import { PILOT, POLARIS_META, POLARIS_PATH, polarisLdJson } from '@/lib/products';
 
 export const dynamic = 'force-static';
 
@@ -46,6 +47,16 @@ export default function PolarisOnePage() {
       <main>
         <PolarisWorkbench />
       </main>
+      <section id="pilot-request" className="po-pilot" aria-labelledby="pilot-request-title">
+        <div className="po-pilot-inner">
+          <p className="po-micro">Shadow-mode pilot</p>
+          <h2 id="pilot-request-title" className="po-title">
+            {PILOT.label}
+          </h2>
+          <p className="po-pilot-lead">{PILOT.body}</p>
+          <PilotRequestForm />
+        </div>
+      </section>
       <footer className="po-foot">
         <div className="po-foot-row">
           <strong>A product of Ursa Holdings</strong>

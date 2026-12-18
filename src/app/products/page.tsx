@@ -5,10 +5,10 @@ import {
   HOLDINGS,
   INVOICE_CARD,
   PILOT,
+  PILOT_HREF,
   POLARIS_CARD,
   PRODUCTS_META,
   PRODUCTS_PATH,
-  pilotMailto,
   productsLdJson,
 } from '@/lib/products';
 
@@ -63,9 +63,9 @@ export default function ProductsPage() {
                 <Link href={POLARIS_CARD.href} className="btn-primary px-5 py-2.5 text-sm inline-flex items-center">
                   View Polaris One
                 </Link>
-                <a href={pilotMailto()} className="btn-outline px-5 py-2.5 text-sm inline-flex items-center">
+                <Link href={PILOT_HREF} className="btn-outline px-5 py-2.5 text-sm inline-flex items-center">
                   {PILOT.label}
-                </a>
+                </Link>
               </div>
             </article>
 

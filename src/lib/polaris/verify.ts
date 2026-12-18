@@ -428,10 +428,9 @@ function decide(tenantId: string, body: unknown, runtime: Runtime): Receipt {
     perInvoiceOver > 0
       ? `Invoice ${formatMoney(extracted.total_minor, extracted.currency)} · auto-pay cap ${formatMoney(policy.auto_pay_cap_minor, policy.currency)} · over by ${formatMinor(perInvoiceOver)}`
       : `Invoice ${formatMoney(extracted.total_minor, extracted.currency)} · auto-pay cap ${formatMoney(policy.auto_pay_cap_minor, policy.currency)} · within cap`;
-  const rollingBase = breach.spend ? breach.nextTenantSpend : usage.tenantSpend;
-  const rollingLine = breach.spend
-    ? `24h rolling ${formatMoney(rollingBase, policy.currency)} / ${formatMoney(policy.velocity_cap_minor_24h, policy.currency)} · over by ${formatMinor(breach.overSpendMinor)}`
-    : `24h rolling ${formatMoney(usage.tenantSpend, policy.currency)} / ${formatMoney(policy.velocity_cap_minor_24h, policy.currency)}`;
+  const rollingLine = `24h rolling ${formatMinor(usage.tenantSpend)} → ${formatMinor(breach.nextTenantSpend)} / ${formatMinor(policy.velocity_cap_minor_24h)} ${policy.currency}${
+    breach.spend ? ` · over by ${formatMinor(breach.overSpendMinor)}` : ''
+  }`;
   const spendEvidence = [capLine, rollingLine];
   if (breach.spend && breach.nextVendorSpend > policy.vendor_velocity_cap_minor_24h) {
     spendEvidence.push(
