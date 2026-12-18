@@ -15,15 +15,20 @@ import {
   getPaper as getAgenticPaper,
   PAPER_PATH as AGENTIC_PAPER_PATH,
 } from '@/lib/whitepaper/agentic-transactions';
+import {
+  getPaper as getSentimentPaper,
+  PAPER_PATH as SENTIMENT_PAPER_PATH,
+} from '@/lib/whitepaper/btc-sentiment-index';
 import Markdown from '@/components/blog/Markdown';
 import { parseInline, parseMarkdown, safeHref } from './markdown';
 import registry from '../../../content/blog/charts_registry.json';
 
 describe('blog', () => {
-  it('index lists both posts and the white papers, with the agentic paper first', () => {
+  it('index lists both posts and the white papers, with the BTC sentiment paper first', () => {
     const html = renderToStaticMarkup(BlogIndex());
     const paper = getPaper();
     const agentic = getAgenticPaper();
+    const sentiment = getSentimentPaper();
     expect(POSTS).toHaveLength(2);
     for (const p of POSTS) {
       expect(html).toContain(`href="/blog/${p.slug}"`);
@@ -37,9 +42,13 @@ describe('blog', () => {
     expect(html).toContain(agentic.title);
     expect(html).toContain(agentic.summary.replace(/'/g, '&#x27;'));
     expect(html).toContain(`dateTime="${agentic.date}"`);
-    expect(html.match(/<li /g)).toHaveLength(4);
+    expect(html).toContain(`href="${SENTIMENT_PAPER_PATH}"`);
+    expect(html).toContain(sentiment.title);
+    expect(html).toContain(sentiment.summary.replace(/'/g, '&#x27;'));
+    expect(html).toContain(`dateTime="${sentiment.date}"`);
+    expect(html.match(/<li /g)).toHaveLength(5);
     const firstHref = html.match(/data-testid="post-list"[\s\S]*?<a\b[^>]*href="([^"]+)"/)?.[1];
-    expect(firstHref).toBe(AGENTIC_PAPER_PATH);
+    expect(firstHref).toBe(SENTIMENT_PAPER_PATH);
   });
 
   it.each(POSTS.map((p) => p.slug))('post %s has the PDF link, byline and no placeholders', async (slug) => {
@@ -91,6 +100,8 @@ describe('blog', () => {
   it('sitemap and Organization JSON-LD include the blog and X profile', () => {
     const urls = sitemap().map((e) => e.url);
     expect(urls).toContain('https://www.ursadefi.com/blog');
+    expect(urls).toContain('https://www.ursadefi.com/btc-sentiment');
+    expect(urls).toContain(`https://www.ursadefi.com${SENTIMENT_PAPER_PATH}`);
     expect(urls).toContain(`https://www.ursadefi.com${AGENTIC_PAPER_PATH}`);
     for (const p of POSTS) expect(urls).toContain(`https://www.ursadefi.com/blog/${p.slug}`);
     const org = siteJsonLd()['@graph'].find((g: { '@type': string }) => g['@type'] === 'Organization') as { sameAs?: string[] };

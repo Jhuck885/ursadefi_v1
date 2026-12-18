@@ -1,0 +1,848 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import Link from 'next/link';
+import {
+  formatCentralTime,
+  formatCentralTimeShort,
+} from '@/lib/sentiment/scoring';
+import type {
+  CompositeStatus,
+  PillarKey,
+  PillarReading,
+  PillarStatus,
+  SentimentApiResponse,
+  SentimentRange,
+  SentimentSeriesPoint,
+  XCheckStatus,
+} from '@/lib/sentiment/types';
+import { FIXED_WEIGHTS } from '@/lib/sentiment/types';
+import { X_QUERIES_V1, X_QUERY_VERSION } from '@/lib/sentiment/x-queries.v1';
+
+const PILLAR_META: { key: PillarKey; title: string; weight: number }[] = [
+  { key: 'x', title: 'X BTC intent (keywords + @grok)', weight: FIXED_WEIGHTS.x },
+  { key: 'etf', title: 'US spot ETF flows', weight: FIXED_WEIGHTS.etf },
+  { key: 'deriv', title: 'Derivatives positioning', weight: FIXED_WEIGHTS.deriv },
+  { key: 'pm', title: 'Prediction markets: Polymarket', weight: FIXED_WEIGHTS.pm },
+];
+
+const SOURCES_LIST = [
+  { data: 'BTC price (display & BRTI proxy)', source: 'Coinbase Exchange BTC-USD', url: 'https://www.coinbase.com/', type: 'Primary exchange price standard' },
+  { data: 'BTC price (Polymarket strike anchor)', source: 'Binance BTC/USDT (data-api.binance.vision)', url: 'https://data-api.binance.vision/api/v3/ticker/price?symbol=BTCUSDT', type: 'Resolution exchange venue' },
+  { data: 'US spot ETF flows', source: 'Farside Investors (farside.co.uk/btc)', url: 'https://farside.co.uk/btc/', type: 'Non-primary aggregator' },
+  { data: 'Perpetual funding & dated futures', source: 'OKX, Deribit, Kraken Futures', url: 'https://www.deribit.com/', type: 'Derivatives exchanges' },
+  { data: 'Risk-free rate (SOFR)', source: 'Federal Reserve Bank of New York', url: 'https://markets.newyorkfed.org/api/rates/secured/sofr/last/1.json', type: 'Primary, official' },
+  { data: 'Prediction odds (scored 20%)', source: "Polymarket's international markets (Gamma API)", url: 'https://polymarket.com/', type: 'Crypto-settled prediction market' },
+  { data: 'Downside cross-check (0% weight)', source: 'KalshiEX LLC (CFTC-designated, PR 8302-20)', url: 'https://kalshi.com/', type: 'CFTC-designated US exchange' },
+  { data: 'X intent counts', source: 'X API v2 recent counts', url: 'https://x.com/', type: 'Social platform' },
+  { data: 'Reference benchmark', source: 'Alternative.me Crypto Fear & Greed Index', url: 'https://alternative.me/crypto/fear-and-greed-index/', type: 'Non-primary, proprietary' },
+];
+
+function StatusBadge({ status }: { status: PillarStatus | CompositeStatus | XCheckStatus }) {
+  const cls =
+    status === 'live' || status === 'aligned'
+      ? 'bg-[var(--success-bg)] text-[var(--success-fg)] border-[var(--success-border)]'
+      : status === 'stale' || status === 'degraded' || status === 'divergent'
+        ? 'bg-[var(--warning-bg)] text-[var(--warning-fg)] border-[var(--warning-border)]'
+        : 'bg-[var(--danger-bg)] text-[var(--danger)] border-[var(--danger-border)]';
+  const label = status.charAt(0).toUpperCase() + status.slice(1);
+  return (
+    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${cls}`}>
+      {label}
+    </span>
+  );
+}
+
+function TrendChart({
+  series,
+  altmeDaily,
+}: {
+  series: SentimentSeriesPoint[];
+  altmeDaily: { day_utc: string; altme_fng: number }[];
+}) {
+  const [showPillars, setShowPillars] = useState<Record<PillarKey, boolean>>({
+    x: false,
+    etf: false,
+    deriv: false,
+    pm: false,
+  });
+  const [btcMode, setBtcMode] = useState<'usd' | 'pct'>('usd');
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+
+  const width = 880;
+  const height = 310;
+  const pad = { l: 48, r: 68, t: 20, b: 36 };
+  const innerW = width - pad.l - pad.r;
+  const innerH = height - pad.t - pad.b;
+
+  const altMap = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of altmeDaily) m.set(r.day_utc, r.altme_fng);
+    return m;
+  }, [altmeDaily]);
+
+  const enriched = useMemo(
+    () =>
+      series.map((pt) => ({
+        ...pt,
+        altRef: pt.altme_fng ?? altMap.get(pt.tick_utc.slice(0, 10)) ?? null,
+      })),
+    [series, altMap],
+  );
+
+  const firstBtc = enriched.find((p) => p.btc_coinbase && p.btc_coinbase > 0)?.btc_coinbase ?? null;
+  const maxBtc = Math.max(1000, ...enriched.map((p) => p.btc_coinbase ?? 0)) * 1.1;
+
+  const pctVals = enriched
+    .map((p) => (firstBtc && p.btc_coinbase ? ((p.btc_coinbase - firstBtc) / firstBtc) * 100 : null))
+    .filter((v): v is number => v !== null);
+  const pctMin = pctVals.length ? Math.min(-5, Math.floor(Math.min(...pctVals) - 1)) : -5;
+  const pctMax = pctVals.length ? Math.max(5, Math.ceil(Math.max(...pctVals) + 1)) : 5;
+
+  const xPos = (i: number) =>
+    pad.l + (enriched.length <= 1 ? innerW / 2 : (i / (enriched.length - 1)) * innerW);
+  const yScore = (v: number) => pad.t + innerH - (Math.max(0, Math.min(100, v)) / 100) * innerH;
+  const yBtc = (usd: number) => {
+    if (btcMode === 'usd') {
+      // S5: BTC axis starts at $0
+      return pad.t + innerH - (Math.max(0, usd) / maxBtc) * innerH;
+    }
+    const pct = firstBtc ? ((usd - firstBtc) / firstBtc) * 100 : 0;
+    const span = pctMax - pctMin || 1;
+    return pad.t + innerH - ((pct - pctMin) / span) * innerH;
+  };
+
+  /** Split polyline segments strictly across null/unavailable points — never interpolate gaps. */
+  const buildSegments = (getter: (pt: (typeof enriched)[number]) => number | null, yFn: (v: number) => number) => {
+    const segs: string[] = [];
+    let current: string[] = [];
+    enriched.forEach((pt, i) => {
+      const val = getter(pt);
+      if (val === null || !Number.isFinite(val)) {
+        if (current.length > 0) {
+          segs.push(current.join(' '));
+          current = [];
+        }
+      } else {
+        current.push(`${xPos(i).toFixed(1)},${yFn(val).toFixed(1)}`);
+      }
+    });
+    if (current.length > 0) segs.push(current.join(' '));
+    return segs;
+  };
+
+  const compositeSegs = buildSegments(
+    (p) => (p.composite_status === 'unavailable' ? null : p.composite),
+    yScore,
+  );
+  const altSegs = buildSegments((p) => p.altRef, yScore);
+  const btcSegs = buildSegments((p) => p.btc_coinbase, yBtc);
+
+  const pillarColors: Record<PillarKey, string> = {
+    x: 'var(--brand-accent)',
+    etf: 'var(--success-fg)',
+    deriv: 'var(--text-secondary)',
+    pm: 'var(--sent-fg)',
+  };
+
+  const activePoint = hoverIdx !== null ? enriched[hoverIdx] : enriched[enriched.length - 1] ?? null;
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[var(--text-muted)] font-medium">Overlay pillars:</span>
+          {PILLAR_META.map((p) => (
+            <button
+              key={p.key}
+              type="button"
+              onClick={() => setShowPillars((prev) => ({ ...prev, [p.key]: !prev[p.key] }))}
+              className={`px-2.5 py-1 rounded-full border transition ${
+                showPillars[p.key]
+                  ? 'border-[var(--brand-primary)] bg-[var(--sent-bg)] text-[var(--sent-fg)] font-semibold'
+                  : 'border-[var(--border-color)] text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]'
+              }`}
+            >
+              {p.key.toUpperCase()} ({p.weight}%)
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-1 rounded-full border border-[var(--border-color)] p-0.5">
+          <button
+            type="button"
+            onClick={() => setBtcMode('usd')}
+            className={`px-2.5 py-1 rounded-full text-xs ${
+              btcMode === 'usd'
+                ? 'bg-[var(--bg-tertiary)] text-[var(--text-primary)] font-semibold'
+                : 'text-[var(--text-muted)]'
+            }`}
+          >
+            BTC ($ from $0)
+          </button>
+          <button
+            type="button"
+            onClick={() => setBtcMode('pct')}
+            className={`px-2.5 py-1 rounded-full text-xs ${
+              btcMode === 'pct'
+                ? 'bg-[var(--bg-tertiary)] text-[var(--text-primary)] font-semibold'
+                : 'text-[var(--text-muted)]'
+            }`}
+          >
+            BTC (% chg)
+          </button>
+        </div>
+      </div>
+
+      {enriched.length === 0 ? (
+        <div className="h-56 flex items-center justify-center rounded-xl border border-dashed border-[var(--border-color)] text-sm text-[var(--text-muted)]">
+          No sentiment ticks recorded in this window yet.
+        </div>
+      ) : (
+        <div className="relative overflow-x-auto">
+          <svg
+            viewBox={`0 0 ${width} ${height}`}
+            className="w-full h-auto min-w-[540px]"
+            role="img"
+            aria-label="UrsaDeFi Real-Time Bitcoin Sentiment Index running trend chart"
+          >
+            <title>UrsaDeFi Bitcoin Sentiment Index vs Alternative.me and BTC Price</title>
+            {[0, 25, 50, 75, 100].map((tick) => (
+              <g key={tick}>
+                <line
+                  x1={pad.l}
+                  x2={pad.l + innerW}
+                  y1={yScore(tick)}
+                  y2={yScore(tick)}
+                  stroke="var(--border-color)"
+                  strokeDasharray={tick === 50 ? '4 4' : undefined}
+                  strokeWidth={1}
+                />
+                <text
+                  x={pad.l - 8}
+                  y={yScore(tick) + 4}
+                  textAnchor="end"
+                  fill="var(--text-muted)"
+                  fontSize="11"
+                >
+                  {tick}
+                </text>
+              </g>
+            ))}
+
+            {/* Right BTC axis labels */}
+            {[0, 0.5, 1].map((frac) => {
+              const y = pad.t + innerH - frac * innerH;
+              const label =
+                btcMode === 'usd'
+                  ? `$${Math.round((maxBtc * frac) / 1000)}k`
+                  : `${(pctMin + (pctMax - pctMin) * frac).toFixed(1)}%`;
+              return (
+                <text
+                  key={frac}
+                  x={pad.l + innerW + 8}
+                  y={y + 4}
+                  textAnchor="start"
+                  fill="var(--text-muted)"
+                  fontSize="11"
+                >
+                  {label}
+                </text>
+              );
+            })}
+
+            {/* Mark unavailable intervals explicitly with subtle danger hatch band */}
+            {enriched.map((pt, i) => {
+              if (pt.composite_status !== 'unavailable') return null;
+              const x = xPos(i);
+              const w = Math.max(4, innerW / Math.max(enriched.length, 1));
+              return (
+                <rect
+                  key={`gap-${pt.tick_utc}`}
+                  x={x - w / 2}
+                  y={pad.t}
+                  width={w}
+                  height={innerH}
+                  fill="var(--danger-bg)"
+                  opacity={0.45}
+                />
+              );
+            })}
+
+            {/* Optional pillar overlays */}
+            {PILLAR_META.map((p) => {
+              if (!showPillars[p.key]) return null;
+              const segs = buildSegments((pt) => pt[p.key], yScore);
+              return segs.map((pts, idx) => (
+                <polyline
+                  key={`${p.key}-${idx}`}
+                  fill="none"
+                  stroke={pillarColors[p.key]}
+                  strokeWidth={1.6}
+                  strokeOpacity={0.8}
+                  points={pts}
+                />
+              ));
+            })}
+
+            {/* BTC spot secondary line */}
+            {btcSegs.map((pts, idx) => (
+              <polyline
+                key={`btc-${idx}`}
+                fill="none"
+                stroke="var(--text-muted)"
+                strokeWidth={1.5}
+                strokeOpacity={0.55}
+                points={pts}
+              />
+            ))}
+
+            {/* Alternative.me dashed reference line */}
+            {altSegs.map((pts, idx) => (
+              <polyline
+                key={`alt-${idx}`}
+                fill="none"
+                stroke="var(--danger)"
+                strokeWidth={1.8}
+                strokeDasharray="5 4"
+                points={pts}
+              />
+            ))}
+
+            {/* Primary UrsaDeFi composite line (breaks on gaps, never interpolated) */}
+            {compositeSegs.map((pts, idx) => (
+              <polyline
+                key={`comp-${idx}`}
+                fill="none"
+                stroke="var(--brand-primary)"
+                strokeWidth={2.75}
+                points={pts}
+              />
+            ))}
+
+            {enriched.map((pt, i) => {
+              const score = pt.composite_status === 'unavailable' ? null : pt.composite;
+              const x = xPos(i);
+              return (
+                <g key={pt.tick_utc}>
+                  {score !== null && (
+                    <circle
+                      cx={x}
+                      cy={yScore(score)}
+                      r={hoverIdx === i || enriched.length <= 3 ? 4.5 : 2.5}
+                      fill="var(--brand-primary)"
+                    />
+                  )}
+                  <rect
+                    x={x - Math.max(6, innerW / Math.max(enriched.length * 2, 1))}
+                    y={pad.t}
+                    width={Math.max(12, innerW / Math.max(enriched.length, 1))}
+                    height={innerH}
+                    fill="transparent"
+                    onMouseEnter={() => setHoverIdx(i)}
+                    onFocus={() => setHoverIdx(i)}
+                  />
+                </g>
+              );
+            })}
+
+            {/* Bottom X labels (first, middle, last in CT) */}
+            {Array.from(new Set([0, Math.floor(enriched.length / 2), enriched.length - 1]))
+              .filter((i) => i >= 0 && i < enriched.length)
+              .map((i) => (
+                <text
+                  key={`xl-${i}`}
+                  x={xPos(i)}
+                  y={height - 10}
+                  textAnchor="middle"
+                  fill="var(--text-muted)"
+                  fontSize="10.5"
+                >
+                  {formatCentralTimeShort(enriched[i].tick_utc)}
+                </text>
+              ))}
+          </svg>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)] pt-1 border-t border-[var(--border-color)]">
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3 h-0.5 bg-[var(--brand-primary)] inline-block" /> UrsaDeFi composite
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3 h-0.5 border-t-2 border-dashed border-[var(--danger)] inline-block" /> Alternative.me F&amp;G (ref)
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3 h-0.5 bg-[var(--text-muted)] opacity-60 inline-block" /> Coinbase BTC-USD
+          </span>
+        </div>
+        {activePoint && (
+          <div className="font-mono text-[11px] text-[var(--text-secondary)]">
+            {formatCentralTimeShort(activePoint.tick_utc)} · Composite:{' '}
+            {activePoint.composite !== null ? activePoint.composite.toFixed(1) : 'Unavailable'} · BTC:{' '}
+            {activePoint.btc_coinbase
+              ? `$${activePoint.btc_coinbase.toLocaleString('en-US', { maximumFractionDigits: 2 })}`
+              : '—'}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function SentimentDashboard({
+  initialData,
+}: {
+  initialData: SentimentApiResponse;
+}) {
+  const [data, setData] = useState<SentimentApiResponse>(initialData);
+  const [loadingRange, setLoadingRange] = useState<SentimentRange | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const latest = data.latest;
+  const pillars: Record<PillarKey, PillarReading> | null = latest
+    ? {
+        x: latest.x_pillar,
+        etf: latest.etf_pillar,
+        deriv: latest.deriv_pillar,
+        pm: latest.pm_pillar,
+      }
+    : null;
+
+  const missingPillars = pillars
+    ? PILLAR_META.filter((m) => pillars[m.key]?.status !== 'live').map((m) => m.title)
+    : [];
+
+  const anyStaleOrDropped = pillars
+    ? Object.values(pillars).some((p) => p?.status === 'stale' || p?.status === 'dropped')
+    : false;
+
+  const showDegradedBanner =
+    !latest || latest.composite_status !== 'live' || anyStaleOrDropped;
+
+  const handleRangeChange = async (range: SentimentRange) => {
+    setLoadingRange(range);
+    try {
+      const res = await fetch(`/api/btc-sentiment?range=${range}`);
+      if (res.ok) {
+        const json = (await res.json()) as SentimentApiResponse;
+        setData(json);
+      }
+    } finally {
+      setLoadingRange(null);
+    }
+  };
+
+  const xcheck = latest?.kalshi_xcheck ?? null;
+  const kalshiMidPct =
+    latest?.kalshi_xcheck_mid != null
+      ? `${(Number(latest.kalshi_xcheck_mid) * 100).toFixed(1)}%`
+      : xcheck?.kalshi_mid != null
+        ? `${(xcheck.kalshi_mid * 100).toFixed(1)}%`
+        : '—';
+  const pmMidPct =
+    latest?.pm_xcheck_mid != null
+      ? `${(Number(latest.pm_xcheck_mid) * 100).toFixed(1)}%`
+      : xcheck?.pm_mid != null
+        ? `${(xcheck.pm_mid * 100).toFixed(1)}%`
+        : '—';
+  const divergenceStr =
+    latest?.divergence_pp != null
+      ? `${Number(latest.divergence_pp) >= 0 ? '+' : ''}${Number(latest.divergence_pp).toFixed(1)} pp`
+      : '—';
+  const xcheckStatus: XCheckStatus = (latest?.xcheck_status ?? xcheck?.status ?? 'unavailable') as XCheckStatus;
+
+  return (
+    <div className="max-w-5xl mx-auto px-4 py-8 sm:py-10 space-y-6 text-[var(--text-primary)]">
+      {/* Header */}
+      <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-5 border-b border-[var(--border-color)]">
+        <div className="flex items-start gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/ursa-logo.png"
+            alt="UrsaDeFi"
+            width={40}
+            height={40}
+            className="w-10 h-10 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] shrink-0"
+          />
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
+                UrsaDeFi Real-Time Bitcoin Sentiment Index
+              </h1>
+              <span className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-[var(--warning-bg)] text-[var(--warning-fg)] border border-[var(--warning-border)]">
+                Experimental
+              </span>
+            </div>
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
+              Fear &amp; Greed Index replacement · 4 fixed-weight pillars ({data.meta.method_version}) ·{' '}
+              <Link href="/whitepaper/btc-sentiment-index" className="text-[var(--brand-primary)] underline">
+                Read rev3 White Paper →
+              </Link>
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap sm:flex-col items-start sm:items-end gap-1 text-xs">
+          <div className="font-mono text-sm font-semibold text-[var(--text-primary)]">
+            BTC-USD (Coinbase):{' '}
+            {latest?.btc_coinbase != null
+              ? `$${Number(latest.btc_coinbase).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+              : '—'}
+          </div>
+          <div className="text-[var(--text-muted)]">
+            Last updated: <span className="text-[var(--text-secondary)]">{formatCentralTime(data.meta.last_updated_utc)}</span>
+          </div>
+        </div>
+      </header>
+
+      {/* Degraded-mode banner */}
+      {showDegradedBanner && (
+        <div
+          role="status"
+          className="rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-fg)] px-4 py-3 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2"
+        >
+          <div>
+            <strong>
+              {!latest
+                ? 'Awaiting initial snapshot: '
+                : latest.composite_status === 'unavailable'
+                  ? 'Composite unavailable (<3 live pillars): '
+                  : 'Degraded or stale reading: '}
+            </strong>
+            {!latest
+              ? 'Run migration 0014_btc_sentiment.sql and trigger /api/cron/btc-sentiment to populate live ticks.'
+              : missingPillars.length > 0
+                ? `Non-live pillar(s): ${missingPillars.join(', ')}. Weights actually used: ${JSON.stringify(latest.weights_used)}.`
+                : 'One or more pillars are using cached/stale inputs.'}
+          </div>
+        </div>
+      )}
+
+      {/* Top Grid: Composite Card + Alternative.me Benchmark Comparison */}
+      <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="md:col-span-2 card rounded-2xl p-5 flex flex-col justify-between gap-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-xs uppercase tracking-wider font-semibold text-[var(--text-muted)]">
+                UrsaDeFi Composite Index (0–100)
+              </p>
+              {latest && latest.composite !== null && latest.composite_status !== 'unavailable' ? (
+                <div className="flex items-baseline gap-3 mt-1">
+                  <span className="text-5xl font-bold tracking-tight text-[var(--brand-primary)] font-mono">
+                    {Number(latest.composite).toFixed(1)}
+                  </span>
+                  <StatusBadge status={latest.composite_status} />
+                </div>
+              ) : (
+                <div className="mt-2 space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-2xl font-bold text-[var(--danger)]">Composite unavailable</span>
+                    <StatusBadge status="unavailable" />
+                  </div>
+                  {data.lastGoodComposite && (
+                    <p className="text-xs text-[var(--text-muted)] font-mono">
+                      Last good value: {Number(data.lastGoodComposite.score).toFixed(1)} at{' '}
+                      {formatCentralTime(data.lastGoodComposite.tick_utc)}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setDrawerOpen((v) => !v)}
+              className="px-3 py-1.5 rounded-full border border-[var(--border-color)] text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] transition"
+            >
+              {drawerOpen ? 'Hide Methodology' : 'Methodology & Audit'}
+            </button>
+          </div>
+
+          {latest?.composite_status === 'degraded' && (
+            <div className="text-xs rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-fg)] px-3 py-2">
+              Degraded mode (3 live pillars). Missing: {missingPillars.join(', ')}. Renormalised weights used:{' '}
+              <span className="font-mono">{JSON.stringify(latest.weights_used)}</span>.
+            </div>
+          )}
+
+          {/* S6: Explicit 30-day gating notice before word labels */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--border-color)] text-xs text-[var(--text-muted)]">
+            <span>
+              Word labels (&ldquo;Fear / Greed&rdquo;) suppressed until 30+ days of history are logged ({data.historyDays}/30 days).
+            </span>
+            <span className="font-mono">Weights: 30 / 25 / 25 / 20</span>
+          </div>
+        </div>
+
+        {/* Alternative.me Comparison Bar */}
+        <div className="card rounded-2xl p-5 flex flex-col justify-between gap-3">
+          <div>
+            <p className="text-xs uppercase tracking-wider font-semibold text-[var(--text-muted)]">
+              Alternative.me Comparison
+            </p>
+            <div className="flex items-baseline gap-2 mt-2">
+              <span className="text-4xl font-bold font-mono text-[var(--text-primary)]">
+                {latest?.altme_fng ?? '—'}
+              </span>
+              <span className="text-xs text-[var(--text-muted)]">
+                / 100 ({latest?.altme_fng_day ?? '—'})
+              </span>
+            </div>
+            <p className="mt-2 inline-block px-2 py-0.5 rounded border border-[var(--border-color)] text-[11px] font-medium text-[var(--warning-fg)] bg-[var(--warning-bg)]">
+              third-party reference, separate uncalibrated scale
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <div className="w-full h-2.5 rounded-full bg-[var(--bg-tertiary)] overflow-hidden">
+              <div
+                className="h-full bg-[var(--danger)] transition-all"
+                style={{ width: `${Math.max(0, Math.min(100, latest?.altme_fng ?? 0))}%` }}
+              />
+            </div>
+            <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+              Alternative.me relies 50% on backward-looking price math and 15% paused survey; never scored inside UrsaDeFi composite.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Trend Chart */}
+      <section className="card rounded-2xl p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold">Running Trend (UTC Grid · Displayed CT)</h2>
+            <p className="text-xs text-[var(--text-muted)]">
+              Gaps mark unavailable intervals (&lt;3 live pillars) and are never interpolated.
+            </p>
+          </div>
+          <div className="flex items-center gap-1 rounded-full border border-[var(--border-color)] p-1">
+            {(['intraday', '7d', '30d', 'all'] as const).map((r) => (
+              <button
+                key={r}
+                type="button"
+                disabled={loadingRange === r}
+                onClick={() => handleRangeChange(r)}
+                className={`px-3 py-1 rounded-full text-xs font-medium capitalize transition ${
+                  data.range === r
+                    ? 'bg-[var(--brand-primary)] text-[var(--btn-primary-text)]'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]'
+                }`}
+              >
+                {r === 'intraday' ? 'Intraday' : r.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        </div>
+        <TrendChart series={data.series} altmeDaily={data.altmeDaily} />
+      </section>
+
+      {/* Four Pillar Cards */}
+      <section className="space-y-3">
+        <h2 className="text-base font-semibold">Four Scored Pillars (Fixed Weights 30 / 25 / 25 / 20)</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {PILLAR_META.map((meta) => {
+            const p = pillars?.[meta.key];
+            const extra = (p?.extra ?? {}) as Record<string, unknown>;
+            return (
+              <article key={meta.key} className="card rounded-2xl p-5 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="font-semibold text-sm text-[var(--text-primary)]">{meta.title}</h3>
+                    <p className="text-xs text-[var(--text-muted)]">Weight: {meta.weight}%</p>
+                  </div>
+                  <StatusBadge status={p?.status ?? 'dropped'} />
+                </div>
+
+                <div className="flex items-baseline gap-3">
+                  <span className="text-3xl font-bold font-mono text-[var(--brand-primary)]">
+                    {p?.score != null ? Number(p.score).toFixed(1) : '—'}
+                  </span>
+                  {meta.key === 'x' && extra.n != null && (
+                    <span className="text-xs font-mono text-[var(--text-secondary)]">
+                      N={String(extra.n)} {extra.band95 != null ? `(±${String(extra.band95)} pts 95%)` : ''}
+                    </span>
+                  )}
+                  {meta.key === 'etf' && (
+                    <span className="text-[11px] px-2 py-0.5 rounded bg-[var(--bg-tertiary)] text-[var(--text-secondary)]">
+                      non-primary
+                    </span>
+                  )}
+                </div>
+
+                <div className="text-xs text-[var(--text-secondary)] space-y-1">
+                  <p>
+                    Data as of:{' '}
+                    <span className="font-mono text-[var(--text-primary)]">
+                      {formatCentralTime(p?.source_time_utc ?? p?.fetched_utc)}
+                    </span>
+                  </p>
+                  {p?.n_or_liquidity != null && (
+                    <p>
+                      Sample / Liquidity: <span className="font-mono">{String(p.n_or_liquidity)}</span>
+                    </p>
+                  )}
+                  {p?.note && <p className="text-[var(--text-muted)] leading-relaxed">{p.note}</p>}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Separate Read-Only Kalshi CFTC Cross-Check Badge (0% weight) */}
+      <section className="card rounded-2xl p-5 border-l-4 border-l-[var(--brand-accent)] space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-fg)]">
+              Cross-check · not scored · 0%
+            </span>
+            <h2 className="text-sm sm:text-base font-semibold">
+              Kalshi (CFTC-regulated) vs Polymarket International Downside Check
+            </h2>
+          </div>
+          <StatusBadge status={xcheckStatus} />
+        </div>
+
+        <p className="text-sm text-[var(--text-secondary)]">
+          Kalshi (CFTC-regulated) &lsquo;Below ${latest?.kalshi_xcheck_strike ? Math.round(Number(latest.kalshi_xcheck_strike) / 1000) : 40}k&rsquo;{' '}
+          <strong className="font-mono text-[var(--text-primary)]">{kalshiMidPct}</strong> vs Polymarket &lsquo;dip to $
+          {latest?.kalshi_xcheck_strike ? Math.round(Number(latest.kalshi_xcheck_strike) / 1000) : 40}k&rsquo;{' '}
+          <strong className="font-mono text-[var(--text-primary)]">{pmMidPct}</strong> · divergence{' '}
+          <strong className="font-mono text-[var(--text-primary)]">{divergenceStr}</strong> ·{' '}
+          <span className="capitalize font-semibold">{xcheckStatus}</span>
+        </p>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-[var(--text-muted)] pt-2 border-t border-[var(--border-color)]">
+          <div>
+            Ticker: <span className="font-mono text-[var(--text-secondary)]">{latest?.kalshi_xcheck_ticker ?? '—'}</span>
+            <br />
+            Kalshi Bid/Ask:{' '}
+            <span className="font-mono">
+              {xcheck?.kalshi_bid != null && xcheck?.kalshi_ask != null
+                ? `${xcheck.kalshi_bid.toFixed(2)} / ${xcheck.kalshi_ask.toFixed(2)}`
+                : '—'}
+            </span>
+          </div>
+          <div>
+            Polymarket Bid/Ask:{' '}
+            <span className="font-mono">
+              {xcheck?.pm_bid != null && xcheck?.pm_ask != null
+                ? `${xcheck.pm_bid.toFixed(3)} / ${xcheck.pm_ask.toFixed(3)}`
+                : '—'}
+            </span>
+            <br />
+            Data as of:{' '}
+            <span className="font-mono">{formatCentralTime(xcheck?.kalshi_fetched_utc ?? latest?.computed_utc)}</span>
+          </div>
+          <div>
+            Coinbase BTC-USD (BRTI proxy):{' '}
+            <span className="font-mono text-[var(--text-secondary)]">
+              {latest?.xcheck_coinbase_spot != null
+                ? `$${Number(latest.xcheck_coinbase_spot).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                : '—'}
+            </span>
+            <br />
+            Note: 0% composite weight; failure never degrades Pillar 4.
+          </div>
+        </div>
+      </section>
+
+      {/* Collapsible Methodology & Audit Drawer */}
+      {drawerOpen && (
+        <section className="card rounded-2xl p-5 space-y-5 text-xs sm:text-sm">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold">Methodology, Keywords &amp; Audit Notes (rev3)</h2>
+            <Link href="/whitepaper/btc-sentiment-index" className="text-xs text-[var(--brand-primary)] underline">
+              Full White Paper →
+            </Link>
+          </div>
+
+          <div className="space-y-2 text-[var(--text-secondary)]">
+            <p>
+              <strong>Composite &amp; Pillar 4 (rev3):</strong> Weights are fixed at 30% X intent, 25% US spot ETF flows, 25%
+              derivatives (7d settled multi-venue funding + constant-90d basis vs NY Fed SOFR), and 20% prediction markets
+              (Polymarket&apos;s international monthly touch ladder using log-symmetric targets from Binance BTC/USDT with
+              driftless neutral correction <code className="px-1 rounded bg-[var(--bg-tertiary)]">1/(1+e^k)</code>).
+            </p>
+            <p>
+              <strong>rev2 → rev3 audit change:</strong> A 60/40 Polymarket/Kalshi race-contract blend tested in rev2 was
+              rejected after SuperGrok red-team review found thin asks (~$620), twitchy quote moves, and rapid rollover cliffs.
+              Kalshi (KalshiEX LLC, CFTC PR 8302-20) is strictly read-only at 0% weight comparing downside strikes.
+            </p>
+          </div>
+
+          <div>
+            <h3 className="font-semibold mb-2">Published X Keyword Queries ({X_QUERY_VERSION})</h3>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[var(--border-color)] text-[var(--text-muted)]">
+                    <th className="py-1.5 pr-3">ID</th>
+                    <th className="py-1.5 pr-3">Role</th>
+                    <th className="py-1.5">Query</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {X_QUERIES_V1.map((q) => (
+                    <tr key={q.id} className="border-b border-[var(--border-color)]">
+                      <td className="py-1.5 pr-3 font-mono">{q.id}</td>
+                      <td className="py-1.5 pr-3">{q.role}</td>
+                      <td className="py-1.5 font-mono text-[11px] break-all text-[var(--text-muted)]">{q.query}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <h3 className="font-semibold mb-2">Data Sources</h3>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[var(--border-color)] text-[var(--text-muted)]">
+                    <th className="py-1.5 pr-3">Feed</th>
+                    <th className="py-1.5 pr-3">Source</th>
+                    <th className="py-1.5">Classification</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {SOURCES_LIST.map((s) => (
+                    <tr key={s.data} className="border-b border-[var(--border-color)]">
+                      <td className="py-1.5 pr-3">{s.data}</td>
+                      <td className="py-1.5 pr-3">
+                        <a
+                          href={s.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[var(--brand-primary)] underline"
+                        >
+                          {s.source}
+                        </a>
+                      </td>
+                      <td className="py-1.5 text-[var(--text-muted)]">{s.type}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Required Disclaimer Footer */}
+      <footer className="pt-4 border-t border-[var(--border-color)] text-xs text-[var(--text-muted)] space-y-2">
+        <p className="text-[var(--text-secondary)]">
+          Experimental prototype. Not financial advice. Not calibrated. Weights are judgment-based. Alternative.me is a
+          third-party reference. 30-day history required before labels.
+        </p>
+        <p>
+          Sources: Coinbase BTC-USD · Binance BTC/USDT (data-api.binance.vision) · Farside Investors (non-primary) · OKX,
+          Deribit, Kraken Futures · NY Fed SOFR · Polymarket Gamma API (Polymarket&apos;s international markets) · Kalshi
+          public API v2 (0% cross-check) · X API v2 · Alternative.me (reference).
+        </p>
+      </footer>
+    </div>
+  );
+}

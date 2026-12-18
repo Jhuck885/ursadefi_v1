@@ -25,6 +25,7 @@ function SiteNav({ onNavigate }: { onNavigate?: () => void }) {
     { href: '/#how', label: 'How it works' },
     { href: '/faq', label: 'FAQ' },
     { href: '/blog', label: 'Blog' },
+    { href: '/btc-sentiment', label: 'Fear & Greed' },
     { href: '/help', label: 'About' },
   ];
   return (
@@ -161,6 +162,7 @@ export default function ClientShell({ children }: { children: React.ReactNode })
           <div className="relative z-[1] pt-16">{children}</div>
           <footer className="site-footer px-4 py-6 text-sm text-[var(--text-muted)] flex flex-wrap items-center gap-x-6 gap-y-2 justify-center">
             <Link href="/blog" className="site-nav-link">Blog</Link>
+            <Link href="/btc-sentiment" className="site-nav-link">Fear &amp; Greed</Link>
             <Link href="/faq" className="site-nav-link">FAQ</Link>
             <Link href="/help" className="site-nav-link">About</Link>
             <a href={X_PROFILE_URL} target="_blank" rel="noopener noreferrer" className="site-nav-link">
