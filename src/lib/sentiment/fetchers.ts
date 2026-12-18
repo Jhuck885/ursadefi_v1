@@ -1,16 +1,23 @@
 import 'server-only';
 import type {
   EtfDailyRow,
+  GoogleTrendsSnapshot,
   XHourlyBucket,
 } from './types';
 import {
   parseFarsideHtml,
+  parseSerpApiGoogleTrends,
   type FuturesBasisContract,
   type KalshiRawMarket,
   type PolymarketRawEvent,
+  type SerpApiGoogleTrendsResponse,
   type VenueFundingSample,
 } from './scoring';
-import { X_QUERIES_V1, X_QUERY_VERSION } from './x-queries.v1';
+import {
+  GOOGLE_TRENDS_KEYWORDS_V1,
+  X_QUERIES_V1,
+  X_QUERY_VERSION,
+} from './x-queries.v1';
 
 const TIMEOUT_MS = 8000;
 
@@ -378,7 +385,7 @@ export async function fetchFarsideEtfs(): Promise<FetchAttempt<EtfDailyRow[]>> {
 }
 
 /**
- * Fetches hourly UTC post counts from X API v2 recent counts for the 5 versioned queries (M2, S4).
+ * Fetches hourly UTC post counts from X API v2 recent counts for the 2 X-post queries (M2, S4).
  */
 export async function fetchXApiHourlyBuckets(
   bearerToken: string,
@@ -386,7 +393,7 @@ export async function fetchXApiHourlyBuckets(
   endUtc: Date,
 ): Promise<XHourlyBucket[]> {
   type CountBucket = { start: string; tweet_count: number };
-  const byHour = new Map<string, { greed: number; fear: number; grokTotal: number }>();
+  const byHour = new Map<string, { greed: number; fear: number }>();
 
   for (const spec of X_QUERIES_V1) {
     const params = new URLSearchParams({
@@ -405,11 +412,10 @@ export async function fetchXApiHourlyBuckets(
     }
     for (const row of res.data.data) {
       const isoHour = `${new Date(row.start).toISOString().slice(0, 13)}:00:00Z`;
-      const acc = byHour.get(isoHour) ?? { greed: 0, fear: 0, grokTotal: 0 };
+      const acc = byHour.get(isoHour) ?? { greed: 0, fear: 0 };
       const cnt = Math.max(0, Number(row.tweet_count) || 0);
       if (spec.role === 'greed') acc.greed += cnt;
-      else if (spec.role === 'fear') acc.fear += cnt;
-      else acc.grokTotal += cnt;
+      else acc.fear += cnt;
       byHour.set(isoHour, acc);
     }
   }
@@ -420,8 +426,64 @@ export async function fetchXApiHourlyBuckets(
       hour_utc,
       greed_count: counts.greed,
       fear_count: counts.fear,
-      grok_btc_total: counts.grokTotal,
+      grok_btc_total: null,
       query_version: X_QUERY_VERSION,
       source: 'server_x_api',
     }));
+}
+
+/**
+ * Fetches comparative 24h Google Trends interest over time via SerpApi (1 request for all keywords).
+ */
+export async function fetchSerpApiGoogleTrends(
+  apiKey: string,
+  nowUtc: Date = new Date(),
+): Promise<FetchAttempt<GoogleTrendsSnapshot>> {
+  const fetchedUtc = nowUtc.toISOString();
+  const params = new URLSearchParams({
+    engine: 'google_trends',
+    q: GOOGLE_TRENDS_KEYWORDS_V1.map((k) => k.term).join(','),
+    data_type: 'TIMESERIES',
+    date: 'now 1-d',
+    hl: 'en',
+    api_key: apiKey,
+  });
+  const res = await fetchJson<SerpApiGoogleTrendsResponse>(
+    'serpapi_google_trends',
+    `https://serpapi.com/search.json?${params.toString()}`,
+  );
+  const safeError = res.error ? res.error.replace(/api_key=[^&\s]+/gi, 'api_key=[redacted]') : undefined;
+  if (!res.ok || !res.data) {
+    return {
+      source: 'serpapi_google_trends',
+      ok: false,
+      httpStatus: res.httpStatus,
+      data: null,
+      fetchedUtc,
+      error: safeError ?? 'serpapi request failed',
+    };
+  }
+  const snap = parseSerpApiGoogleTrends(
+    res.data,
+    GOOGLE_TRENDS_KEYWORDS_V1,
+    nowUtc,
+    'serpapi_google_trends',
+  );
+  if (!snap) {
+    return {
+      source: 'serpapi_google_trends',
+      ok: false,
+      httpStatus: res.httpStatus,
+      data: null,
+      fetchedUtc,
+      error: 'no valid Google Trends timeline points in SerpApi response',
+    };
+  }
+  return {
+    source: 'serpapi_google_trends',
+    ok: true,
+    httpStatus: res.httpStatus,
+    data: snap,
+    fetchedUtc: snap.fetched_utc,
+  };
 }

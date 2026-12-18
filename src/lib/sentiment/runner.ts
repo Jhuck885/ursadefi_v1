@@ -1,11 +1,13 @@
 import 'server-only';
 import {
   METHOD_VERSION,
+  type GoogleTrendsSnapshot,
   type PillarKey,
   type PillarReading,
   type SentimentTickRow,
 } from './types';
 import {
+  combineSocialIntentPillar,
   computeComposite,
   computeKalshiCrossCheck,
   computeSettledFunding7d,
@@ -13,6 +15,7 @@ import {
   interpolateBasis90d,
   scoreDerivatives,
   scoreEtfFlows,
+  scoreGoogleTrends,
   scorePolymarketPillar,
   scoreXIntent,
   selectPolymarketEvent,
@@ -28,18 +31,22 @@ import {
   fetchKrakenFunding,
   fetchOkxFunding,
   fetchPolymarketEvents,
+  fetchSerpApiGoogleTrends,
   fetchSofrPct,
 } from './fetchers';
 import {
   getDailyHistory,
+  getLatestGoogleTrendsSnapshot,
   getLatestStoredTick,
   getRecentXHourlyBuckets,
   logFetchStatus,
   maybeSendOpsAlert,
+  saveGoogleTrendsSnapshot,
   staleFromPrevious,
   upsertDailyRows,
   upsertTickRow,
 } from './store';
+import { GOOGLE_TRENDS_REFRESH_MS } from './x-queries.v1';
 
 /**
  * Executes one idempotent 15-minute scoring cycle (cron-triggered only, never on page view).
@@ -49,11 +56,33 @@ export async function runSentimentScoringCycle(nowUtc: Date = new Date()): Promi
   const tickUtcIso = tickDate.toISOString();
 
   // Previous tick + stored DB history
-  const [prevTick, xBuckets, dailyHist] = await Promise.all([
+  const [prevTick, xBuckets, dailyHist, logTrendsSnap] = await Promise.all([
     getLatestStoredTick(),
     getRecentXHourlyBuckets(28),
     getDailyHistory(90),
+    getLatestGoogleTrendsSnapshot(null),
   ]);
+
+  const prevExtraSnap =
+    (prevTick?.x_pillar?.extra as { google_trends?: GoogleTrendsSnapshot } | undefined)?.google_trends ??
+    null;
+  const cachedTrendsSnap = (() => {
+    if (logTrendsSnap && prevExtraSnap) {
+      const logMs = Date.parse(logTrendsSnap.fetched_utc);
+      const prevMs = Date.parse(prevExtraSnap.fetched_utc);
+      return Number.isFinite(prevMs) && (!Number.isFinite(logMs) || prevMs > logMs)
+        ? prevExtraSnap
+        : logTrendsSnap;
+    }
+    return logTrendsSnap ?? prevExtraSnap;
+  })();
+  const serpApiKey = process.env.SERPAPI_API_KEY?.trim();
+  const cachedTrendsMs = cachedTrendsSnap ? Date.parse(cachedTrendsSnap.fetched_utc) : NaN;
+  const shouldRefreshTrends =
+    Boolean(serpApiKey) &&
+    (!cachedTrendsSnap ||
+      !Number.isFinite(cachedTrendsMs) ||
+      nowUtc.getTime() - cachedTrendsMs >= GOOGLE_TRENDS_REFRESH_MS);
 
   // Parallel market fetches (each 8s timeout & isolated)
   // Note K5: Kalshi, Coinbase BRTI proxy, and Polymarket run back-to-back in one tight helper
@@ -67,6 +96,7 @@ export async function runSentimentScoringCycle(nowUtc: Date = new Date()): Promi
     deribitBasisRes,
     farsideRes,
     xcheckBundle,
+    trendsRes,
   ] = await Promise.all([
     fetchBinanceSpot(),
     fetchSofrPct(),
@@ -83,12 +113,15 @@ export async function runSentimentScoringCycle(nowUtc: Date = new Date()): Promi
       const pm = await fetchPolymarketEvents();
       return { kalshi, coinbaseBr, pm };
     })(),
+    shouldRefreshTrends && serpApiKey
+      ? fetchSerpApiGoogleTrends(serpApiKey, nowUtc)
+      : Promise.resolve(null),
   ]);
 
   const { kalshi: kalshiRes, coinbaseBr: coinbaseRes, pm: pmRes } = xcheckBundle;
 
   // Log all external fetches to btc_sentiment_fetch_log
-  await logFetchStatus([
+  const fetchEntries = [
     binanceRes,
     sofrRes,
     altMeRes,
@@ -100,7 +133,16 @@ export async function runSentimentScoringCycle(nowUtc: Date = new Date()): Promi
     kalshiRes,
     coinbaseRes,
     pmRes,
-  ].map((r) => ({ source: r.source, ok: r.ok, httpStatus: r.httpStatus, message: r.error })));
+    ...(trendsRes ? [trendsRes] : []),
+  ];
+  await logFetchStatus(
+    fetchEntries.map((r) => ({ source: r.source, ok: r.ok, httpStatus: r.httpStatus, message: r.error })),
+  );
+
+  if (trendsRes?.ok && trendsRes.data) {
+    await saveGoogleTrendsSnapshot(trendsRes.data).catch(() => {});
+  }
+  const effectiveTrendsSnap = trendsRes?.ok && trendsRes.data ? trendsRes.data : cachedTrendsSnap;
 
   // Persist daily cache rows (SOFR, completed Farside days, Alternative.me, daily BTC spot)
   const todayUtc = nowUtc.toISOString().slice(0, 10);
@@ -130,12 +172,14 @@ export async function runSentimentScoringCycle(nowUtc: Date = new Date()): Promi
   });
   await upsertDailyRows(dailyUpserts).catch(() => {});
 
-  // 1) X BTC intent (30%)
-  const xRaw = scoreXIntent(xBuckets, nowUtc);
+  // 1) Social & search intent (30%: X posts + Google Trends)
+  const xSub = scoreXIntent(xBuckets, nowUtc);
+  const trendsSub = scoreGoogleTrends(effectiveTrendsSnap, nowUtc);
+  const combinedSocial = combineSocialIntentPillar(xSub, trendsSub, nowUtc);
   const xPillar: PillarReading =
-    xRaw.score === null && xBuckets.length === 0 && prevTick?.x_pillar?.score != null
-      ? staleFromPrevious('x', prevTick, nowUtc, 'No X hourly buckets in window')
-      : xRaw;
+    combinedSocial.score === null && prevTick?.x_pillar?.score != null
+      ? staleFromPrevious('x', prevTick, nowUtc, 'No X posts or Google Trends data in window')
+      : combinedSocial;
 
   // 2) US Spot ETF flows (25%) — use freshly fetched Farside rows if unblocked, else stored daily rows
   const effectiveEtfRows =

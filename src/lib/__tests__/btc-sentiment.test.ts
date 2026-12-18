@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   annualiseExcessFundingPct,
+  combineSocialIntentPillar,
   computeComposite,
   computeKalshiCrossCheck,
   downsampleTicks,
@@ -13,8 +14,10 @@ import {
   normalizePolymarketLadder,
   parseFarsideHtml,
   parsePolymarketStrikeAndDir,
+  parseSerpApiGoogleTrends,
   scoreBasisComponent,
   scoreEtfFlows,
+  scoreGoogleTrends,
   scorePolymarketFromTouchProbs,
   scorePolymarketPillar,
   scoreXIntent,
@@ -23,7 +26,7 @@ import {
   type PolymarketRawEvent,
 } from '@/lib/sentiment/scoring';
 import { FIXED_WEIGHTS, type PillarKey, type PillarReading } from '@/lib/sentiment/types';
-import { X_QUERIES_V1 } from '@/lib/sentiment/x-queries.v1';
+import { GOOGLE_TRENDS_KEYWORDS_V1, X_QUERIES_V1 } from '@/lib/sentiment/x-queries.v1';
 
 function makePillar(score: number | null, status: 'live' | 'stale' | 'dropped' = 'live'): PillarReading {
   return {
@@ -512,10 +515,79 @@ describe('btc sentiment scoring engine (v3)', () => {
     expect(sampled7d[0].composite).toBe(36.0);
   });
 
-  it('client UI and versioned X queries adhere to M2, S4, and checklist guardrails', () => {
+  it('client UI, X queries (no @grok), Google Trends keywords, and 50/50 Pillar 1 blend adhere to guardrails', () => {
     const joinedQueries = X_QUERIES_V1.map((q) => q.query).join('\n');
-    expect(X_QUERIES_V1).toHaveLength(5);
+    expect(X_QUERIES_V1).toHaveLength(2);
+    expect(joinedQueries).not.toMatch(/@grok/i);
     expect(joinedQueries).not.toMatch(/how to buy|btc 100k|btc 80k|bitcoin 100k/i);
+
+    const joinedTrends = GOOGLE_TRENDS_KEYWORDS_V1.map((k) => k.term).join('\n');
+    expect(GOOGLE_TRENDS_KEYWORDS_V1).toHaveLength(4);
+    expect(joinedTrends).not.toMatch(/how to buy|btc 100k|btc 80k|bitcoin 100k/i);
+
+    const nowUtc = new Date('2026-12-18T17:00:00Z');
+    const snap = parseSerpApiGoogleTrends(
+      {
+        interest_over_time: {
+          timeline_data: [
+            {
+              timestamp: String(Math.floor(Date.parse('2026-12-18T15:00:00Z') / 1000)),
+              values: [
+                { query: 'buy bitcoin', extracted_value: 60 },
+                { query: 'bitcoin bull', extracted_value: 30 },
+                { query: 'sell bitcoin', extracted_value: 40 },
+                { query: 'bitcoin crash', extracted_value: 50 },
+              ],
+            },
+            {
+              timestamp: String(Math.floor(Date.parse('2026-12-18T16:00:00Z') / 1000)),
+              values: [
+                { query: 'buy bitcoin', extracted_value: 50 },
+                { query: 'bitcoin bull', extracted_value: 40 },
+                { query: 'sell bitcoin', extracted_value: 30 },
+                { query: 'bitcoin crash', extracted_value: 60 },
+              ],
+            },
+          ],
+        },
+      },
+      GOOGLE_TRENDS_KEYWORDS_V1,
+      nowUtc,
+    );
+    expect(snap).not.toBeNull();
+    expect(snap!.greed_sum).toBe(180);
+    expect(snap!.fear_sum).toBe(180);
+    expect(snap!.score).toBe(50);
+
+    const freshTrends = scoreGoogleTrends(snap, nowUtc);
+    expect(freshTrends.status).toBe('live');
+
+    const staleTrends = scoreGoogleTrends(
+      { ...snap!, fetched_utc: '2026-12-18T03:00:00Z' },
+      nowUtc,
+    );
+    expect(staleTrends.status).toBe('stale');
+
+    const liveX = makePillar(40.0, 'live');
+    const droppedX = makePillar(null, 'dropped');
+    const droppedTrends = makePillar(null, 'dropped');
+
+    // 50/50 blend when both live
+    const blended = combineSocialIntentPillar(liveX, freshTrends, nowUtc);
+    expect(blended.status).toBe('live');
+    expect(blended.score).toBe(45);
+
+    // Explicit fallback when only Google Trends is live
+    const trendsOnly = combineSocialIntentPillar(droppedX, freshTrends, nowUtc);
+    expect(trendsOnly.status).toBe('live');
+    expect(trendsOnly.score).toBe(50);
+    expect(trendsOnly.note).toContain('X posts unavailable');
+
+    // Explicit fallback when only X is live
+    const xOnly = combineSocialIntentPillar(liveX, droppedTrends, nowUtc);
+    expect(xOnly.status).toBe('live');
+    expect(xOnly.score).toBe(40);
+    expect(xOnly.note).toContain('Google Trends unavailable');
 
     const uiSrc = fs.readFileSync(
       path.join(process.cwd(), 'src', 'components', 'sentiment', 'SentimentDashboard.tsx'),
@@ -532,6 +604,7 @@ describe('btc sentiment scoring engine (v3)', () => {
       'SUPABASE_SERVICE_ROLE_KEY',
       'CRON_SECRET',
       'SENTIMENT_INGEST_SECRET',
+      'SERPAPI_API_KEY',
     ]) {
       expect(uiSrc).not.toContain(forbidden);
     }

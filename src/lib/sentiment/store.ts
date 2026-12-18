@@ -4,6 +4,7 @@ import {
   FIXED_WEIGHTS,
   METHOD_VERSION,
   type EtfDailyRow,
+  type GoogleTrendsSnapshot,
   type PillarKey,
   type PillarReading,
   type SentimentApiResponse,
@@ -63,6 +64,57 @@ export async function logFetchStatus(entries: {
       message: e.message ?? null,
     })),
   );
+}
+
+/** Persists a sanitised Google Trends snapshot (no secrets) in server-only fetch log. */
+export async function saveGoogleTrendsSnapshot(snapshot: GoogleTrendsSnapshot): Promise<void> {
+  await logFetchStatus([
+    {
+      source: 'google_trends_snapshot',
+      ok: true,
+      httpStatus: 200,
+      message: JSON.stringify(snapshot),
+    },
+  ]);
+}
+
+/** Resolves newest cached Google Trends snapshot across fetch log and previous tick metadata. */
+export async function getLatestGoogleTrendsSnapshot(
+  prevTick?: SentimentTickRow | null,
+): Promise<GoogleTrendsSnapshot | null> {
+  const fromPrev =
+    ((prevTick?.x_pillar?.extra as { google_trends?: GoogleTrendsSnapshot } | undefined)?.google_trends ??
+      null);
+
+  let fromLog: GoogleTrendsSnapshot | null = null;
+  try {
+    const db = getSentimentAdminClient();
+    const { data } = await db
+      .from('btc_sentiment_fetch_log')
+      .select('message')
+      .eq('source', 'google_trends_snapshot')
+      .eq('ok', true)
+      .order('at_utc', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const msg = (data as { message?: string | null } | null)?.message;
+    if (msg) {
+      const parsed = JSON.parse(msg) as GoogleTrendsSnapshot;
+      if (parsed && typeof parsed.score === 'number' && Number.isFinite(parsed.score)) {
+        fromLog = parsed;
+      }
+    }
+  } catch {
+    fromLog = null;
+  }
+
+  if (fromLog && fromPrev) {
+    const logMs = Date.parse(fromLog.fetched_utc);
+    const prevMs = Date.parse(fromPrev.fetched_utc);
+    return Number.isFinite(prevMs) && (!Number.isFinite(logMs) || prevMs > logMs) ? fromPrev : fromLog;
+  }
+  return fromLog ?? fromPrev;
 }
 
 export async function getLatestStoredTick(): Promise<SentimentTickRow | null> {

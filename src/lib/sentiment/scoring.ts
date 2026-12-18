@@ -4,9 +4,11 @@ import {
   KALSHI_FRESHNESS_LIMIT_MS,
   OKX_INTEREST_BASELINE_ANNUAL_PCT,
   PM_FRESHNESS_LIMIT_MS,
+  TRENDS_FRESHNESS_LIMIT_MS,
   X_FRESHNESS_LIMIT_MS,
   type CompositeStatus,
   type EtfDailyRow,
+  type GoogleTrendsSnapshot,
   type KalshiCrossCheck,
   type PillarKey,
   type PillarReading,
@@ -14,7 +16,12 @@ import {
   type SentimentTickRow,
   type XHourlyBucket,
 } from './types';
-import { X_MIN_SAMPLE_24H } from './x-queries.v1';
+import {
+  GOOGLE_TRENDS_KEYWORDS_V1,
+  GOOGLE_TRENDS_VERSION,
+  X_MIN_SAMPLE_24H,
+  type GoogleTrendTermSpec,
+} from './x-queries.v1';
 
 export function clamp0100(n: number): number {
   if (!Number.isFinite(n)) return 0;
@@ -137,8 +144,281 @@ export function scoreXIntent(
     n_or_liquidity: n,
     note: isStale
       ? `Rolling 24h stale (>2h); N=${n}, ±${band95} pts (95% CI)`
-      : `Rolling 24h X intent; N=${n}, ±${band95} pts (95% CI)`,
+      : `Rolling 24h X posts; N=${n}, ±${band95} pts (95% CI)`,
     extra: { greed, fear, n, band95, buckets: valid.length },
+  };
+}
+
+export interface SerpApiGoogleTrendsResponse {
+  interest_over_time?: {
+    timeline_data?: {
+      timestamp?: string | number;
+      partial_data?: boolean;
+      values?: {
+        query?: string;
+        query_index?: number;
+        value?: string | number;
+        extracted_value?: number | null;
+      }[];
+    }[];
+  };
+}
+
+/**
+ * Parses SerpApi Google Trends TIMESERIES response (`date=now 1-d`) into a normalised 0-100 snapshot.
+ */
+export function parseSerpApiGoogleTrends(
+  payload: SerpApiGoogleTrendsResponse | null | undefined,
+  keywords: readonly GoogleTrendTermSpec[] = GOOGLE_TRENDS_KEYWORDS_V1,
+  nowUtc: Date = new Date(),
+  source = 'serpapi_google_trends',
+  sourceUrl = 'https://serpapi.com/search.json?engine=google_trends&data_type=TIMESERIES',
+): GoogleTrendsSnapshot | null {
+  const timeline = payload?.interest_over_time?.timeline_data;
+  if (!Array.isArray(timeline) || timeline.length === 0 || keywords.length === 0) {
+    return null;
+  }
+
+  const nowMs = nowUtc.getTime();
+  const cutoffMs = nowMs - 24 * 3600_000;
+  const maxAllowedMs = nowMs + 15 * 60_000;
+
+  const parsedPts = timeline
+    .map((pt) => {
+      const tsSec = Number(pt.timestamp);
+      const tsMs = Number.isFinite(tsSec) ? tsSec * 1000 : NaN;
+      return { pt, tsMs };
+    })
+    .filter(({ tsMs }) => Number.isFinite(tsMs) && tsMs > cutoffMs && tsMs <= maxAllowedMs)
+    .sort((a, b) => a.tsMs - b.tsMs);
+
+  if (parsedPts.length === 0) return null;
+
+  const completePts = parsedPts.filter(({ pt }) => !pt.partial_data);
+  const windowPts = completePts.length > 0 ? completePts : parsedPts;
+
+  const sums = keywords.map(() => 0);
+  for (const { pt } of windowPts) {
+    const vals = Array.isArray(pt.values) ? pt.values : [];
+    for (const v of vals) {
+      const rawQuery = typeof v.query === 'string' ? v.query.trim().toLowerCase() : '';
+      let idx = keywords.findIndex((k) => k.term.toLowerCase() === rawQuery);
+      if (idx === -1 && typeof v.query_index === 'number' && v.query_index >= 0 && v.query_index < keywords.length) {
+        idx = v.query_index;
+      }
+      if (idx === -1) continue;
+      const numeric =
+        typeof v.extracted_value === 'number' && Number.isFinite(v.extracted_value)
+          ? v.extracted_value
+          : Number(v.value);
+      if (Number.isFinite(numeric) && numeric > 0) {
+        sums[idx] += numeric;
+      }
+    }
+  }
+
+  let greedSum = 0;
+  let fearSum = 0;
+  const terms = keywords.map((spec, idx) => {
+    const sum = roundTo(sums[idx], 2);
+    if (spec.role === 'greed') greedSum += sum;
+    else fearSum += sum;
+    return { term: spec.term, role: spec.role, sum };
+  });
+
+  greedSum = roundTo(greedSum, 2);
+  fearSum = roundTo(fearSum, 2);
+  const total = greedSum + fearSum;
+  if (total <= 0) return null;
+
+  const latestTs = windowPts[windowPts.length - 1].tsMs;
+  const fetchedIso = nowUtc.toISOString();
+
+  return {
+    score: roundTo(clamp0100((100 * greedSum) / total), 2),
+    greed_sum: greedSum,
+    fear_sum: fearSum,
+    points: windowPts.length,
+    latest_point_utc: new Date(latestTs).toISOString(),
+    fetched_utc: fetchedIso,
+    query_version: GOOGLE_TRENDS_VERSION,
+    source,
+    source_url: sourceUrl,
+    terms,
+  };
+}
+
+/**
+ * Scores a stored Google Trends snapshot with 12h freshness checking.
+ */
+export function scoreGoogleTrends(
+  snapshot: GoogleTrendsSnapshot | null | undefined,
+  nowUtc: Date = new Date(),
+): PillarReading {
+  const fetchedIso = nowUtc.toISOString();
+  if (!snapshot || !Number.isFinite(snapshot.score)) {
+    return {
+      score: null,
+      status: 'dropped',
+      source_url: 'https://trends.google.com/',
+      source_time_utc: null,
+      fetched_utc: fetchedIso,
+      n_or_liquidity: 0,
+      note: 'No Google Trends snapshot in window',
+    };
+  }
+
+  const snapMs = Date.parse(snapshot.fetched_utc);
+  const isStale = !Number.isFinite(snapMs) || nowUtc.getTime() - snapMs > TRENDS_FRESHNESS_LIMIT_MS;
+  const score = roundTo(clamp0100(snapshot.score), 2);
+  const termSummary = snapshot.terms?.map((t) => `${t.term}:${Math.round(t.sum)}`).join(', ');
+
+  return {
+    score,
+    status: isStale ? 'stale' : 'live',
+    source_url: snapshot.source_url || 'https://trends.google.com/',
+    source_time_utc: snapshot.latest_point_utc ?? snapshot.fetched_utc,
+    fetched_utc: snapshot.fetched_utc,
+    n_or_liquidity: `${snapshot.points} pts`,
+    note: isStale
+      ? `Google Trends stale (>12h); ${termSummary || `score ${score}`}`
+      : `24h Google Trends (${termSummary || `${snapshot.greed_sum}/${snapshot.fear_sum}`})`,
+    extra: {
+      google_trends: snapshot,
+    },
+  };
+}
+
+/**
+ * Combines Pillar 1 sub-feeds (X posts + Google Trends) at 50/50 when both are live,
+ * with explicit visible fallback when only one sub-feed is live (no silent drops).
+ */
+export function combineSocialIntentPillar(
+  xSub: PillarReading,
+  trendsSub: PillarReading,
+  nowUtc: Date = new Date(),
+): PillarReading {
+  const fetchedIso = nowUtc.toISOString();
+  const xExtra = (xSub.extra ?? {}) as Record<string, unknown>;
+  const trendsExtra = (trendsSub.extra ?? {}) as Record<string, unknown>;
+  const trendsSnap = (trendsExtra.google_trends as GoogleTrendsSnapshot | undefined) ?? null;
+
+  const xLive = xSub.status === 'live' && xSub.score !== null && Number.isFinite(xSub.score);
+  const trendsLive =
+    trendsSub.status === 'live' && trendsSub.score !== null && Number.isFinite(trendsSub.score);
+
+  const pickLatestTime = (...isos: (string | null | undefined)[]): string | null => {
+    let bestMs = -Infinity;
+    let bestIso: string | null = null;
+    for (const iso of isos) {
+      if (!iso) continue;
+      const ms = Date.parse(iso);
+      if (Number.isFinite(ms) && ms > bestMs) {
+        bestMs = ms;
+        bestIso = iso;
+      }
+    }
+    return bestIso;
+  };
+
+  const baseExtra = {
+    x_score: xSub.score,
+    x_status: xSub.status,
+    x_note: xSub.note,
+    n: xExtra.n ?? null,
+    band95: xExtra.band95 ?? null,
+    trends_score: trendsSub.score,
+    trends_status: trendsSub.status,
+    trends_note: trendsSub.note,
+    google_trends: trendsSnap,
+  };
+
+  if (xLive && trendsLive) {
+    const score = roundTo((xSub.score! + trendsSub.score!) / 2, 2);
+    return {
+      score,
+      status: 'live',
+      source_url: xSub.source_url,
+      source_time_utc: pickLatestTime(xSub.source_time_utc, trendsSub.source_time_utc),
+      fetched_utc: fetchedIso,
+      n_or_liquidity: `X N=${xExtra.n ?? xSub.n_or_liquidity ?? 0} · GT ${trendsSub.n_or_liquidity ?? 'live'}`,
+      note: `50/50 blend: X posts ${xSub.score!.toFixed(1)} (N=${xExtra.n ?? xSub.n_or_liquidity}) + Google Trends ${trendsSub.score!.toFixed(1)}`,
+      extra: {
+        mode: 'blend_50_50',
+        ...baseExtra,
+      },
+    };
+  }
+
+  if (trendsLive) {
+    const score = roundTo(trendsSub.score!, 2);
+    return {
+      score,
+      status: 'live',
+      source_url: trendsSub.source_url,
+      source_time_utc: trendsSub.source_time_utc,
+      fetched_utc: fetchedIso,
+      n_or_liquidity: `GT ${trendsSub.n_or_liquidity ?? 'live'}`,
+      note: `Google Trends only (${score.toFixed(1)}; ${trendsSub.note}) · X posts unavailable (${xSub.note})`,
+      extra: {
+        mode: 'trends_only_fallback',
+        ...baseExtra,
+      },
+    };
+  }
+
+  if (xLive) {
+    const score = roundTo(xSub.score!, 2);
+    return {
+      score,
+      status: 'live',
+      source_url: xSub.source_url,
+      source_time_utc: xSub.source_time_utc,
+      fetched_utc: fetchedIso,
+      n_or_liquidity: `X N=${xExtra.n ?? xSub.n_or_liquidity ?? 0}`,
+      note: `X posts only (${score.toFixed(1)}, N=${xExtra.n ?? xSub.n_or_liquidity}) · Google Trends unavailable (${trendsSub.note})`,
+      extra: {
+        mode: 'x_only_fallback',
+        ...baseExtra,
+      },
+    };
+  }
+
+  // Neither is live — report stale if either carries a stale score, otherwise dropped
+  const xHasScore = xSub.score !== null && Number.isFinite(xSub.score);
+  const tHasScore = trendsSub.score !== null && Number.isFinite(trendsSub.score);
+  if (xHasScore || tHasScore) {
+    const staleScore =
+      xHasScore && tHasScore
+        ? roundTo((xSub.score! + trendsSub.score!) / 2, 2)
+        : roundTo((xHasScore ? xSub.score! : trendsSub.score!), 2);
+    return {
+      score: staleScore,
+      status: 'stale',
+      source_url: xHasScore ? xSub.source_url : trendsSub.source_url,
+      source_time_utc: pickLatestTime(xSub.source_time_utc, trendsSub.source_time_utc),
+      fetched_utc: fetchedIso,
+      n_or_liquidity: null,
+      note: `Stale X posts (${xSub.note}) + Google Trends (${trendsSub.note})`,
+      extra: {
+        mode: 'stale',
+        ...baseExtra,
+      },
+    };
+  }
+
+  return {
+    score: null,
+    status: 'dropped',
+    source_url: xSub.source_url || trendsSub.source_url,
+    source_time_utc: null,
+    fetched_utc: fetchedIso,
+    n_or_liquidity: null,
+    note: `X posts (${xSub.note}) and Google Trends (${trendsSub.note}) unavailable`,
+    extra: {
+      mode: 'unavailable',
+      ...baseExtra,
+    },
   };
 }
 

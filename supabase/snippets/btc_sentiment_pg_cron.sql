@@ -7,7 +7,7 @@
 --   2. Store CRON_SECRET in Supabase Vault or replace <YOUR_CRON_SECRET> below.
 --   3. Replace <YOUR_SITE_URL> (e.g. https://www.ursadefi.com).
 --
--- Run 15-minute core index refresh (Derivatives, Polymarket, Kalshi cross-check, Farside ETF):
+-- Run 15-minute core index refresh (Derivatives, Polymarket, Kalshi cross-check, Farside ETF, and 4h auto-refreshed Google Trends):
 select cron.schedule(
   'ursadefi_btc_sentiment_core_15m',
   '*/15 * * * *',
@@ -22,10 +22,10 @@ select cron.schedule(
   $$
 );
 
--- Run hourly X/Twitter search ingest at minute :05 UTC:
+-- Run every-2h X posts recent-counts ingest at minute :05 UTC (24 calls/day across 2 queries):
 select cron.schedule(
   'ursadefi_btc_sentiment_x_hourly',
-  '5 * * * *',
+  '5 */2 * * *',
   $$
   select net.http_get(
     url := '<YOUR_SITE_URL>/api/cron/btc-sentiment-x',

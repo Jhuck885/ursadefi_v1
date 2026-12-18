@@ -15,6 +15,7 @@ export const FIXED_WEIGHTS: Record<PillarKey, number> = {
 } as const;
 
 export const X_FRESHNESS_LIMIT_MS = 2 * 3600_000;
+export const TRENDS_FRESHNESS_LIMIT_MS = 12 * 3600_000;
 export const DERIV_FRESHNESS_LIMIT_MS = 30 * 60_000;
 export const PM_FRESHNESS_LIMIT_MS = 30 * 60_000;
 export const KALSHI_FRESHNESS_LIMIT_MS = 30 * 60_000;
@@ -86,6 +87,25 @@ export interface XHourlyBucket {
   grok_btc_total?: number | null;
   query_version?: string;
   source?: string;
+}
+
+export interface GoogleTrendTermStat {
+  term: string;
+  role: 'greed' | 'fear';
+  sum: number;
+}
+
+export interface GoogleTrendsSnapshot {
+  score: number;
+  greed_sum: number;
+  fear_sum: number;
+  points: number;
+  latest_point_utc: string | null;
+  fetched_utc: string;
+  query_version: string;
+  source: string;
+  source_url: string;
+  terms: GoogleTrendTermStat[];
 }
 
 export interface EtfDailyRow {

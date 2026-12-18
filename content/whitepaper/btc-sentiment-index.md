@@ -212,16 +212,15 @@ Fewer than 3 live -> composite_status = 'unavailable', composite = null.
 Kalshi cross-check weight = 0% (display badge only, never scored).
 ```
 
-### 5.1 Pillar 1 — X BTC intent (keywords + @grok), 30%
+### 5.1 Pillar 1 — Social & search intent (X posts + Google Trends), 30%
 
 ```text
-X = 100 * G / (G + F)
-G, F = greed-intent and fear-intent counts over trailing 24 completed UTC hours
-95% band = ±100 * 1.96 * sqrt(p * (1 - p) / N), p = G / (G + F), N = G + F
-If N < 200 -> status = 'dropped' ("low sample"); newest bucket > 2h old -> 'stale'
+X_posts = 100 * G / (G + F)                      [trailing 24 completed UTC hours, N >= 200, <= 2h fresh]
+GTrends = 100 * BullSum / (BullSum + BearSum)    [comparative 24h "now 1-d" Google Trends, <= 12h fresh]
+Pillar 1 = (X_posts + GTrends) / 2               [50/50 when both live; explicit single-feed fallback if one offline]
 ```
 
-Queries live in versioned configuration (`src/lib/sentiment/x-queries.v1.ts`), removing noisy terms (`"how to buy"`, `"btc 100k"`, `"btc 80k"`, `"bitcoin 100k"`) and excluding posts containing both buy and sell intent. Counts arrive hourly via `/api/cron/btc-sentiment-x` or secured push to `/api/ingest/btc-sentiment-x` (5 queries/hr, ~120 calls/day).
+In live operation after publication, Pillar 1 dropped the `@grok` query subset (`x-posts-v2`, 2 X queries per run covering `greed_core` and `fear_core`, ~48 calls/day hourly or ~24 calls/day at 2h intervals) and blended it 50/50 with comparative Google Trends keyword interest (`gtrends-v1`: `"buy bitcoin"`, `"bitcoin bull"` vs `"sell bitcoin"`, `"bitcoin crash"`, refreshed every 4h via SerpApi or `/api/ingest/btc-sentiment-trends`). Noisy prototype terms (`"how to buy"`, `"btc 100k"`, `"btc 80k"`, `"bitcoin 100k"`) remain excluded. When only one sub-feed is live, Pillar 1 scores from the live half and labels the offline sub-feed explicitly on the dashboard and in tick metadata.
 
 ### 5.2 Pillar 2 — US spot ETF flows, 25%
 
@@ -285,6 +284,7 @@ Exhibit 9: Authoritative data sources and classification
 | Prediction odds (scored) | Polymarket Gamma API (international markets) | Prediction venue (crypto-settled) |
 | Prediction odds (0% cross-check) | Kalshi public API v2 (`api.elections.kalshi.com`) | CFTC-designated US exchange |
 | X intent | X API v2 post counts (`btc_sentiment_x_hourly`) | Social platform |
+| Google search intent | Google Trends (`now 1-d` comparative series via SerpApi / push) | Search interest |
 | Reference benchmark | Alternative.me Fear & Greed API | Non-primary, proprietary |
 Source: UrsaDeFi rev3 specification §5.6 (2026-12-17).
 

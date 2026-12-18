@@ -8,6 +8,7 @@ import {
 } from '@/lib/sentiment/scoring';
 import type {
   CompositeStatus,
+  GoogleTrendsSnapshot,
   PillarKey,
   PillarReading,
   PillarStatus,
@@ -18,7 +19,12 @@ import type {
   XCheckStatus,
 } from '@/lib/sentiment/types';
 import { FIXED_WEIGHTS } from '@/lib/sentiment/types';
-import { X_QUERIES_V1, X_QUERY_VERSION } from '@/lib/sentiment/x-queries.v1';
+import {
+  GOOGLE_TRENDS_KEYWORDS_V1,
+  GOOGLE_TRENDS_VERSION,
+  X_QUERIES_V1,
+  X_QUERY_VERSION,
+} from '@/lib/sentiment/x-queries.v1';
 
 function toFiniteNum(v: unknown): number | null {
   if (v === null || v === undefined || v === '') return null;
@@ -27,7 +33,7 @@ function toFiniteNum(v: unknown): number | null {
 }
 
 const PILLAR_META: { key: PillarKey; shortLabel: string; title: string; weight: number }[] = [
-  { key: 'x', shortLabel: 'X', title: 'X BTC intent (keywords + @grok)', weight: FIXED_WEIGHTS.x },
+  { key: 'x', shortLabel: 'X+GT', title: 'Social & search intent (X posts + Google Trends)', weight: FIXED_WEIGHTS.x },
   { key: 'etf', shortLabel: 'ETF', title: 'US spot ETF flows', weight: FIXED_WEIGHTS.etf },
   { key: 'deriv', shortLabel: 'Deriv', title: 'Derivatives positioning', weight: FIXED_WEIGHTS.deriv },
   { key: 'pm', shortLabel: 'PM', title: 'Prediction markets: Polymarket', weight: FIXED_WEIGHTS.pm },
@@ -50,7 +56,8 @@ const SOURCES_LIST = [
   { data: 'Risk-free rate (SOFR)', source: 'Federal Reserve Bank of New York', url: 'https://markets.newyorkfed.org/api/rates/secured/sofr/last/1.json', type: 'Primary, official' },
   { data: 'Prediction odds (scored 20%)', source: "Polymarket's international markets (Gamma API)", url: 'https://polymarket.com/', type: 'Crypto-settled prediction market' },
   { data: 'Downside cross-check (0% weight)', source: 'KalshiEX LLC (CFTC-designated, PR 8302-20)', url: 'https://kalshi.com/', type: 'CFTC-designated US exchange' },
-  { data: 'X intent counts', source: 'X API v2 recent counts', url: 'https://x.com/', type: 'Social platform' },
+  { data: 'X intent counts (15% sub-feed)', source: 'X API v2 recent counts (posts only)', url: 'https://x.com/', type: 'Social platform' },
+  { data: 'Search intent (15% sub-feed)', source: 'Google Trends comparative timeseries', url: 'https://trends.google.com/', type: 'Search interest benchmark' },
   { data: 'Reference benchmark', source: 'Alternative.me Crypto Fear & Greed Index', url: 'https://alternative.me/crypto/fear-and-greed-index/', type: 'Non-primary, proprietary' },
 ];
 
@@ -179,7 +186,7 @@ function TrendChart({
                   : 'border-[var(--border-color)] text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]'
               }`}
             >
-              {p.key.toUpperCase()} ({p.weight}%)
+              {p.shortLabel} ({p.weight}%)
             </button>
           ))}
         </div>
@@ -1161,7 +1168,7 @@ export default function SentimentDashboard({
                   <StatusBadge status={p?.status ?? 'dropped'} />
                 </div>
 
-                <div className="flex items-baseline gap-3">
+                <div className="flex flex-wrap items-baseline gap-3">
                   <span className="text-3xl font-bold font-mono text-[var(--brand-primary)]">
                     {p?.score != null ? Number(p.score).toFixed(1) : '—'}
                   </span>
@@ -1176,6 +1183,34 @@ export default function SentimentDashboard({
                     </span>
                   )}
                 </div>
+
+                {meta.key === 'x' && (extra.x_status != null || extra.trends_status != null) && (
+                  <div className="flex flex-wrap gap-1.5 text-[11px] font-mono">
+                    <span className="px-2 py-0.5 rounded border border-[var(--border-color)] bg-[var(--bg-tertiary)] text-[var(--text-secondary)]">
+                      X posts:{' '}
+                      {extra.x_score != null ? `${Number(extra.x_score).toFixed(1)} (${String(extra.x_status)})` : String(extra.x_status ?? 'offline')}
+                    </span>
+                    <span className="px-2 py-0.5 rounded border border-[var(--border-color)] bg-[var(--bg-tertiary)] text-[var(--text-secondary)]">
+                      Google Trends:{' '}
+                      {extra.trends_score != null
+                        ? `${Number(extra.trends_score).toFixed(1)} (${String(extra.trends_status)})`
+                        : String(extra.trends_status ?? 'offline')}
+                    </span>
+                  </div>
+                )}
+
+                {meta.key === 'x' && (extra.google_trends as GoogleTrendsSnapshot | undefined)?.terms?.length ? (
+                  <div className="flex flex-wrap gap-1.5 text-[10.5px] font-mono text-[var(--text-muted)]">
+                    {(extra.google_trends as GoogleTrendsSnapshot).terms.map((t) => (
+                      <span
+                        key={t.term}
+                        className="px-1.5 py-0.5 rounded bg-[var(--bg-secondary)] border border-[var(--border-color)]"
+                      >
+                        {t.term} ({t.role === 'greed' ? '+' : '-'}): {Math.round(t.sum)}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
 
                 <div className="text-xs text-[var(--text-secondary)] space-y-1">
                   <p>
@@ -1212,10 +1247,12 @@ export default function SentimentDashboard({
 
           <div className="space-y-2 text-[var(--text-secondary)]">
             <p>
-              <strong>Composite &amp; Pillar 4 (rev3):</strong> Weights are fixed at 30% X intent, 25% US spot ETF flows, 25%
-              derivatives (7d settled multi-venue funding + constant-90d basis vs NY Fed SOFR), and 20% prediction markets
-              (Polymarket&apos;s international monthly touch ladder using log-symmetric targets from Binance BTC/USDT with
-              driftless neutral correction <code className="px-1 rounded bg-[var(--bg-tertiary)]">1/(1+e^k)</code>).
+              <strong>Composite &amp; Pillar 1 / Pillar 4:</strong> Weights are fixed at 30% social &amp; search intent
+              (50/50 blend of X buy/sell posts + comparative 24h Google Trends keywords, with explicitly disclosed
+              single-feed fallback if one sub-feed is offline), 25% US spot ETF flows, 25% derivatives (7d settled
+              multi-venue funding + constant-90d basis vs NY Fed SOFR), and 20% prediction markets (Polymarket&apos;s
+              international monthly touch ladder using log-symmetric targets from Binance BTC/USDT with driftless
+              neutral correction <code className="px-1 rounded bg-[var(--bg-tertiary)]">1/(1+e^k)</code>).
             </p>
             <p>
               <strong>rev2 → rev3 audit change:</strong> A 60/40 Polymarket/Kalshi race-contract blend tested in rev2 was
@@ -1241,6 +1278,30 @@ export default function SentimentDashboard({
                       <td className="py-1.5 pr-3 font-mono">{q.id}</td>
                       <td className="py-1.5 pr-3">{q.role}</td>
                       <td className="py-1.5 font-mono text-[11px] break-all text-[var(--text-muted)]">{q.query}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <h3 className="font-semibold mb-2">Published Google Trends Keywords ({GOOGLE_TRENDS_VERSION})</h3>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[var(--border-color)] text-[var(--text-muted)]">
+                    <th className="py-1.5 pr-3">Keyword</th>
+                    <th className="py-1.5 pr-3">Role</th>
+                    <th className="py-1.5">Purpose</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {GOOGLE_TRENDS_KEYWORDS_V1.map((k) => (
+                    <tr key={k.term} className="border-b border-[var(--border-color)]">
+                      <td className="py-1.5 pr-3 font-mono">{k.term}</td>
+                      <td className="py-1.5 pr-3">{k.role}</td>
+                      <td className="py-1.5 text-[var(--text-muted)]">{k.label}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1292,7 +1353,7 @@ export default function SentimentDashboard({
         <p>
           Sources: Coinbase BTC-USD · Binance BTC/USDT (data-api.binance.vision) · Farside Investors (non-primary) · OKX,
           Deribit, Kraken Futures · NY Fed SOFR · Polymarket Gamma API (Polymarket&apos;s international markets) · Kalshi
-          public API v2 (0% cross-check) · X API v2 · Alternative.me (reference).
+          public API v2 (0% cross-check) · X API v2 (posts) + Google Trends · Alternative.me (reference).
         </p>
       </footer>
     </div>
