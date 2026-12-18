@@ -1,23 +1,23 @@
 # UrsaDeFi Real-Time Bitcoin Sentiment Index — White Paper
 
-A four-pillar, real-money and live-intent sentiment index for Bitcoin, designed to run as a live trend on ursadefi.com. Structurally sharper inputs than Alternative.me's Crypto Fear & Greed Index; predictive value not yet proven.
+A four-pillar, real-money and live-intent sentiment index for Bitcoin running live at https://www.ursadefi.com/btc-sentiment. Structurally sharper inputs than Alternative.me's Crypto Fear & Greed Index; predictive value not yet proven.
 
-**White paper. Revision 3. December 17, 2026.**
+**White paper. Revision 4. December 18, 2026.**
 **Author:** VERT
 
 ## Key takeaways
 
-- **Structurally sharper inputs, not yet proven predictive.** The UrsaDeFi composite replaces backward-looking price math (50% of Alternative.me) and a paused survey (15%) with live, mostly real-money signals and X buyer/seller intent. Predictive superiority can only be judged after 30–90+ days of logged history.
-- **Four fixed-weight pillars, decomposed in public.** Weights are fixed at X BTC intent (30%), US spot ETF flows (25%), derivatives positioning (25%), and prediction-market touch odds from Polymarket's international markets (20%), each published with raw inputs, timestamps, and freshness status.
-- **Live rev3 benchmark: 36.0 vs Alternative.me 8.** At 2:58 PM CT on December 17, 2026 (Coinbase BTC-USD $46,052.10; Binance BTC/USDT $46,095.36), ETF outflows pulled the ETF pillar down to 10.6 while X intent (46.0), derivatives (41.0), and neutral-corrected Polymarket (46.4) sat closer to neutral.
-- **Kalshi is a read-only CFTC cross-check (0% weight).** Kalshi (`KXBTCMINY-27JAN01-40000.00`, mid 30.5%) is displayed side by side against Polymarket's matching "dip to $40,000 in December?" contract (mid 31.9%, divergence -1.4 pp, aligned), never scored into Pillar 4 or the composite.
-- **No silent re-weighting and no premature labels.** Composite reads "unavailable" if fewer than 3 pillars are live, "degraded" if 3 are live, and omits Fear/Greed word labels until 30+ days of composite history are logged.
+- **Structurally sharper inputs, not yet proven predictive.** The UrsaDeFi composite replaces backward-looking price math (50% of Alternative.me) and a paused survey (15%) with live, mostly real-money signals and forward-looking search/social intent. Predictive superiority can only be judged after 30–90+ days of logged history.
+- **Four fixed-weight pillars, decomposed in public.** Weights are fixed at Social & search intent (`30%`: X buy/sell posts + 7d self-normalised Google Trends), US spot ETF flows (`25%`), derivatives positioning (`25%`), and prediction-market touch odds from Polymarket's international markets (`20%`), each published with raw inputs, timestamps, and freshness status at [www.ursadefi.com/btc-sentiment](https://www.ursadefi.com/btc-sentiment).
+- **Live rev4 production reading (Dec 18, 2026, 12:08 PM CT): `28.3` vs Alternative.me `10`.** With Coinbase BTC-USD at `$45,701.74` (Binance BTC/USDT `$45,749.29`), ETF outflows pulled the ETF pillar down to `9.8` (`-$1,112.2M` 5d flow), derivatives stood at `24.2`, Google Trends 7d surge fallback scored `36.9` (`buy bitcoin -23% vs 7d` vs `sell bitcoin -16% vs 7d`), and neutral-corrected Polymarket scored `43.6`. Historical Day-1 `rev3` prototype (`2026-12-17`) read `36.0` vs Alternative.me `8`.
+- **Kalshi is a read-only CFTC cross-check (`0%` weight).** A visual downside-odds chart compares Kalshi (`KXBTCMINY-27JAN01-40000.00`, mid `32.5%`) against Polymarket's matching "dip to $40,000 in December?" contract (mid `29.8%`, divergence `+2.7 pp`, `aligned`), alongside a `±5.0 pp` divergence meter and tick history, never scored into Pillar 4 or the composite.
+- **No silent re-weighting and no premature labels.** Composite reads `unavailable` if fewer than 3 pillars are live, `degraded` if 3 are live, omits Fear/Greed word labels until 30+ days of composite history are logged, and discloses single-feed fallback explicitly whenever X counts or Google Trends is offline.
 
 ## About this paper
 
-This research note documents the rev3 specification, live benchmark snapshot, and red-team audit trail of the **UrsaDeFi Real-Time Bitcoin Sentiment Index** — an experimental Bitcoin Fear & Greed indicator built for [ursadefi.com/btc-sentiment](/btc-sentiment). Every figure from the December 17, 2026 prototype snapshot was independently checked against public exchange, Federal Reserve, Farside, Polymarket, Kalshi, and X API sources.
+This research note documents the live `rev4` production methodology, live December 18, 2026 reading, and red-team audit trail of the **UrsaDeFi Real-Time Bitcoin Sentiment Index** — an experimental Bitcoin Fear & Greed indicator live at [www.ursadefi.com/btc-sentiment](https://www.ursadefi.com/btc-sentiment), with methodology published at [www.ursadefi.com/whitepaper/btc-sentiment-index](https://www.ursadefi.com/whitepaper/btc-sentiment-index). All figures are verified directly against live exchange, Federal Reserve, Farside, Polymarket, Kalshi, Alternative.me, and Google Trends (SerpApi) feeds.
 
-This is an assessment of indicator construction, not a forecast and not financial advice. The weights (30/25/25/20) and scaling constants are judgment calls awaiting live 30-day and 90-day public grading.
+This is an assessment of indicator construction, not a forecast and not financial advice. The weights (`30/25/25/20`) and scaling constants are judgment calls awaiting live 30-day and 90-day public grading.
 
 ## Contents
 
@@ -31,185 +31,180 @@ Exhibit 1: Core terms used across the index methodology and live dashboard
 | Fear & Greed Index (Crypto) | A 0–100 score published by Alternative.me that tries to summarise whether the Bitcoin market is fearful (low) or greedy (high). Used here only as a reference line. |
 | Alternative.me | The third-party website that publishes the Crypto Fear & Greed Index. Its method is proprietary; it is a non-primary reference source, not an exchange or government feed. |
 | UrsaDeFi index / composite | The 0–100 score described in this paper: a weighted average of four pillars (weights 30% / 25% / 25% / 20%). 0 = most fearful, 100 = most greedy. |
-| Pillar | One of the four scored inputs: X BTC intent, US spot ETF flows, derivatives positioning, and prediction-market odds from Polymarket's international markets. |
-| Farside ETF flows | Daily net money flowing into or out of the US spot Bitcoin ETFs, as compiled by Farside Investors (farside.co.uk) from the ETF issuers' own published data. Farside is an aggregator, so it is a non-primary source. |
+| Pillar | One of the four scored inputs: Social & search intent (X posts + Google Trends), US spot ETF flows, derivatives positioning, and prediction-market odds from Polymarket's international markets. |
+| Farside ETF flows | Daily net money flowing into or out of the US spot Bitcoin ETFs, as compiled by Farside Investors (`farside.co.uk/btc/`) from the ETF issuers' own published data. Farside is an aggregator, so it is a non-primary source. |
 | Spot ETF | An exchange-traded fund that holds actual Bitcoin. Net inflows mean buyers are adding exposure through regulated funds; net outflows mean the reverse. |
 | Perpetual funding rate | A periodic payment between traders holding perpetual futures (futures with no expiry). When positive, longs pay shorts, a sign of bullish leverage demand; when negative, shorts pay longs. |
 | Perpetual futures (perp) | A futures contract with no expiry date whose price is kept near spot by the funding payments. |
 | Futures basis | How much more (or less) a dated futures contract costs than the spot price, converted to a yearly percentage: `(future / index - 1) * 365 / days_to_expiry`. |
 | Constant-90-day basis | A basis measured at a fixed 90-day maturity by interpolating between the two futures expiries that bracket 90 days, so the reading does not jump when one contract rolls. |
-| SOFR | Secured Overnight Financing Rate: the New York Fed's main US-dollar overnight interest rate (4.18% for 2026-12-16). Used as the neutral futures basis. |
+| SOFR | Secured Overnight Financing Rate: the New York Fed's main US-dollar overnight interest rate (`4.17%` live on 2026-12-18). Used as the neutral futures basis. |
 | Polymarket's international markets | The crypto-settled prediction markets run by Polymarket (separate from CFTC-designated QCX LLC d/b/a Polymarket US, designated 2025-07-09 under CFTC filing 49571). |
 | Polymarket log-symmetric touch odds | The probability that Bitcoin touches `S * e^+k` vs `S * e^-k` before month end (with `k in {0.10, 0.20}`). |
-| Driftless neutral | The up-vs-down touch share expected if Bitcoin has zero drift: `100 / (1 + e^k)`, which equals 47.50 at `k=0.10` and 45.02 at `k=0.20` (average 46.26). |
+| Driftless neutral | The up-vs-down touch share expected if Bitcoin has zero drift: `100 / (1 + e^k)`, which equals `47.50` at `k=0.10` and `45.02` at `k=0.20` (average `46.26`). |
 | Neutral correction | Shifting raw touch share so zero-drift reads 50: `score = clamp(100 * share - 100 * neutral + 50, 0, 100)`. |
-| Kalshi | A CFTC-designated US prediction-market exchange (KalshiEX LLC, CFTC press release 8302-20). In rev3 shown only as a read-only 0%-weight cross-check. |
-| Divergence (pp) | Gap between Kalshi and Polymarket downside probabilities in percentage points: `round((kalshi_mid - pm_mid) * 100, 1)`. Up to 5 pp is labelled aligned; above 5 pp is divergent. |
-| BRTI proxy | CF Benchmarks Bitcoin Real-Time Index settles Kalshi contracts and has no free public API, so Coinbase BTC-USD is shown beside the cross-check badge. |
+| Kalshi | A CFTC-designated US prediction-market exchange (KalshiEX LLC, CFTC press release 8302-20). Shown strictly as a read-only `0%`-weight cross-check chart. |
+| Divergence (pp) | Gap between Kalshi and Polymarket downside probabilities in percentage points: `round((kalshi_mid - pm_mid) * 100, 1)`. Up to `±5.0 pp` is labelled aligned; above `±5.0 pp` is divergent. |
+| BRTI proxy | CF Benchmarks Bitcoin Real-Time Index settles Kalshi contracts and has no free public API, so Coinbase `BTC-USD` is fetched back-to-back and displayed alongside the cross-check chart. |
 | Rolling 24h window | Count of X posts over the trailing 24 completed UTC hours, avoiding midnight UTC resets. |
-| Z-score & tanh scaling | `z = (F5 - mean_60d) / stdev_60d`, mapped smoothly into 0–100 via `50 + 50 * tanh(x / s)`. |
-| Stale / dropped | Stale = older than freshness limit; dropped = missing or below sample floor. Both are displayed visibly. |
-Source: UrsaDeFi Sentiment Index specification rev3 (2026-12-17).
+| Google Trends 7d surge | Comparing a keyword group's trailing 24h search interest against its own prior 6-day hourly baseline in two independent requests (`bull` vs `bear`), removing structural baseline volume skew (`"buy bitcoin"` vs `"sell bitcoin"`). |
+| Z-score & tanh scaling | `z = (F5 - mean_60d) / stdev_60d`, mapped smoothly into `0–100` via `50 + 50 * tanh(x / s)`. |
+| Stale / dropped | `Stale` = older than freshness limit; `dropped` = missing or below sample floor. Both are displayed visibly. |
+Source: UrsaDeFi Sentiment Index specification `rev4` (2026-12-18).
 
 ## 2. Executive Summary and Honest Thesis
 
-> **Takeaway.** The UrsaDeFi index is structurally sharper than Alternative.me's Crypto Fear & Greed Index: it replaces lagging price-derived inputs with live, mostly real-money signals and shows each input separately. **It is not yet proven to predict better.** Predictive superiority can only be judged after 30–90+ days of live history are logged and graded in public.
+> **Takeaway.** The UrsaDeFi index is structurally sharper than Alternative.me's Crypto Fear & Greed Index: it replaces lagging price-derived inputs with live, mostly real-money signals and decomposes every input publicly at https://www.ursadefi.com/btc-sentiment. **It is not yet proven to predict better.** Live tracking began on December 17–18, 2026; predictive superiority can only be judged after 30–90+ days of logged history are graded in public.
 
-In `rev3`, Pillar 4 is Polymarket's international monthly touch ladder only, with the driftless neutral correction applied in both the prototype and production specification. Kalshi serves solely as a read-only CFTC-regulated cross-check badge with 0% weight. The `rev3` prototype composite at 2:58 PM CT on December 17, 2026 is **36.0** against Alternative.me's **8**.
+In `rev4`, all four pillars are live in production on [www.ursadefi.com/btc-sentiment](https://www.ursadefi.com/btc-sentiment). Pillar 1 combines X buy/sell keyword counts (`x-posts-v2`, dropping noisy `@grok` queries) with a self-normalised 7-day Google Trends surge score (`gtrends-v2`) and discloses single-feed fallback cleanly whenever only one sub-feed is active. Pillar 4 uses Polymarket's international monthly touch ladder only, with driftless neutral correction and live Binance `BTC/USDT` anchoring. Kalshi serves solely as a visual read-only CFTC cross-check chart at `0%` weight. At `12:08 PM CT` on December 18, 2026, the live `rev4` composite reads **`28.3`** against Alternative.me's **`10`**.
 
 ### 2.1 What Alternative.me's index is built from
 
 Exhibit 2: Alternative.me Crypto Fear & Greed Index component weights
 | Input | Weight | Nature |
-| --- | --- | --- |
+| --- | ---: | --- |
 | Volatility (vs 30/90-day averages) | 25% | Backward-looking price math |
 | Market momentum / volume (vs 30/90-day averages) | 25% | Backward-looking price and volume math |
 | Social media | 15% | Sentiment |
 | Surveys | 15% | Currently paused, per Alternative.me |
 | Bitcoin dominance | 10% | Market-structure proxy |
 | Google Trends | 10% | Search interest |
-Source: Alternative.me methodology page (alternative.me/crypto/fear-and-greed-index, read 2026-12-17).
+Source: Alternative.me methodology page (`alternative.me/crypto/fear-and-greed-index`, verified 2026-12-17).
 
-Half of Alternative.me's published index is backward-looking volatility and momentum, and 15% is a paused survey. That helps explain why it stayed pinned between 5 and 8 from 2026-12-09 to 2026-12-17: it largely reports selloffs that already happened.
+Half of Alternative.me's published index is backward-looking volatility and momentum, and 15% is a paused survey. That explains why it stayed pinned between `5` and `10` through mid-December 2026: it largely reports selloffs that already happened.
 
 ### 2.2 What the UrsaDeFi index does differently
 
-- **Real money, not just price history.** ETF flows (institutional fund money), perpetual funding and futures basis (leveraged traders' positioning), and prediction-market odds (Polymarket's international markets) reflect forward-looking positioning.
-- **Live intent.** X BTC intent counts public posts with buy-type vs sell-type wording (including posts asking `@grok`) over a rolling 24-hour UTC window, updated hourly.
-- **Transparent decomposition.** Every pillar publishes raw inputs, source, timestamp, and freshness status so readers can see *who* is fearful or greedy instead of staring at a single opaque score.
-- **Independent cross-check.** A Kalshi CFTC-regulated downside contract is shown alongside the matching Polymarket international downside contract at 0% weight so readers can inspect venue agreement without importing thin-book noise into the index.
-- **Real-time running trend.** Recomputed every 15 minutes server-side and logged hourly in UTC so the track record builds openly.
+- **Real money, not just price history.** ETF flows (institutional fund flows), perpetual funding and constant-90-day futures basis vs. SOFR (leveraged traders' positioning), and prediction-market odds (Polymarket's international markets) reflect forward-looking positioning.
+- **Live & bias-corrected intent.** Pillar 1 tracks public X buy vs. sell post counts over a rolling 24h UTC window (`x-posts-v2`) blended 50/50 with self-normalised 7-day Google Trends search surges (`gtrends-v2`, separating bull vs. bear terms so high baseline `"buy bitcoin"` volume does not distort the signal).
+- **Transparent decomposition.** Every pillar publishes raw inputs, sub-scores, timestamp, and freshness status so readers can see *who* is fearful or greedy instead of staring at a single opaque score.
+- **Visual CFTC cross-check.** A Kalshi CFTC-regulated downside contract is charted side by side against the matching Polymarket international downside contract (with bid–ask spreads, a `±5.0 pp` divergence meter, and tick history) at `0%` weight.
+- **Real-time running trend.** Scored server-side in UTC on Supabase (`0014_btc_sentiment.sql`) and displayed in US Central Time (`CT`) so the public track record builds openly.
 
 ### 2.3 What is not claimed
 
 - No claim that the index leads price turns better than Alternative.me; that requires 30–90+ days of logged data across real market turns.
 - Weights (`30/25/25/20`) and scaling constants are judgment calls, not backtested or calibrated.
-- Scores are not comparable one-for-one with Alternative.me: `36.0` (`rev3`) and `8` sit on separate, uncalibrated scales.
+- Scores are not comparable one-for-one with Alternative.me: `28.3` (`rev4`) and `10` sit on separate, uncalibrated scales.
 - No Fear/Greed word labels are shown until 30+ days of history are logged and cut-offs are calibrated from the empirical distribution.
 - No claim that Kalshi's traders are an independent pool from Polymarket's; trader overlap between venues is unconfirmed.
 
 **Confidence.** Structural advantage: about 75% (design reasoning, not a measured result). Predictive advantage: not assessable yet.
 
-### 2.4 Red-team audit trail (rev1 to rev2 to rev3)
+### 2.4 Audit and production changelog (rev1 to rev4)
 
-Exhibit 3: Audit progression from rev1 prototype to rev3 specification
-| Revision | What changed | Independent review and outcome |
+Exhibit 3: Audit progression from rev1 prototype to rev4 live production
+| Revision | What changed | Outcome and verification |
 | --- | --- | --- |
-| rev1 (2:01 PM CT) | Four pillars; Pillar 4 Polymarket scored without neutral correction in prototype (43.1). Composite 35.6. | SuperGrok review (2:00–2:15 PM CT): NOT CLEAR due to live-running flaws (partial-day X window, strike anchor, silent re-weighting, freshness flags). Issued M1–M9 and S1–S8. |
-| rev2 (2:39 PM CT) | At VERT's request, tested 60/40 blend of Polymarket (42.5) + Kalshi race contract `KXBTC40VS50` (43.1). Composite 35.3. | SuperGrok review (2:45–3:00 PM CT): NOT CLEAR; 60/40 blend rejected due to thin Kalshi race book (~$620 asks vs $61k–$128k on Polymarket), high sensitivity (+4.5 pts per 1% BTC move), 4/5 rapid bracket resolutions with ~25h gaps, and a +24.2-pt fallback cliff. Issued K1–K5. |
-| rev3 (2:58 PM CT) | Reverted Pillar 4 to Polymarket international touch ladder only (20%) with driftless neutral correction and Binance anchor (46.4); Kalshi demoted to 0% read-only badge. Composite 36.0. | Applies M1–M9, S1–S8, K1, and K5, plus codebase live-API alignment fixes (`open_interest_fp`/`close_time`, slug strike parsing, `k=0.20` 4dp/unrounded precision note, Cloudflare ETF fallback). |
-Source: SuperGrok REVIEW.md and REVIEW_REV2.md (2026-12-17).
+| rev1 (Dec 17, 2:01 PM CT) | Initial 4-pillar prototype; Pillar 4 Polymarket scored without neutral correction (`43.1`). Composite `35.6`. | SuperGrok review: NOT CLEAR due to partial-day X window, strike anchor, silent re-weighting, and freshness gaps (`M1–M9`, `S1–S8`). |
+| rev2 (Dec 17, 2:39 PM CT) | Tested 60/40 blend of Polymarket (`42.5`) + Kalshi race contract `KXBTC40VS50` (`43.1`). Composite `35.3`. | SuperGrok review: NOT CLEAR; Kalshi blend rejected due to thin asks (`~$620` vs `$61k–$128k` on Polymarket), quote twitchiness, rollover churn, and fallback cliff (`K1–K5`). |
+| rev3 (Dec 17, 2:58 PM CT) | Reverted Pillar 4 to Polymarket international touch ladder only (`20%`) with driftless neutral correction and Binance anchor (`46.4`); Kalshi demoted to `0%` read-only check. Prototype composite `36.0`. | Applied `M1–M9`, `S1–S8`, `K1`, and `K5` in code spec and Supabase schema `0014_btc_sentiment.sql` prior to live launch. |
+| rev4 (Dec 18, 12:08 PM CT) | Deployed live to [www.ursadefi.com/btc-sentiment](https://www.ursadefi.com/btc-sentiment): fixed live Gamma filtering (excluding annual `"hit in 2026?"`, adding `pt` half-strikes `47pt5k`/`42pt5k` and month-slug fetches), added authenticated Farside ingest (`403` resilient), built visual Kalshi vs. Polymarket cross-check chart, removed `@grok` from Pillar 1 (`x-posts-v2`), and added 7d self-normalised Google Trends (`gtrends-v2`) fixing raw `"buy bitcoin"` bias (`98.1` → `36.9`). | **Verified live (`4/4` pillars):** Composite **`28.3`** vs. Alternative.me **`10`** (`2026-12-18 12:08 PM CT`), `0` runtime errors. |
+Source: SuperGrok `REVIEW.md` / `REVIEW_REV2.md` (2026-12-17) and live `ursadefi.com` deployment logs (2026-12-18).
 
 ## 3. Review Status and Fix Checklist
 
-Exhibit 4: Must-fix and Should-fix audit checklist mapping
-| Item | Requirement | Where it sits in rev3 |
+Exhibit 4: Must-fix and Should-fix audit checklist mapping in rev4
+| Item | Requirement | Live status in rev4 |
 | --- | --- | --- |
-| M1 | Rolling 24h X window; drop pillar if fewer than 200 classified posts | Methodology §5.1; `scoring.ts` |
-| M2 | Server-side X pipeline with bounded hourly budget | Methodology §5.1; `/api/cron/btc-sentiment-x` & `/api/ingest/btc-sentiment-x` |
-| M3 | Polymarket markets selected by slug/ID, bid/ask spread <= 30%, deterministic dedupe | Methodology §5.4; `scoring.ts` |
-| M4 | Monthly rollover by UTC `endDate`, switch within 72h if next month brackets both k | Methodology §5.4; `scoring.ts` |
-| M5 | Driftless neutral correction; strikes from Binance BTC/USDT | Applied in spec, prototype (46.4), and unit tests |
-| M6 | No silent re-weighting; 3 live = `degraded` badge; under 3 live = `unavailable` | Methodology §5.5; `computeComposite` |
-| M7 | Per-pillar freshness limits and visible stale badges | Methodology §5.5; `PillarReading` |
-| M8 | UTC storage for all history; CT display formatting | Methodology §5.5; database schema + UI |
-| M9 | Experimental / Not financial advice / Not calibrated disclosures | Cover, UI footer, and §8 |
-| S1 | 7-day settled multi-venue funding | Methodology §5.3 |
-| S2 | Constant-90-day interpolated futures basis minus NY Fed SOFR | Methodology §5.3 |
-| S3 | ETF 60-day z-score scaling (provisional fallback < 60d), exclude dash rows, non-primary tag | Methodology §5.2 |
-| S4 | Cleaned X keyword list v1 (removes `"how to buy"` / `"100k"` / `"80k"`, excludes two-sided posts) | `src/lib/sentiment/x-queries.v1.ts` |
-| S5 | Chart: BTC axis from $0, labelled live point, Alternative.me reference line, 0–100 sentiment axis | `/btc-sentiment` SVG trend chart |
-| S6 | No Fear/Greed word labels before 30+ logged days | `/btc-sentiment` composite card |
-| S7 | Hourly UTC dedupe on series endpoints | `/api/btc-sentiment` |
-| S8 | Show X sample count `N` and `±95%` binomial band | X pillar card + chart |
-| K1 | All tests and seed fixtures use neutral-corrected Pillar 4 (46.4) and composite (36.0) | `0014_btc_sentiment.sql` + Vitest |
-| K5 | Coinbase BTC-USD as BRTI proxy fetched back-to-back; "Polymarket's international markets" wording | Methodology §5.4.1 |
-Source: UrsaDeFi rev3 implementation audit (2026-12-17).
+| M1 | Rolling 24h X window; drop X sub-feed if `< 200` posts | Implemented in `scoreXIntent` (`scoring.ts`) |
+| M2 | Server-side X & Trends ingestion with bounded API budgets | `/api/cron/btc-sentiment-x`, `/api/cron/btc-sentiment-trends`, `/api/ingest/btc-sentiment-x`, `/api/ingest/btc-sentiment-trends` |
+| M3 | Polymarket matched by slug/ID/threshold, spread `<= 30%`, deduped, annual events excluded | Implemented & tested (`normalizePolymarketLadder`, `selectPolymarketEvent`) |
+| M4 | Monthly rollover by UTC `endDate`, switch within `72h` when next month brackets both `k` | Implemented & tested in `scoring.ts` |
+| M5 | Driftless neutral correction; strikes anchored to Binance `BTC/USDT` | Active in production (`43.6` live at Dec 18, 12:08 PM CT) |
+| M6 | No silent re-weighting; `3` live = `degraded`; `< 3` live = `unavailable`; single-feed Pillar 1 fallback disclosed explicitly | Active in `computeComposite` & `combineSocialIntentPillar` |
+| M7 | Per-pillar freshness limits and visible `stale`/`dropped` badges | Limits: X `2h`, Trends `12h`, Deriv/PM/Kalshi `30m`, ETF `1` US business day |
+| M8 | UTC storage for all history; US Central Time (`CT`) display formatting | `btc_sentiment_ticks` stored in UTC; UI formatted in `America/Chicago` |
+| M9 | Experimental / Not financial advice / Not calibrated disclosures | Page header, footer disclaimer, and §8 |
+| S1 | 7-day settled multi-venue funding | Live across OKX, Deribit, and Kraken Futures (`scoring.ts` / `fetchers.ts`) |
+| S2 | Constant-90-day interpolated futures basis minus NY Fed SOFR | Live (`2.24%` basis vs. `4.17%` live SOFR on Dec 18) |
+| S3 | ETF 60d z-score scaling (provisional fallback `< 60d`), dash rows excluded, `non-primary` badge | Active (`10/60d` provisional scale + Cloudflare `403` ingest fallback) |
+| S4 | Cleaned X queries (`x-posts-v2`, `@grok` & noisy terms removed) + 7d normalised Google Trends (`gtrends-v2`) | `src/lib/sentiment/x-queries.v1.ts` |
+| S5 | Chart: BTC axis from `$0` (or `% chg`), Alternative.me reference line, `0–100` sentiment axis, gap breaks | Live at [www.ursadefi.com/btc-sentiment](https://www.ursadefi.com/btc-sentiment) |
+| S6 | No Fear/Greed word labels before `30+` logged days | Enforced in `SentimentDashboard.tsx` |
+| S7 | Hourly UTC dedupe on `7d`/`30d`/`all` chart endpoints | Implemented in `downsampleTicks` (`scoring.ts`) |
+| S8 | Show X sample count `N` / `±95%` band and Google Trends sub-scores & 7d deltas | Displayed on Pillar 1 card (`SentimentDashboard.tsx`) |
+| K1 | Neutral-corrected Polymarket fixtures & SQL seed | `0014_btc_sentiment.sql` & Vitest (`btc-sentiment.test.ts`) |
+| K5 | Coinbase `BTC-USD` as BRTI proxy fetched back-to-back; Kalshi rendered as visual `0%` cross-check | Active (`KalshiCrossCheckChart`, `+2.7 pp` aligned) |
+Source: UrsaDeFi `rev4` production audit (2026-12-18).
 
-## 4. Live Benchmark Snapshot, rev3 (2026-12-17, 2:58 PM CT)
+## 4. Live Production Snapshot, rev4 (2026-12-18, 12:08 PM CT)
 
-At 2:58 PM CT (20:58 UTC) on December 17, 2026, Coinbase BTC-USD stood at **$46,052.10**, Binance BTC/USDT stood at **$46,095.36**, and Alternative.me's Crypto Fear & Greed Index read **8** ("Extreme Fear", separate scale).
+At **12:08 PM CT (`18:08:50 UTC`) on December 18, 2026**, Coinbase `BTC-USD` stood at **`$45,701.74`**, Binance `BTC/USDT` stood at **`$45,749.29`**, and Alternative.me's Crypto Fear & Greed Index read **`10`** ("Extreme Fear", separate uncalibrated scale).
 
-Exhibit 5: rev3 prototype pillar breakdown vs Alternative.me reference (2:58 PM CT)
+Exhibit 5: Live rev4 pillar breakdown vs Alternative.me reference (2026-12-18, 12:08 PM CT)
 ```chart
 {
   "type": "bar",
-  "x": ["X intent (30%)", "ETF flows (25%)", "Derivatives (25%)", "Polymarket (20%)", "Composite rev3"],
+  "x": ["Social & Trends (30%)", "ETF flows (25%)", "Derivatives (25%)", "Polymarket (20%)", "Live rev4 Composite"],
   "series": [
-    { "name": "rev3 Score (0-100)", "values": [46.0, 10.6, 41.0, 46.4, 36.0] }
+    { "name": "Live rev4 Score (0-100)", "values": [36.9, 9.8, 24.2, 43.6, 28.3] }
   ],
   "yMin": 0,
   "yMax": 100,
   "refLines": [
-    { "value": 8, "label": "Alternative.me F&G = 8 (ref)" },
+    { "value": 10, "label": "Alternative.me F&G = 10 (ref)" },
     { "value": 50, "label": "Midpoint (50)" }
   ]
 }
 ```
-Source: UrsaDeFi rev3 snapshot (2026-12-17, 2:58 PM CT). Note: Alternative.me = 8 sits on a separate, uncalibrated scale and is plotted as a reference line only.
+Source: Live production tick `2026-12-18T18:00:00Z` on `www.ursadefi.com/btc-sentiment`. Note: Alternative.me = 10 sits on a separate, uncalibrated scale and is plotted as a reference line only.
 
-Exhibit 6: Detailed rev3 pillar inputs and scoring table
-| Pillar (weight) | Score | Raw input at snapshot | Source |
+Exhibit 6: Detailed rev4 live pillar inputs and scoring table (2026-12-18, 12:08 PM CT)
+| Pillar (weight) | Score | Raw input at live tick | Source |
 | --- | ---: | --- | --- |
-| X BTC intent (30%) | 46.0 | 161 greed-intent vs 189 fear-intent posts, partial UTC day 12-17 (`N = 350`, 95% band `±5.2` pts) | X API v2 post counts |
-| US spot ETF flows (25%) | 10.6 | 5-day net flow -$1,063.6M (`12-10` -40.8, `12-11` -197.2, `12-14` -293.2, `12-15` -250.8, `12-16` -281.6) | Farside (non-primary) |
-| Derivatives (25%) | 41.0 | Funding score 44.8 (excess -1.04%/yr); basis score 37.2 (Deribit BTC-26MAR27 basis 2.37%/yr vs 5% neutral) | OKX, Deribit APIs |
-| Polymarket intl (20%) | 46.4 | Log-symmetric December touch ladder (`S = $46,095.36` Binance); `k=0.10` score 48.98; `k=0.20` score 43.84 (from 4dp inputs; unrounded mids gave 43.85) | Polymarket Gamma API; Binance |
-| Prototype composite | 36.0 | `(46.0*30 + 10.6*25 + 41.0*25 + 46.4*20) / 100 = 35.98` | Recomputed independently |
-Source: `latest_snapshot.json` (2026-12-17, 2:58 PM CT).
+| Social & search intent (`30%`) | 36.9 | Google Trends 7d surge fallback (`gtrends-v2`, `23` recent hourly points): bull ratio `0.77x` (`buy bitcoin -23%`, `bitcoin bull -1%` vs. 7d) vs. bear ratio `0.88x` (`sell bitcoin -16%`, `bitcoin crash -3%` vs. 7d) -> `36.91`. X posts sub-feed visibly marked `dropped` pending `X_BEARER_TOKEN`. | Google Trends via SerpApi (push & X API v2 ready) |
+| US spot ETF flows (`25%`) | 9.8 | 5-day completed net flow `-$1,112.2M` (`12-11` `-197.2`, `12-14` `-293.2`, `12-15` `-250.8`, `12-16` `-281.6`, `12-17` `-89.4`), provisional `10/60d` scale: `50 + 50 * tanh(-1112.2 / 1000) = 9.76` | Farside Investors (`non-primary`, ingested cache) |
+| Derivatives (`25%`) | 24.2 | 7d settled funding `7.9` (`-12.27%/yr` excess over `10.95%/yr` baseline across OKX & Deribit); constant-90d basis `40.5` (`2.24%` vs. live NY Fed SOFR `4.17%`) | OKX, Deribit, NY Fed SOFR |
+| Polymarket intl (`20%`) | 43.6 | Log-symmetric December touch ladder (`S = $45,749.29` Binance, `$1,536,213` liquidity): `k=0.10` score `47.97` (`share 45.48` vs `47.50`), `k=0.20` score `39.30` (`share 34.32` vs `45.02`) | Polymarket Gamma API; Binance |
+| Live composite (`rev4`) | 28.3 | `(36.91*30 + 9.7581*25 + 24.2*25 + 43.6*20) / 100 = 28.28` | `/api/btc-sentiment` (`2026-12-18T18:00:00Z`) |
+Source: Live `/api/btc-sentiment` payload on `www.ursadefi.com` (2026-12-18, 12:08 PM CT).
 
 ### 4.1 Read-only CFTC cross-check (0% weight)
 
-Exhibit 7: Like-for-like downside probability check between Kalshi and Polymarket international
-| Item | Value at 2:58 PM CT |
+Exhibit 7: Live Kalshi vs Polymarket international downside check (2026-12-18, 12:08 PM CT)
+| Item | Live value at 12:08 PM CT |
 | --- | --- |
-| Kalshi `KXBTCMINY-27JAN01-40000.00` ("Below $40,000.00") | Bid $0.30 / ask $0.31 -> mid `0.305` (30.5%). Volume `3,272,386` contracts; open interest `573,129` (`open_interest_fp`). Ends `2027-01-01 05:00 UTC`. |
-| Polymarket international ("Will Bitcoin dip to $40,000 in December?") | Bid $0.317 / ask $0.321 -> mid `0.319` (31.9%). Volume ~$790k; liquidity ~$90.7k. Ends `2027-01-01 05:00 UTC`. |
-| Divergence | `round((0.305 - 0.319) * 100, 1) = -1.4 pp` -> **aligned** (`|divergence| <= 5 pp`). |
-| Coinbase BTC-USD (BRTI proxy) | `$46,046.75` (Kalshi, Coinbase, and Polymarket fetched within 0.69s). |
-| Same-strike Kalshi monthly `KXBTCMINMON-BTC-26DEC31-4000000` | Bid $0.31 / ask $0.32 -> mid `0.315` (recorded alongside, not the badge contract). |
-Source: Kalshi public API v2, Polymarket Gamma API, Coinbase Exchange BTC-USD (2026-12-17, 2:58 PM CT).
+| Kalshi `KXBTCMINY-27JAN01-40000.00` ("Below $40,000.00") | Bid `$0.32` / Ask `$0.33` -> mid `0.325` (`32.5%`). Open interest `574,919` contracts (`open_interest_fp`). Ends `2027-01-01 05:00 UTC`. |
+| Polymarket international ("Will Bitcoin dip to $40,000 in December?") | Bid `$0.293` / Ask `$0.304` -> mid `0.2985` (`29.8%` / `29.9%`). Ends `2027-01-01 05:00 UTC`. |
+| Divergence & badge status | `round((0.325 - 0.2985) * 100, 1) = +2.7 pp` -> **`aligned`** (`abs(divergence) <= 5.0 pp`). |
+| Coinbase `BTC-USD` (BRTI proxy) | `$45,701.74` (`-12.5%` from spot to `$40k` strike; Kalshi, Coinbase, and Polymarket fetched back-to-back within `~1s`). |
+Source: Kalshi public API v2, Polymarket Gamma API, Coinbase Exchange `BTC-USD` (2026-12-18, 12:08 PM CT).
 
-### 4.2 The insight: institutions vs traders
+### 4.2 The insight: institutional outflows & depressed funding vs. steadier prediction markets
 
-The ETF pillar (`10.6`) sits far below X intent (`46.0`), derivatives (`41.0`), and Polymarket (`46.4`). US spot ETF outflows remained heavy through December 16, whereas leveraged traders, X intent, and Polymarket bettors were much closer to neutral once the driftless neutral correction is applied. A single blended number hides that divergence.
+US spot ETF flows (`9.8`, after five consecutive outflow days totaling `-$1,112.2M`) and negative perpetual funding (`-12.27%/yr`, dragging Derivatives to `24.2`) remain clearly bearish. Google search intent (`36.9`, capturing a sharper `-23%` drop in bull searches at ratio `0.77x` vs. a shallower `-12%` dip across bear searches at ratio `0.88x`) confirms cautious retail appetite once structural volume asymmetry is stripped out, while Polymarket's December touch odds (`43.6`) sit closer to neutral. Together they place the live composite at **`28.3`**.
 
-### 4.3 7-day daily context: X intent vs Alternative.me
+### 4.3 Logged trajectory: prototype rev3 to live rev4
 
-Exhibit 8: 7-day daily X intent vs Alternative.me Fear & Greed (UTC days 12-11 to 12-17, rev3)
+Exhibit 8: Initial logged composite ticks vs Alternative.me reference (Dec 17 – Dec 18, 2026)
 ```chart
 {
   "type": "line",
-  "x": ["12/11", "12/12", "12/13", "12/14", "12/15", "12/16", "12/17*"],
+  "x": ["12/17 2:45 PM CT (rev3)", "12/18 10:45 AM CT (degraded)", "12/18 12:00 PM CT (rev4)"],
   "series": [
-    { "name": "X BTC intent (daily UTC)", "values": [55, 38, 44, 51, 41, 42, 46] },
-    { "name": "Alternative.me F&G (ref)", "values": [5, 7, 7, 6, 5, 6, 8] }
+    { "name": "UrsaDeFi Composite", "values": [35.98, 25.01, 28.28] },
+    { "name": "Alternative.me F&G (ref)", "values": [8, 10, 10] }
   ],
   "yMin": 0,
   "yMax": 100,
   "refLines": [
-    { "value": 36, "label": "Day-1 rev3 composite = 36.0" }
+    { "value": 50, "label": "Midpoint (50)" }
   ]
 }
 ```
-Source: Daily UTC X post counts, Alternative.me API, and rev3 Day-1 prototype composite (*12/17 partial UTC day; v1 production uses a rolling 24h window).
+Source: `public.btc_sentiment_ticks` on `www.ursadefi.com/btc-sentiment` (12/17 seed baseline `36.0`, 12/18 degraded `3/4` run `25.0`, 12/18 live `4/4` `rev4` run `28.3`).
 
-### 4.4 Sensitivity of v1 production refinements
+## 5. Four-Pillar Quantitative Methodology (Production Spec, rev4)
 
-- **SOFR baseline (S2):** Switching basis neutral from an assumed `5%` to NY Fed SOFR (`4.18%`) lifts the snapshot basis score from `37.2` to `41.0`, derivatives from `41.0` to `42.9`, and the rev3 composite from `36.0` to about `36.5`.
-- **Rolling 24h X window (M1):** Using the trailing 24 completed hourly UTC buckets gives an approximate share of `45.1` (vs `46.0` partial day).
-- **60-day ETF z-score & 7-day multi-venue funding (S1, S3):** Take effect progressively once 60 completed Farside trading days and 7 days of multi-venue settled funding accumulate.
-
-## 5. Four-Pillar Quantitative Methodology (v1 Production Spec, rev3)
-
-All pillars emit a uniform JSON contract `{ score | null, status, source_url, source_time_utc, fetched_utc, n_or_liquidity, note }`. All database timestamps are stored in UTC and formatted in US Central Time (`CT`) on the page.
+All pillars emit a uniform JSON contract `{ score | null, status, source_url, source_time_utc, fetched_utc, n_or_liquidity, note }`. All database timestamps are stored in UTC and formatted in US Central Time (`CT`) on the site.
 
 ```text
-Composite = (30 * X + 25 * ETF + 25 * Derivatives + 20 * Polymarket) / 100
+Composite = (30 * SocialSearch + 25 * ETF + 25 * Derivatives + 20 * Polymarket) / 100
 Shown only when >= 3 pillars are live (stale != live).
 Exactly 3 live -> composite_status = 'degraded' with explicit weights_used & dropped_reasons.
 Fewer than 3 live -> composite_status = 'unavailable', composite = null.
-Kalshi cross-check weight = 0% (display badge only, never scored).
+Kalshi cross-check weight = 0% (visual chart only, never scored).
 ```
 
 ### 5.1 Pillar 1 — Social & search intent (X posts + Google Trends), 30%
@@ -221,7 +216,7 @@ GTrends = 50 + 50 * tanh(ln(ratio_bull / ratio_bear) / 0.5)   [self-normalised s
 Pillar 1 = (X_posts + GTrends) / 2               [50/50 when both live; explicit single-feed fallback if one offline]
 ```
 
-In live operation after publication, Pillar 1 dropped the `@grok` query subset (`x-posts-v2`, 2 X queries per run covering `greed_core` and `fear_core`, ~48 calls/day hourly or ~24 calls/day at 2h intervals) and blended it 50/50 with self-normalised 7-day Google Trends search surges (`gtrends-v2`: bullish `"buy bitcoin", "bitcoin bull"` and bearish `"sell bitcoin", "bitcoin crash"` pulled in two separate `now 7-d` calls every 8h via SerpApi or `/api/ingest/btc-sentiment-trends`, so baseline volume asymmetry between `"buy bitcoin"` and `"sell bitcoin"` cancels out completely). Noisy prototype terms (`"how to buy"`, `"btc 100k"`, `"btc 80k"`, `"bitcoin 100k"`) remain excluded. When only one sub-feed is live, Pillar 1 scores from the live half and labels the offline sub-feed explicitly on the dashboard and in tick metadata.
+Pillar 1 drops the prototype `@grok` query subset (`x-posts-v2`, 2 X queries per run covering `greed_core` and `fear_core`, `~48` calls/day hourly or `~24` calls/day at 2h intervals) and blends X intent 50/50 with self-normalised 7-day Google Trends search surges (`gtrends-v2`: bullish `"buy bitcoin", "bitcoin bull"` and bearish `"sell bitcoin", "bitcoin crash"` pulled in two separate `now 7-d` comparative series every `8h` via SerpApi or `/api/ingest/btc-sentiment-trends`, so baseline volume asymmetry between `"buy bitcoin"` and `"sell bitcoin"` cancels out completely). Noisy prototype terms (`"how to buy"`, `"btc 100k"`, `"btc 80k"`, `"bitcoin 100k"`) remain excluded. When only one sub-feed is live, Pillar 1 scores from the live half and labels the offline sub-feed explicitly on the dashboard and in tick metadata.
 
 ### 5.2 Pillar 2 — US spot ETF flows, 25%
 
@@ -231,7 +226,7 @@ With >= 60 daily rows: z = (F5 - mean_60d(F5)) / stdev_60d(F5); ETF = 50 + 50 * 
 With < 60 rows: provisional scale ETF = 50 + 50 * tanh(F5 / 1000)
 ```
 
-Incomplete rows containing dash cells are excluded (S3). Data older than 1 completed US trading day is marked `stale`; if Farside blocks automated HTTP fetches (Cloudflare `403`), the prior good value is preserved as `stale` and operators may push completed rows via the authenticated ETF ingest route.
+Incomplete rows containing dash cells are excluded (`S3`). Data older than 1 completed US trading day is marked `stale`; if Farside blocks automated HTTP fetches (Cloudflare `403`), completed rows cached in `btc_sentiment_daily` remain active and operators can push newly completed rows via the authenticated `/api/ingest/btc-sentiment-etf` route.
 
 ### 5.3 Pillar 3 — Derivatives positioning, 25%
 
@@ -257,9 +252,9 @@ For k in {0.10, 0.20}:
 Pillar 4 = (score(0.10) + score(0.20)) / 2
 ```
 
-Markets are matched via `conditionId` and `slug` strike/direction parsing (`reach`/`above` vs `dip`/`below`) rather than `groupItemThreshold` (which is a sort index in Polymarket Gamma responses) or ambiguous question text. Only open, `acceptingOrders` contracts with both bid and ask and relative spread `<= 30%` qualify; duplicates keep the tightest spread then highest liquidity. Within 72h of monthly `endDate` (UTC), the selector rolls to next month's event if both `±20%` targets are bracketed; otherwise it drops visibly.
+Markets are matched via `conditionId`, `slug` strike/direction parsing (`reach`/`above` vs `dip`/`below`, including `pt`-encoded half strikes such as `47pt5k` and `42pt5k`), and explicit exclusion of full-year events (`"hit in 2026"`). Only open, `acceptingOrders` contracts with both bid and ask and relative spread `<= 30%` qualify; duplicates keep the tightest spread then highest liquidity. Within 72h of monthly `endDate` (UTC), the selector rolls to next month's event if both `±20%` targets are bracketed; otherwise it drops visibly.
 
-#### 5.4.1 Kalshi read-only CFTC-regulated cross-check badge (0% weight)
+#### 5.4.1 Kalshi read-only CFTC-regulated cross-check chart (0% weight)
 
 ```text
 kalshi_mid    = (yes_bid_dollars + yes_ask_dollars) / 2
@@ -270,44 +265,45 @@ xcheck_status = unavailable  if either quote missing, stale > 30m, spread > $0.0
               = divergent    if |divergence_pp| > 5.0
 ```
 
-Primary contract is Kalshi `KXBTCMINY-27JAN01-40000.00` ("Below $40,000.00") vs Polymarket international `"Will Bitcoin dip to $40,000 in December?"`, with Coinbase `BTC-USD` fetched back-to-back as the BRTI proxy. When inactive, dynamic fallback picks the nearest active downside strike below spot from `KXBTCMINMON` or `KXBTCMINY` (using live `open_interest_fp > 0`, `close_time`, and numeric `yes_bid_dollars` / `yes_ask_dollars`), never falling back to race contracts (`KXBTC*VS*`).
+Primary contract is Kalshi `KXBTCMINY-27JAN01-40000.00` ("Below $40,000.00") vs Polymarket international `"Will Bitcoin dip to $40,000 in December?"`, with Coinbase `BTC-USD` fetched back-to-back as the BRTI proxy. When inactive, dynamic fallback picks the nearest active downside strike below spot from `KXBTCMINMON` or `KXBTCMINY` (using live `open_interest_fp > 0`, `close_time`, and numeric `yes_bid_dollars` / `yes_ask_dollars`), never falling back to race contracts (`KXBTC*VS*`). The dashboard renders venue midpoints and bid–ask spreads on a zero-baseline bar chart, a `±5.0 pp` divergence meter, and an over-time tick chart.
 
 ### 5.5 Composite safeguards and sources
 
 Exhibit 9: Authoritative data sources and classification
 | Data | Source | Type |
 | --- | --- | --- |
-| BTC price (display & BRTI proxy) | Coinbase Exchange BTC-USD | Exchange (USD price standard) |
-| BTC price (Polymarket strikes) | Binance BTC/USDT via `data-api.binance.vision` | Exchange (resolution venue) |
+| BTC price (display & BRTI proxy) | Coinbase Exchange `BTC-USD` | Exchange (USD price standard) |
+| BTC price (Polymarket strikes) | Binance `BTC/USDT` via `data-api.binance.vision` | Exchange (resolution venue) |
 | ETF flows | Farside Investors (`farside.co.uk/btc/`) | Non-primary aggregator |
-| Funding & dated futures | OKX, Deribit (+ Kraken Futures 3rd venue) | Derivatives exchanges |
+| Funding & dated futures | OKX, Deribit, Kraken Futures | Derivatives exchanges |
 | Risk-free carry benchmark (SOFR) | Federal Reserve Bank of New York | Primary, official |
-| Prediction odds (scored) | Polymarket Gamma API (international markets) | Prediction venue (crypto-settled) |
-| Prediction odds (0% cross-check) | Kalshi public API v2 (`api.elections.kalshi.com`) | CFTC-designated US exchange |
-| X intent | X API v2 post counts (`btc_sentiment_x_hourly`) | Social platform |
-| Google search intent | Google Trends (`now 1-d` comparative series via SerpApi / push) | Search interest |
+| Prediction odds (scored `20%`) | Polymarket Gamma API (international markets) | Prediction venue (crypto-settled) |
+| Prediction odds (`0%` cross-check) | Kalshi public API v2 (`api.elections.kalshi.com`) | CFTC-designated US exchange |
+| X intent (`15%` sub-feed) | X API v2 recent counts (`btc_sentiment_x_hourly`) | Social platform |
+| Google search intent (`15%` sub-feed) | Google Trends (`now 7-d` self-normalised via SerpApi / push) | Search interest |
 | Reference benchmark | Alternative.me Fear & Greed API | Non-primary, proprietary |
-Source: UrsaDeFi rev3 specification §5.6 (2026-12-17).
+Source: UrsaDeFi `rev4` live specification (2026-12-18).
 
 ## 6. Real-Time Architecture on ursadefi.com
 
-The live indicator runs at [/btc-sentiment](/btc-sentiment) on top of Next.js 16 and Supabase (`0014_btc_sentiment.sql`):
+The live indicator runs at [www.ursadefi.com/btc-sentiment](https://www.ursadefi.com/btc-sentiment) (methodology at [www.ursadefi.com/whitepaper/btc-sentiment-index](https://www.ursadefi.com/whitepaper/btc-sentiment-index)) on Next.js 16 and Supabase (`0014_btc_sentiment.sql`):
 
-1. **Scheduled computation only.** Scoring runs server-side every 15 minutes (`/api/cron/btc-sentiment`, or Supabase `pg_cron` fallback), writing idempotent 15-minute UTC rows into `btc_sentiment_ticks`. Page loads never hit third-party APIs directly.
-2. **Cached public read endpoint.** `GET /api/btc-sentiment` queries Supabase only (`s-maxage=60, stale-while-revalidate=300`) and downsamples 7d/30d/all charts to one tick per UTC hour.
-3. **Hard isolation.** X credentials, ingest secrets, and `SUPABASE_SECRET_KEY` stay strictly server-side; all four `btc_sentiment_*` tables allow public read (`SELECT`) of non-personal market data while revoking client writes.
+1. **Scheduled & cached computation, never per page view.** Core scoring executes server-side via `/api/cron/btc-sentiment` (Vercel daily schedule plus optional 15-minute `pg_cron` snippet `supabase/snippets/btc_sentiment_pg_cron.sql`), writing idempotent 15-minute UTC rows into `btc_sentiment_ticks`. Inside that cycle, SerpApi Google Trends refreshes are automatically throttled to `8h` (`~180` calls/month) and cached in Supabase so page loads never call third-party APIs.
+2. **Cached public read endpoint.** `GET /api/btc-sentiment` queries Supabase only (`s-maxage=60, stale-while-revalidate=300`) and downsamples `7d`/`30d`/`all` series to one tick per UTC hour.
+3. **Authenticated ingest endpoints.** Operators and scheduled collectors can push X buckets (`/api/ingest/btc-sentiment-x`), Google Trends payloads (`/api/ingest/btc-sentiment-trends`), or Farside daily ETF rows (`/api/ingest/btc-sentiment-etf`) using `x-sentiment-ingest-secret`, alongside dedicated pull endpoints (`/api/cron/btc-sentiment-x`, `/api/cron/btc-sentiment-trends`).
+4. **Hard key isolation.** `SERPAPI_API_KEY`, `X_BEARER_TOKEN`, `CRON_SECRET`, `SENTIMENT_INGEST_SECRET`, and `SUPABASE_SECRET_KEY` remain strictly server-only (`sensitive` Vercel env vars). Client tables allow public read (`SELECT`) of non-personal market data while revoking client writes.
 
 ## 7. Calibration, Public Grading and Limitations
 
 Exhibit 10: Public grading checkpoints
 | Checkpoint | What is published |
 | --- | --- |
-| Launch | Methodology, weights, v1 keyword list, raw inputs, hourly composite, and cross-check divergence log. |
-| Day 30 | Composite distribution, calibrated band cut-offs, stale/dropped uptime share, and initial 7d/30d forward-return checks with sample size. |
+| Launch | Live dashboard (`https://www.ursadefi.com/btc-sentiment`), methodology (`https://www.ursadefi.com/whitepaper/btc-sentiment-index`), fixed weights, versioned query/keyword lists, raw sub-inputs, composite ticks, and Kalshi cross-check chart & history. |
+| Day 30 | Composite distribution, empirically calibrated label bands, stale/dropped uptime share, and initial 7d/30d forward-return checks with sample size. |
 | Day 90 | Extended forward-return comparison against Alternative.me with confidence intervals across market turns. |
-Source: UrsaDeFi rev3 public grading schedule (2026-12-17).
+Source: UrsaDeFi `rev4` public grading schedule (2026-12-18).
 
-Known limitations: one day of history at publication; judgment-based weights; noisy `@grok` / X sarcasm prior to 200-post hand-labelling; US business-day ETF latency and potential Cloudflare blocks on Farside; exchange dead zones on funding; constant-driftless neutral assumption ignores volatility/time-decay nuances; `rev3` live build awaits final SuperGrok check before public merge.
+Known limitations: two days of ticks at `rev4` publication; judgment-based weights (`30/25/25/20`); X posts sub-feed awaiting `X_BEARER_TOKEN` (leaving Pillar 1 on disclosed 7d Google Trends fallback until X counts connect); 7d Google Trends self-normalisation cancels baseline buy-volume bias but reflects only a rolling 1-week window; US business-day ETF latency and occasional Cloudflare `403` challenges on Farside; exchange dead zones on funding; constant-driftless neutral assumption ignores volatility/time-decay nuances; and trader overlap between Kalshi and Polymarket international markets is unknown.
 
 ## 8. Disclaimer
 

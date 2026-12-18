@@ -5,16 +5,16 @@ import { formatMetaLine, getPaperFrom } from '@/lib/whitepaper/bitcoin-treasury'
 
 export const PAPER_SLUG = 'btc-sentiment-index';
 export const PAPER_PATH = `/whitepaper/${PAPER_SLUG}`;
-export const PAPER_DATE = '2026-12-17';
+export const PAPER_DATE = '2026-12-18';
 export const PAPER_AUTHOR = 'VERT';
 export const PAPER_PUBLISHER = 'Ursa Holdings';
 
-export const PDF_FILE = 'UrsaDeFi-BTC-Sentiment-Index-White-Paper-2026-12-17-rev3.pdf';
+export const PDF_FILE = 'UrsaDeFi-BTC-Sentiment-Index-White-Paper-2026-12-18-rev4.pdf';
 export const PDF_HREF = `/whitepaper/${PDF_FILE}`;
 
-export const PDF_SHA256 = '559b215d8d48f7b1577fe64ed83fef5def4882627589df02a18b8e7a6b4a39b3';
-export const MD_SHA256 = '4a40a6e5ce994ab10869ac42860745d3763d207952272b3d5aeb0aafe611f819';
-export const SUMMARY_SHA256 = 'bc92f0a46d018fc459fe865b6d184e917cb9fa9dd6cee8c272d0feb386255be6';
+export const PDF_SHA256 = 'f907d7a4a9f9bcbfcc98db4b0d5ec9e23e650c89dcac6ed58eb845817701ce18';
+export const MD_SHA256 = 'e49bbf3bd6fa2ce8233c083c5ee9fe6c327355fb699cbb5b8fc09bbaad173609';
+export const SUMMARY_SHA256 = '605bafbd7bf661255322efbfafb29991c6f6f6a619660e53c5b50a060621bf60';
 
 export const MD_PATH = path.join(process.cwd(), 'content', 'whitepaper', 'btc-sentiment-index.md');
 export const SUMMARY_PATH = path.join(process.cwd(), 'content', 'whitepaper', 'btc-sentiment-index.summary.txt');
@@ -28,7 +28,7 @@ export function readPaperSummary(): string {
   return fs.readFileSync(SUMMARY_PATH, 'utf8').replace(/\s+$/, '');
 }
 
-/** Parsed rev3 BTC Sentiment Index white paper for the /whitepaper/btc-sentiment-index and /blog routes. */
+/** Parsed rev4 BTC Sentiment Index white paper for the /whitepaper/btc-sentiment-index and /blog routes. */
 export function getPaper() {
   const base = getPaperFrom(MD_PATH, SUMMARY_PATH);
   return {

@@ -25,7 +25,7 @@ import {
 
 const sha256 = (p: string) => createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 
-describe('btc sentiment index white paper (rev3)', () => {
+describe('btc sentiment index white paper (rev4)', () => {
   it('keeps the source md, summary, and PDF bytes unchanged', () => {
     expect(sha256(MD_PATH)).toBe(MD_SHA256);
     expect(sha256(SUMMARY_PATH)).toBe(SUMMARY_SHA256);
@@ -46,7 +46,7 @@ describe('btc sentiment index white paper (rev3)', () => {
     expect((meta.twitter as { description: string }).description).toBe(summary);
     expect(articleJsonLd().description).toBe(summary);
     expect(paper.author).toBe(PAPER_AUTHOR);
-    expect(paper.metaLine).toBe('White paper · Rev 3 · Dec 17, 2026 · VERT');
+    expect(paper.metaLine).toBe('White paper · Rev 4 · Dec 18, 2026 · VERT');
     expect(PAPER_PUBLISHER).toBe('Ursa Holdings');
 
     expect(html).toContain(paper.title);
@@ -60,7 +60,7 @@ describe('btc sentiment index white paper (rev3)', () => {
     expect(html).toContain('Experimental prototype. Not financial advice.');
   });
 
-  it('contains exhibits, chart specs, and rev3 compliant wording', () => {
+  it('contains exhibits, chart specs, and rev4 compliant wording', () => {
     const md = readPaperMarkdown();
     const paper = getPaper();
     const note = assembleNote(paper.body);

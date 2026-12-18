@@ -998,7 +998,7 @@ export default function SentimentDashboard({
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
               Fear &amp; Greed Index replacement · 4 fixed-weight pillars ({data.meta.method_version}) ·{' '}
               <Link href="/whitepaper/btc-sentiment-index" className="text-[var(--brand-primary)] underline">
-                Read rev3 White Paper →
+                Read rev4 White Paper →
               </Link>
             </p>
           </div>
@@ -1242,7 +1242,7 @@ export default function SentimentDashboard({
       {drawerOpen && (
         <section className="card rounded-2xl p-5 space-y-5 text-xs sm:text-sm">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold">Methodology, Keywords &amp; Audit Notes (rev3)</h2>
+            <h2 className="text-base font-semibold">Methodology, Keywords &amp; Audit Notes (rev4)</h2>
             <Link href="/whitepaper/btc-sentiment-index" className="text-xs text-[var(--brand-primary)] underline">
               Full White Paper →
             </Link>
