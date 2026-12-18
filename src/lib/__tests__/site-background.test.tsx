@@ -11,6 +11,8 @@ describe('site background variants', () => {
     expect(variantForPath('/blog')).toBe('blog');
     expect(variantForPath('/blog/getting-paid-in-stablecoins')).toBe('post');
     expect(variantForPath('/faq')).toBe('faq');
+    expect(variantForPath('/products')).toBe('products');
+    expect(variantForPath('/products/polaris-one')).toBe('polaris');
     expect(variantForPath('/pay/abc?t=secret')).toBe('pay');
     expect(variantForPath('/invoices')).toBe('invoices');
     expect(variantForPath('/dashboard')).toBe('dashboard');

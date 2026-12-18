@@ -92,6 +92,8 @@ describe('robots.txt / sitemap.xml / llms.txt', () => {
   it('sitemap: canonical www, includes /faq, never /pay', () => {
     const urls = sitemap().map((e) => e.url);
     expect(urls).toContain('https://www.ursadefi.com/faq');
+    expect(urls).toContain('https://www.ursadefi.com/products');
+    expect(urls).toContain('https://www.ursadefi.com/products/polaris-one');
     expect(urls.every((u) => u.startsWith('https://www.ursadefi.com/'))).toBe(true);
     expect(urls.some((u) => u.includes('/pay'))).toBe(false);
   });

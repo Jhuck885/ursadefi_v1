@@ -449,6 +449,9 @@ html, body {
   border-radius: 0.75rem;
   padding: 1.25rem;
 }
+.product-card-featured {
+  border-color: var(--brand-primary);
+}
 .home-step-num {
   display: inline-flex;
   align-items: center;

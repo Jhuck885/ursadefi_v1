@@ -9,5 +9,7 @@ Site: https://www.ursadefi.com/
 ## Pages
 
 - [How it works and FAQ](https://www.ursadefi.com/faq)
+- [Products](https://www.ursadefi.com/products)
+- [Polaris One](https://www.ursadefi.com/products/polaris-one)
 
 <!-- /llms.txt is an emerging convention (https://llmstxt.org/), not an adopted standard; not every AI engine reads it. -->
