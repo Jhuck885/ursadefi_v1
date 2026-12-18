@@ -2,11 +2,13 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import HeaderLockup from '@/components/layout/HeaderLockup';
 import { Menu, Moon, Sun, X } from 'lucide-react';
 import { WalletProvider, useWallet } from '@/context/WalletContext';
 import { ToastProvider } from '@/components/ui/Toast';
 import { X_PROFILE_URL } from '@/lib/site-copy';
+import { PUBLIC_NAV, isNavCurrent } from '@/lib/site-nav';
 import RouteBackground from '@/components/background/RouteBackground';
 
 function BrandLink() {
@@ -21,25 +23,23 @@ function BrandLink() {
 }
 
 function SiteNav({ onNavigate }: { onNavigate?: () => void }) {
-  const items = [
-    { href: '/#how', label: 'How it works' },
-    { href: '/faq', label: 'FAQ' },
-    { href: '/blog', label: 'Blog' },
-    { href: '/btc-sentiment', label: 'Fear & Greed' },
-    { href: '/help', label: 'About' },
-  ];
+  const pathname = usePathname();
   return (
     <>
-      {items.map((item) => (
-        <Link
-          key={item.href}
-          href={item.href}
-          className="site-nav-link"
-          onClick={onNavigate}
-        >
-          {item.label}
-        </Link>
-      ))}
+      {PUBLIC_NAV.map((item) => {
+        const current = isNavCurrent(item.href, pathname);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            className="site-nav-link"
+            aria-current={current ? 'page' : undefined}
+            onClick={onNavigate}
+          >
+            {item.label}
+          </Link>
+        );
+      })}
     </>
   );
 }
@@ -71,6 +71,12 @@ function SheetSignup({ onNavigate }: { onNavigate: () => void }) {
 }
 
 export default function ClientShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  if (pathname === '/products/polaris-one') return <>{children}</>;
+  return <UrsaInvoiceShell>{children}</UrsaInvoiceShell>;
+}
+
+function UrsaInvoiceShell({ children }: { children: React.ReactNode }) {
   const [isDark, setIsDark] = useState(true);
   const [sheetOpen, setSheetOpen] = useState(false);
 
@@ -161,6 +167,7 @@ export default function ClientShell({ children }: { children: React.ReactNode })
           <RouteBackground />
           <div className="relative z-[1] pt-16">{children}</div>
           <footer className="site-footer px-4 py-6 text-sm text-[var(--text-muted)] flex flex-wrap items-center gap-x-6 gap-y-2 justify-center">
+            <Link href="/products" className="site-nav-link">Products</Link>
             <Link href="/blog" className="site-nav-link">Blog</Link>
             <Link href="/btc-sentiment" className="site-nav-link">Fear &amp; Greed</Link>
             <Link href="/faq" className="site-nav-link">FAQ</Link>

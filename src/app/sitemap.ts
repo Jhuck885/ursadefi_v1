@@ -15,6 +15,8 @@ import {
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: `${SITE_URL}/`, changeFrequency: 'weekly', priority: 1 },
+    { url: `${SITE_URL}/products`, changeFrequency: 'monthly', priority: 0.8 },
+    { url: `${SITE_URL}/products/polaris-one`, changeFrequency: 'monthly', priority: 0.8 },
     { url: `${SITE_URL}/faq`, changeFrequency: 'monthly', priority: 0.8 },
     { url: `${SITE_URL}/help`, changeFrequency: 'monthly', priority: 0.5 },
     { url: `${SITE_URL}/blog`, changeFrequency: 'weekly', priority: 0.7 },
