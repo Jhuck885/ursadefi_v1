@@ -100,6 +100,9 @@ describe('security invariants', () => {
     expect(pass.amount_minor).toBe(428000);
     expect(pass.consensus?.passed).toBe(true);
     expect(pass.consensus?.affirmations).toBe(3);
+    expect(pass.checks.find((row) => row.id === 'spend_cap')?.evidence[1]).toBe(
+      '24h rolling 6,200.00 → 10,480.00 / 25,000.00 USD',
+    );
 
     resetPolarisDemo({ seedVelocity: true });
     const fail = await receiptOf('altered');

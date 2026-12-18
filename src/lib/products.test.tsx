@@ -5,7 +5,7 @@ import sitemap from '@/app/sitemap';
 import ProductsPage from '@/app/products/page';
 import PolarisOnePage from '@/app/products/polaris-one/page';
 import { PUBLIC_NAV, isNavCurrent } from '@/lib/site-nav';
-import { PILOT, PILOT_SUBJECT, pilotMailto } from '@/lib/products';
+import { PILOT, PILOT_HREF } from '@/lib/products';
 import { SITE_URL } from '@/lib/site-copy';
 
 const BANNED = /\bDeFi\b|\bnon-custodial\b|\bself-custodial\b|\bcreators\b/i;
@@ -98,14 +98,21 @@ describe('product pages', () => {
     expect(polarisHtml).not.toMatch(/<img/i);
   });
 
-  it('wires Request a Shadow-Mode Pilot from the products page', () => {
+  it('wires Request a Shadow-Mode Pilot to the Polaris One form', () => {
     expect(PILOT.label).toBe('Request a Shadow-Mode Pilot');
-    expect(pilotMailto().startsWith('mailto:?subject=')).toBe(true);
-    expect(pilotMailto()).toContain(encodeURIComponent(PILOT_SUBJECT));
+    expect(PILOT_HREF).toBe('/products/polaris-one#pilot-request');
+    expect(productsHtml).toContain('href="/products/polaris-one#pilot-request"');
     expect(productsHtml).toContain('Request a Shadow-Mode Pilot');
-    expect(productsHtml).toContain(pilotMailto().replaceAll('&', '&amp;'));
     expect(productsHtml.match(/Request a Shadow-Mode Pilot/g)).toHaveLength(1);
-    expect(polarisHtml).not.toContain('Request a Shadow-Mode Pilot');
+    expect(productsHtml).not.toContain('mailto:');
+    expect(polarisHtml).toContain('id="pilot-request"');
+    expect(polarisHtml).toContain('Request a Shadow-Mode Pilot');
+    expect(polarisHtml).toContain('Work email');
+    expect(polarisHtml).toContain('500-5,000');
+    expect(polarisHtml).toContain('name="website"');
+    expect(polarisHtml).toContain('Show JSON &amp; cURL');
+    expect(polarisHtml).toContain('Hide JSON &amp; cURL');
+    expect(polarisHtml).not.toContain('mailto:');
   });
 
   it('adds both URLs to the sitemap and keeps /pay out', () => {
@@ -124,6 +131,9 @@ describe('product pages', () => {
       readFileSync('src/app/products/page.tsx', 'utf8'),
       readFileSync('src/app/products/polaris-one/page.tsx', 'utf8'),
       readFileSync('src/components/polaris/PolarisWorkbench.tsx', 'utf8'),
+      readFileSync('src/components/polaris/PilotRequestForm.tsx', 'utf8'),
+      readFileSync('src/lib/polaris/pilot-request.ts', 'utf8'),
+      readFileSync('src/app/api/v1/polaris/pilot-requests/route.ts', 'utf8'),
       productsHtml,
       polarisHtml,
     ].join('\n');

@@ -5,7 +5,7 @@
  * document screen agree. Otherwise the verdict is FAIL or ESCALATE.
  */
 import { MIN_INVOICE_AMOUNT_USD, PLATFORM_FEE_PERCENT_LABEL } from './constants';
-import { C, SITE_URL, X_PROFILE_URL, ldJson } from './site-copy';
+import { C, SITE_URL, ldJson } from './site-copy';
 
 export const HOLDINGS = 'Ursa Holdings';
 export const PRODUCTS_PATH = '/products';
@@ -59,26 +59,7 @@ export const PILOT = {
   body: 'In a shadow-mode pilot, Polaris One reviews invoices beside your current process. It does not approve payment. A person on your team still decides.',
 } as const;
 
-export const PILOT_SUBJECT = 'Shadow-Mode Pilot request — Polaris One';
-
-export const PILOT_BODY = [
-  'Hello Ursa Holdings,',
-  '',
-  'I would like to request a shadow-mode pilot of Polaris One for our accounts payable team.',
-  '',
-  'Company:',
-  'Name:',
-  'Role:',
-  'Work email:',
-  '',
-  `Sent from ${SITE_URL}${PRODUCTS_PATH}`,
-].join('\n');
-
-export function pilotMailto(): string {
-  return `mailto:?subject=${encodeURIComponent(PILOT_SUBJECT)}&body=${encodeURIComponent(PILOT_BODY)}`;
-}
-
-export const PILOT_PUBLIC_CONTACT = X_PROFILE_URL;
+export const PILOT_HREF = `${POLARIS_PATH}#pilot-request`;
 
 export function productsJsonLd() {
   return {
