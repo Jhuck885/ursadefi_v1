@@ -149,8 +149,14 @@ function highlights(receipt: Receipt | null): Partial<Record<HighlightField, 'fa
 }
 
 function errorFromResponse(status: number, code: string | undefined): PanelError {
+  if (status === 429 || code === 'rate_limited') {
+    return {
+      title: 'Demo PDF limit reached.',
+      body: 'Try one of the built-in sample scenarios, or wait a few minutes before uploading another PDF.',
+    };
+  }
   if (code === 'file_too_large') {
-    return { title: 'This PDF is over 10 MB.', body: 'Upload a smaller PDF, or choose a scenario.' };
+    return { title: 'This PDF is too large.', body: 'Upload a PDF under 3 MB, or choose a scenario.' };
   }
   if (code === 'unsupported_media_type' || code === 'invalid_document') {
     return { title: "This file isn't a PDF.", body: 'Upload a PDF invoice, or choose a scenario.' };
@@ -343,9 +349,9 @@ export default function PolarisWorkbench() {
       setPanelError({ title: "This file isn't a PDF.", body: 'Upload a PDF invoice, or choose a scenario.' });
       return;
     }
-    if (next.size > 10 * 1024 * 1024) {
+    if (next.size > 3 * 1024 * 1024) {
       setPhase('error');
-      setPanelError({ title: 'This PDF is over 10 MB.', body: 'Upload a smaller PDF, or choose a scenario.' });
+      setPanelError({ title: 'This PDF is over 3 MB.', body: 'Upload a PDF under 3 MB for the web demo, or choose a scenario.' });
       return;
     }
     void next.arrayBuffer().then((buffer) => {
@@ -524,8 +530,8 @@ export default function PolarisWorkbench() {
           ) : (
             <>
               <span>
-                Drop a sample fixture PDF, or test any PDF{' '}
-                <span className="po-help">Unformatted PDFs fail closed to ESCALATE (10 MB / 10 pages max).</span>
+                Drop a sample fixture PDF, or upload any real invoice PDF{' '}
+                <span className="po-help">Real PDFs run live 3-model extraction &amp; consensus (up to 3 MB, 10 pages max).</span>
               </span>
               <div className="po-drop-actions">
                 <button type="button" className="po-text-btn" onClick={downloadSamplePdf}>
@@ -549,7 +555,7 @@ export default function PolarisWorkbench() {
             }}
           />
         </div>
-        {file ? <p className="po-help">Raw PDF bytes hashed with SHA-256. Fixture PDFs extract fields cleanly; arbitrary external PDFs fail closed to ESCALATE.</p> : null}
+        {file ? <p className="po-help">Raw PDF bytes hashed with SHA-256. Sample fixtures use deterministic checks; uploaded PDFs run live 3-model verification against the buyer policy.</p> : null}
 
         {invoice ? (
           <InvoiceRows invoice={invoice} marks={marks} fixtureId={fixtureId} />
@@ -629,7 +635,12 @@ export default function PolarisWorkbench() {
                 <span className="po-mono">Complete · {receipt.layers.l1_ms} ms</span>
               </div>
               <div className="po-step">
-                <span>{receipt.layers.l2_ms === null ? '–' : '■'} Layer 2 · 3-verifier consensus (sandbox simulation)</span>
+                <span>
+                  {receipt.layers.l2_ms === null ? '–' : '■'}{' '}
+                  {receipt.consensus?.votes.some((v) => v.pin.includes('/'))
+                    ? 'Layer 2 · 3-model native PDF consensus (AI Gateway)'
+                    : 'Layer 2 · Deterministic fixture check (zero-cost sample)'}
+                </span>
                 <span className="po-mono">{receipt.layers.l2_ms === null ? 'Not run' : `Complete · ${receipt.layers.l2_ms} ms`}</span>
               </div>
             </>
@@ -708,12 +719,17 @@ export default function PolarisWorkbench() {
                       <>
                         <div className="po-models">
                           {receipt.consensus.votes.map((vote) => (
-                            <span key={vote.pin} className="po-model po-mono">
-                              {vote.label} {voteMark(vote.vote)}
+                            <span key={vote.pin} className="po-model po-mono" title={vote.pin}>
+                              {vote.label} {vote.pin.includes('/') ? `(${vote.pin}) ` : ''}
+                              {voteMark(vote.vote)}
                             </span>
                           ))}
                         </div>
-                        <p className="po-help">Sandbox runs 3 pinned local checks (structure, byte parity, line math); production routes across 3 separate model families.</p>
+                        <p className="po-help">
+                          {receipt.consensus.votes.some((v) => v.pin.includes('/'))
+                            ? 'Live 3-of-3 native PDF consensus across 3 distinct model families via AI Gateway.'
+                            : 'Built-in sample scenario uses deterministic zero-cost checks. Upload any PDF above to run live 3-model AI verification.'}
+                        </p>
                       </>
                     ) : null}
                   </td>

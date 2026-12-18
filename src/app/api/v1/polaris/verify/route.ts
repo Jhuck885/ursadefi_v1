@@ -1,27 +1,65 @@
-import { demoScopeFromHeaders, tenantFromAuthorization } from '@/lib/polaris/auth';
+import { clientIp } from '@/lib/auth-store';
+import { authenticatePolarisRequest } from '@/lib/polaris/auth';
+import { consumePdfAiRateLimit } from '@/lib/polaris/rate-limit';
 import { getPolarisRuntime } from '@/lib/polaris/runtime';
-import { verifyInvoice } from '@/lib/polaris/verify';
+import { asAsyncStore, createPostgresStore } from '@/lib/polaris/store';
+import { isDemoFixtureVerifyRequest, verifyInvoice } from '@/lib/polaris/verify';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
-function json(body: unknown, status = 200): Response {
-  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+const MAX_BODY = 15_000_000;
+
+function json(body: unknown, status = 200, extra?: Record<string, string>): Response {
+  return Response.json(body, {
+    status,
+    headers: { 'Cache-Control': 'no-store', ...extra },
+  });
 }
 
 export async function POST(request: Request) {
-  const tenantId = tenantFromAuthorization(request.headers.get('authorization'));
-  if (!tenantId) {
+  const auth = await authenticatePolarisRequest(request.headers.get('authorization'), request.headers);
+  if (!auth) {
     return json({ error: 'unauthorized', message: 'A Polaris One API key is required.' }, 401);
   }
+
   let body: unknown;
   try {
-    body = await request.json();
+    const text = await request.text();
+    if (text.length > MAX_BODY) {
+      return json({ error: 'file_too_large', message: 'Request payload is too large.' }, 413);
+    }
+    body = JSON.parse(text) as unknown;
   } catch {
     return json({ error: 'invalid_json', message: 'The verify body must be JSON.' }, 400);
   }
-  const storeScope = demoScopeFromHeaders(tenantId, request.headers);
-  const outcome = verifyInvoice({ tenantId, storeScope, body, runtime: getPolarisRuntime() });
+
+  if (auth.mode === 'demo' && !isDemoFixtureVerifyRequest(body)) {
+    const limit = consumePdfAiRateLimit(clientIp(request));
+    if (!limit.ok) {
+      return json(
+        {
+          error: 'rate_limited',
+          message: 'Too many uploaded PDF verifications from this address. Try a sample scenario or wait a few minutes.',
+        },
+        429,
+        { 'Retry-After': String(limit.retryAfterSec) },
+      );
+    }
+  }
+
+  const runtimeCtx = getPolarisRuntime();
+  const store = auth.mode === 'tenant' ? createPostgresStore() : asAsyncStore(runtimeCtx.store);
+  const outcome = await verifyInvoice({
+    tenantId: auth.tenantId,
+    storeScope: auth.storeScope,
+    mode: auth.mode,
+    body,
+    runtime: runtimeCtx,
+    store,
+  });
+
   if (outcome.kind === 'rejected') {
     return json({ error: outcome.error, message: outcome.message }, outcome.status);
   }

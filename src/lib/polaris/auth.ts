@@ -1,5 +1,7 @@
 import { timingSafeEqual } from 'crypto';
 import { DEMO_SANDBOX_KEY, DEMO_TENANT_ID } from './demo-public';
+import { sha256Hex } from './hash';
+import { polarisAdminClient } from './supabase';
 
 function safeEqual(left: string, right: string): boolean {
   const a = Buffer.from(left);
@@ -8,12 +10,16 @@ function safeEqual(left: string, right: string): boolean {
   return timingSafeEqual(a, b);
 }
 
-/** Demo sandbox key, plus optional POLARIS_API_KEYS entries of `key:tenant`. */
-export function tenantFromAuthorization(header: string | null): string | null {
+function bearerToken(header: string | null): string | null {
   if (!header) return null;
   const match = /^Bearer\s+(\S+)$/.exec(header);
-  if (!match) return null;
-  const presented = match[1];
+  return match ? match[1] : null;
+}
+
+/** Demo sandbox key, plus optional POLARIS_API_KEYS entries of `key:tenant`. */
+export function tenantFromAuthorization(header: string | null): string | null {
+  const presented = bearerToken(header);
+  if (!presented) return null;
   if (safeEqual(presented, DEMO_SANDBOX_KEY)) return DEMO_TENANT_ID;
   const configured = process.env.POLARIS_API_KEYS;
   if (!configured) return null;
@@ -38,4 +44,62 @@ export function demoScopeFromHeaders(tenantId: string, headers: Headers): string
   const session = headers.get('x-polaris-demo-session')?.trim();
   if (!session || !DEMO_SESSION_RE.test(session)) return DEMO_TENANT_ID;
   return `${DEMO_TENANT_ID}:${session}`;
+}
+
+export type PolarisAuthContext = {
+  tenantId: string;
+  storeScope: string;
+  mode: 'demo' | 'tenant';
+};
+
+/**
+ * Authenticates a Polaris One API request against the demo sandbox credential,
+ * POLARIS_API_KEYS env fallback, or SHA-256 hashed keys in public.polaris_api_keys.
+ * Fails closed (returns null) if unknown, revoked, suspended, or DB lookup fails.
+ */
+export async function authenticatePolarisRequest(
+  authHeader: string | null,
+  headers: Headers,
+): Promise<PolarisAuthContext | null> {
+  const syncTenant = tenantFromAuthorization(authHeader);
+  if (syncTenant) {
+    return syncTenant === DEMO_TENANT_ID
+      ? { tenantId: DEMO_TENANT_ID, storeScope: demoScopeFromHeaders(DEMO_TENANT_ID, headers), mode: 'demo' }
+      : { tenantId: syncTenant, storeScope: syncTenant, mode: 'tenant' };
+  }
+
+  const presented = bearerToken(authHeader);
+  if (!presented) return null;
+  const client = polarisAdminClient();
+  if (!client) return null;
+
+  const keyHash = sha256Hex(presented);
+  const { data: keyRow, error: keyError } = await client
+    .from('polaris_api_keys')
+    .select('id, tenant_id, revoked_at')
+    .eq('key_hash', keyHash)
+    .maybeSingle();
+
+  if (keyError || !keyRow || keyRow.revoked_at) return null;
+  const tenantId = typeof keyRow.tenant_id === 'string' ? keyRow.tenant_id : '';
+  if (!tenantId) return null;
+
+  const { data: tenantRow, error: tenantError } = await client
+    .from('polaris_tenants')
+    .select('status')
+    .eq('tenant_id', tenantId)
+    .maybeSingle();
+
+  if (tenantError || !tenantRow || tenantRow.status !== 'active') return null;
+
+  try {
+    await client
+      .from('polaris_api_keys')
+      .update({ last_used_at: new Date().toISOString() })
+      .eq('id', keyRow.id);
+  } catch {
+    // Best-effort audit timestamp; do not block verification on metadata update.
+  }
+
+  return { tenantId, storeScope: tenantId, mode: 'tenant' };
 }

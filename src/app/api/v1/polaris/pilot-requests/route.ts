@@ -1,3 +1,4 @@
+import { metric } from '@vercel/functions';
 import { clientIp } from '@/lib/auth-store';
 import { MissingEnvError } from '@/lib/env.server';
 import { consumePilotRateLimit } from '@/lib/polaris/pilot-rate-limit';
@@ -87,12 +88,14 @@ export async function POST(request: Request): Promise<Response> {
     });
   } catch (error) {
     if (error instanceof PilotStoreUnavailable) {
+      metric('polaris.pilot_request', 1, { outcome: error.reason });
       const message =
         error.reason === 'unconfigured'
           ? 'Pilot request storage is not configured yet.'
           : 'Pilot request could not be saved.';
       return json({ error: message }, 503);
     }
+    metric('polaris.pilot_request', 1, { outcome: 'error' });
     console.error('[polaris/pilot-requests] save failed');
     return json({ error: 'Pilot request could not be saved.' }, 503);
   }
@@ -104,5 +107,6 @@ export async function POST(request: Request): Promise<Response> {
     console.error(`[polaris/pilot-requests] notify failed: ${name}`);
   }
 
+  metric('polaris.pilot_request', 1, { outcome: 'saved' });
   return json({ ok: true, requestId: saved.id }, 201);
 }

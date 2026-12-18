@@ -4,13 +4,22 @@ import { sumLineAmounts } from './money';
 import { parseInvoiceJson, type ExtractedInvoice } from './document';
 import type { Consensus, ModelVote, ModelVoteName } from './types';
 
-export const MODEL_PINS = [
+export type ModelPin = {
+  readonly label: string;
+  readonly pin: string;
+};
+
+export const MODEL_PINS: readonly ModelPin[] = [
   { label: 'Model A', pin: 'family-a-structure@1.0.0' },
   { label: 'Model B', pin: 'family-b-bytes@1.0.0' },
   { label: 'Model C', pin: 'family-c-crossfoot@1.0.0' },
 ] as const;
 
-export const MODEL_PINS_HASH = `sha256:${sha256Hex(MODEL_PINS.map((pin) => pin.pin).join('\n'))}`;
+export function modelPinsHash(pins: readonly ModelPin[] = MODEL_PINS): string {
+  return `sha256:${sha256Hex(pins.map((pin) => pin.pin).join('\n'))}`;
+}
+
+export const MODEL_PINS_HASH = modelPinsHash(MODEL_PINS);
 
 const AFFIRMATIVE = new Set<ModelVoteName>(['CLEAN', 'MATCH']);
 const BLOCKED_FLAGS = new Set(['DRAFT', 'VOID', 'CREDIT_MEMO', 'PACKING_SLIP', 'PURCHASE_ORDER']);
@@ -22,7 +31,7 @@ export type ModelInput = {
 
 export type ModelRunner = (input: ModelInput) => ModelVote[];
 
-/** Three independent checkers. A PASS needs every one to affirm. */
+/** Three deterministic fixture checkers. A PASS needs every one to affirm. */
 export function defaultModels(input: ModelInput): ModelVote[] {
   const blocked = input.extracted.flags.some((flag) => BLOCKED_FLAGS.has(flag));
   const structure: ModelVoteName = blocked ? 'FAIL' : 'CLEAN';
@@ -44,9 +53,9 @@ export function defaultModels(input: ModelInput): ModelVote[] {
   return MODEL_PINS.map((pin, index) => ({ label: pin.label, pin: pin.pin, vote: votes[index] }));
 }
 
-export function consensusFrom(votes: ModelVote[]): Consensus {
+export function consensusFrom(votes: ModelVote[], expectedPins: readonly ModelPin[] = MODEL_PINS): Consensus {
   const affirmations = votes.filter((vote) => AFFIRMATIVE.has(vote.vote)).length;
-  const pinned = MODEL_PINS.every((pin, index) => votes[index]?.pin === pin.pin && votes[index]?.label === pin.label);
+  const pinned = expectedPins.every((pin, index) => votes[index]?.pin === pin.pin && votes[index]?.label === pin.label);
   const passed = pinned && votes.length === REQUIRED_AFFIRMATIONS && affirmations === REQUIRED_AFFIRMATIONS;
   return { affirmations, required: REQUIRED_AFFIRMATIONS, passed, votes };
 }

@@ -27,6 +27,10 @@ export function normalizeName(value: string): string {
   return value.trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
+export function normalizePayout(value: string): string {
+  return value.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
 function readLine(value: unknown): LineItem | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const line = value as Record<string, unknown>;
@@ -77,27 +81,42 @@ export function parseInvoiceJson(text: string): ExtractedInvoice | null {
   };
 }
 
+export type DocumentEnvelopeCheck =
+  | { ok: true; kind: 'pdf' | 'polaris_json'; bytes: Uint8Array }
+  | { ok: false; code: 'file_too_large' | 'unsupported_media_type' | 'invalid_document' | 'page_limit' };
+
+/** Validates media type, byte size, PDF header, and maximum page count before processing. */
+export function validateDocumentEnvelope(mediaType: string, bytes: Uint8Array): DocumentEnvelopeCheck {
+  if (bytes.byteLength === 0) return { ok: false, code: 'invalid_document' };
+  if (bytes.byteLength > MAX_DOCUMENT_BYTES) return { ok: false, code: 'file_too_large' };
+  if (mediaType === 'application/pdf') {
+    const header = new TextDecoder('latin1').decode(bytes.subarray(0, 5));
+    if (header !== '%PDF-') return { ok: false, code: 'invalid_document' };
+    if (pdfPageCount(bytes) > MAX_PDF_PAGES) return { ok: false, code: 'page_limit' };
+    return { ok: true, kind: 'pdf', bytes };
+  }
+  if (mediaType === 'application/vnd.polaris.invoice+json') {
+    return { ok: true, kind: 'polaris_json', bytes };
+  }
+  return { ok: false, code: 'unsupported_media_type' };
+}
+
 export type DocumentRead =
   | { ok: true; bytes: Uint8Array; extracted: ExtractedInvoice; canonical: string }
   | { ok: false; code: 'file_too_large' | 'unsupported_media_type' | 'invalid_document' | 'page_limit' | 'unreadable' };
 
 export function readDocument(mediaType: string, bytes: Uint8Array): DocumentRead {
-  if (bytes.byteLength === 0) return { ok: false, code: 'invalid_document' };
-  if (bytes.byteLength > MAX_DOCUMENT_BYTES) return { ok: false, code: 'file_too_large' };
+  const envelope = validateDocumentEnvelope(mediaType, bytes);
+  if (!envelope.ok) return envelope;
   let jsonText: string | null = null;
-  if (mediaType === 'application/pdf') {
-    const header = new TextDecoder('latin1').decode(bytes.subarray(0, 5));
-    if (header !== '%PDF-') return { ok: false, code: 'invalid_document' };
-    if (pdfPageCount(bytes) > MAX_PDF_PAGES) return { ok: false, code: 'page_limit' };
+  if (envelope.kind === 'pdf') {
     const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
     const start = text.indexOf(MARK_BEGIN);
     const end = text.indexOf(MARK_END);
     if (start < 0 || end <= start) return { ok: false, code: 'unreadable' };
     jsonText = text.slice(start + MARK_BEGIN.length, end).trim();
-  } else if (mediaType === 'application/vnd.polaris.invoice+json') {
-    jsonText = new TextDecoder('utf-8', { fatal: false }).decode(bytes).trim();
   } else {
-    return { ok: false, code: 'unsupported_media_type' };
+    jsonText = new TextDecoder('utf-8', { fatal: false }).decode(bytes).trim();
   }
   const extracted = parseInvoiceJson(jsonText);
   if (!extracted) return { ok: false, code: 'unreadable' };
@@ -105,13 +124,13 @@ export function readDocument(mediaType: string, bytes: Uint8Array): DocumentRead
 }
 
 export function sameInvoice(document: InvoiceBody, claim: InvoiceBody): boolean {
-  if (document.vendor_name !== claim.vendor_name) return false;
+  if (normalizeName(document.vendor_name) !== normalizeName(claim.vendor_name)) return false;
   if (document.vendor_id !== claim.vendor_id) return false;
-  if (document.invoice_number !== claim.invoice_number) return false;
+  if (normalizeInvoiceNumber(document.invoice_number) !== normalizeInvoiceNumber(claim.invoice_number)) return false;
   if (document.invoice_date !== claim.invoice_date) return false;
   if ((document.po_number ?? null) !== (claim.po_number ?? null)) return false;
-  if (document.currency !== claim.currency) return false;
-  if (document.payout_destination !== claim.payout_destination) return false;
+  if (document.currency.toUpperCase() !== claim.currency.toUpperCase()) return false;
+  if (normalizePayout(document.payout_destination) !== normalizePayout(claim.payout_destination)) return false;
   if (document.total_minor !== claim.total_minor) return false;
   if (document.line_items.length !== claim.line_items.length) return false;
   return document.line_items.every((line, index) => {

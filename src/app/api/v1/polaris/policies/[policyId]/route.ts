@@ -1,6 +1,6 @@
-import { demoScopeFromHeaders, tenantFromAuthorization } from '@/lib/polaris/auth';
-import { policyFor } from '@/lib/polaris/policy';
+import { authenticatePolarisRequest } from '@/lib/polaris/auth';
 import { getPolarisRuntime } from '@/lib/polaris/runtime';
+import { asAsyncStore, createPostgresStore, type Usage } from '@/lib/polaris/store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -12,15 +12,26 @@ function json(body: unknown, status = 200): Response {
 }
 
 export async function GET(request: Request, context: Ctx) {
-  const tenantId = tenantFromAuthorization(request.headers.get('authorization'));
-  if (!tenantId) {
+  const auth = await authenticatePolarisRequest(request.headers.get('authorization'), request.headers);
+  if (!auth) {
     return json({ error: 'unauthorized', message: 'A Polaris One API key is required.' }, 401);
   }
+
   const { policyId } = await context.params;
-  const policy = policyFor(tenantId, policyId);
-  if (!policy) return json({ error: 'unknown_policy', message: 'Policy ID was not found for this tenant.' }, 404);
-  const storeScope = demoScopeFromHeaders(tenantId, request.headers);
-  const usage = getPolarisRuntime().store.usage(storeScope, policy.vendor_id, getPolarisRuntime().now());
+  const runtimeCtx = getPolarisRuntime();
+  const policy = await runtimeCtx.policyLoader(auth.tenantId, policyId);
+  if (!policy) {
+    return json({ error: 'unknown_policy', message: 'Policy ID was not found for this tenant.' }, 404);
+  }
+
+  const store = auth.mode === 'tenant' ? createPostgresStore() : asAsyncStore(runtimeCtx.store);
+  let usage: Usage;
+  try {
+    usage = await store.usage(auth.storeScope, policy.vendor_id, runtimeCtx.now());
+  } catch {
+    return json({ error: 'store_unavailable', message: 'Policy velocity store is temporarily unavailable.' }, 503);
+  }
+
   return json({
     policy_id: policy.policy_id,
     rules_version: policy.rules_version,

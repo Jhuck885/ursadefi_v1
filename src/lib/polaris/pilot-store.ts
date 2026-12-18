@@ -1,6 +1,6 @@
 import 'server-only';
-import { createClient } from '@supabase/supabase-js';
 import type { PilotInput } from './pilot-request';
+import { polarisAdminClient } from './supabase';
 
 export class PilotStoreUnavailable extends Error {
   readonly reason: 'unconfigured' | 'failed';
@@ -21,19 +21,10 @@ const DEFAULT_FROM = 'Polaris One <noreply@ursadefi.com>';
 const NOTIFY_TIMEOUT_MS = 8000;
 const LINE_BREAK = /[\r\n]/;
 
-function credentials(): { url: string; key: string } {
-  const url = (process.env.SUPABASE_URL || '').trim();
-  const key = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-  if (!url || !key || !/^https:\/\//.test(url)) throw new PilotStoreUnavailable('unconfigured');
-  return { url, key };
-}
-
 /** Insert one request with the service-role client. Throws when storage is not configured or the write fails. */
 export async function savePilotRequest(row: PilotRow): Promise<{ id: string }> {
-  const { url, key } = credentials();
-  const client = createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
+  const client = polarisAdminClient();
+  if (!client) throw new PilotStoreUnavailable('unconfigured');
   const { data, error } = await client.from('polaris_pilot_requests').insert(row).select('id').single();
   if (error || !data || typeof (data as { id?: unknown }).id !== 'string') throw new PilotStoreUnavailable('failed');
   return { id: (data as { id: string }).id };

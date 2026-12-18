@@ -1,5 +1,7 @@
-import { demoScopeFromHeaders, tenantFromAuthorization } from '@/lib/polaris/auth';
+import { metric } from '@vercel/functions';
+import { authenticatePolarisRequest } from '@/lib/polaris/auth';
 import { getPolarisRuntime } from '@/lib/polaris/runtime';
+import { asAsyncStore, createPostgresStore } from '@/lib/polaris/store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -9,8 +11,9 @@ function json(body: unknown, status = 200): Response {
 }
 
 export async function POST(request: Request) {
-  const tenantId = tenantFromAuthorization(request.headers.get('authorization'));
-  if (!tenantId) return json({ error: 'unauthorized', message: 'A Polaris One API key is required.' }, 401);
+  const auth = await authenticatePolarisRequest(request.headers.get('authorization'), request.headers);
+  if (!auth) return json({ error: 'unauthorized', message: 'A Polaris One API key is required.' }, 401);
+
   let body: unknown;
   try {
     body = await request.json();
@@ -20,10 +23,19 @@ export async function POST(request: Request) {
   if (!body || typeof body !== 'object' || Array.isArray(body) || typeof (body as { jti?: unknown }).jti !== 'string') {
     return json({ error: 'invalid_request', message: 'jti is required.' }, 400);
   }
+
   const jti = (body as { jti: string }).jti;
-  const runtime = getPolarisRuntime();
-  const storeScope = demoScopeFromHeaders(tenantId, request.headers);
-  const result = runtime.store.consume(jti, runtime.now(), storeScope);
+  const runtimeCtx = getPolarisRuntime();
+  const store = auth.mode === 'tenant' ? createPostgresStore() : asAsyncStore(runtimeCtx.store);
+  let result: 'ok' | 'missing' | 'used' | 'expired';
+  try {
+    result = await store.consume(jti, runtimeCtx.now(), auth.storeScope);
+  } catch {
+    metric('polaris.receipt_consume', 1, { outcome: 'error', mode: auth.mode });
+    return json({ error: 'store_unavailable', message: 'Receipt store is temporarily unavailable.' }, 503);
+  }
+
+  metric('polaris.receipt_consume', 1, { outcome: result, mode: auth.mode });
   if (result === 'ok') return json({ jti, consumed: true });
   if (result === 'used') return json({ error: 'jti_already_used', message: 'This receipt was already used.' }, 409);
   if (result === 'expired') {

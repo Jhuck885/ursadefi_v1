@@ -60,7 +60,7 @@ export default function PolarisOnePage() {
       <footer className="po-foot">
         <div className="po-foot-row">
           <strong>A product of Ursa Holdings</strong>
-          <p>Sample fixtures for demonstration. Uploaded PDFs are used only to run this verification.</p>
+          <p>Sample fixtures for quick testing. Uploaded PDFs run live multi-model verification against the demo policy.</p>
         </div>
         <p className="po-foot-micro">Verdicts are advice. Your own rules decide payment.</p>
       </footer>
