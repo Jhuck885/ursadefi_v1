@@ -32,6 +32,16 @@ function toFiniteNum(v: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** Dollar strike label. Null, zero, and negative strikes stay unavailable — never a placeholder level. */
+function formatStrikeUsd(strike: number | null): string | null {
+  if (strike === null || !Number.isFinite(strike) || strike <= 0) return null;
+  const fractionDigits = Number.isInteger(strike) ? 0 : 2;
+  return `$${strike.toLocaleString('en-US', {
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  })}`;
+}
+
 const PILLAR_META: { key: PillarKey; shortLabel: string; title: string; weight: number }[] = [
   { key: 'x', shortLabel: 'X+GT', title: 'Social & search intent (X posts + Google Trends)', weight: FIXED_WEIGHTS.x },
   { key: 'etf', shortLabel: 'ETF', title: 'US spot ETF flows', weight: FIXED_WEIGHTS.etf },
@@ -425,8 +435,9 @@ function KalshiCrossCheckChart({
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
   const xcheck = latest?.kalshi_xcheck ?? null;
-  const strike = toFiniteNum(latest?.kalshi_xcheck_strike ?? xcheck?.strike);
-  const strikeK = strike ? Math.round(strike / 1000) : 40;
+  const strikeRaw = toFiniteNum(latest?.kalshi_xcheck_strike ?? xcheck?.strike);
+  const strike = strikeRaw !== null && strikeRaw > 0 ? strikeRaw : null;
+  const strikeLabel = formatStrikeUsd(strike);
   const spot = toFiniteNum(latest?.xcheck_coinbase_spot ?? xcheck?.coinbase_spot ?? latest?.btc_coinbase);
   const kalshiMid = toFiniteNum(latest?.kalshi_xcheck_mid ?? xcheck?.kalshi_mid);
   const kalshiBid = toFiniteNum(xcheck?.kalshi_bid);
@@ -469,7 +480,7 @@ function KalshiCrossCheckChart({
     {
       id: 'kalshi',
       name: 'Kalshi (US CFTC)',
-      contract: `Below $${strikeK}k`,
+      contract: strikeLabel ? `Below ${strikeLabel}` : 'Strike unavailable',
       mid: kalshiMid,
       bid: kalshiBid,
       ask: kalshiAsk,
@@ -478,7 +489,7 @@ function KalshiCrossCheckChart({
     {
       id: 'polymarket',
       name: 'Polymarket (Intl)',
-      contract: `Dip to $${strikeK}k`,
+      contract: strikeLabel ? `Dip to ${strikeLabel}` : 'Strike unavailable',
       mid: pmMid,
       bid: pmBid,
       ask: pmAsk,
@@ -567,16 +578,32 @@ function KalshiCrossCheckChart({
         <StatusBadge status={xcheckStatus} />
       </div>
 
+      <p
+        className="text-[11px] leading-relaxed text-[var(--text-muted)]"
+        title="Downside strike rule: liquid Kalshi below-contract matched to an open Polymarket dip, 10-25% log-below Coinbase spot and closest to 15% below. If that band is empty, the nearest qualifying strike under spot is used."
+      >
+        Strike is chosen live: a liquid Kalshi below-contract (spread at most 5 cents, open interest above zero, unexpired)
+        matched to an open Polymarket downside market at the same strike. It must sit 10-25% log-below Coinbase spot, and
+        the one closest to 15% below wins. If none qualifies in that band, the nearest qualifying strike under spot is used.
+        No fixed dollar strike or expiry.
+      </p>
+
       {/* Prompting question + Strike / Spot Context */}
       <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs sm:text-sm">
         <p className="font-medium text-[var(--text-primary)]">
-          Implied probability of BTC dipping below <span className="font-mono font-semibold">${strikeK},000</span>
+          {strikeLabel ? (
+            <>
+              Implied probability of BTC dipping below <span className="font-mono font-semibold">{strikeLabel}</span>
+            </>
+          ) : (
+            'Downside strike unavailable'
+          )}
         </p>
         {spot !== null && (
           <p className="text-xs text-[var(--text-muted)] font-mono">
             Spot ${spot.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            {dropToStrikePct !== null
-              ? ` · $${strikeK}k strike (${dropToStrikePct >= 0 ? '+' : ''}${dropToStrikePct.toFixed(1)}% vs spot)`
+            {strikeLabel && dropToStrikePct !== null
+              ? ` · ${strikeLabel} strike (${dropToStrikePct >= 0 ? '+' : ''}${dropToStrikePct.toFixed(1)}% vs spot)`
               : ''}
           </p>
         )}
@@ -905,7 +932,7 @@ function KalshiCrossCheckChart({
         <div>
           Polymarket Contract:{' '}
           <span className="text-[var(--text-secondary)]">
-            {xcheck?.pm_question ?? `Will Bitcoin dip to $${strikeK},000?`}
+            {xcheck?.pm_question ?? (strikeLabel ? `Will Bitcoin dip to ${strikeLabel}?` : 'Polymarket downside contract unavailable')}
           </span>
           <br />
           Data as of:{' '}
@@ -1261,7 +1288,10 @@ export default function SentimentDashboard({
             <p>
               <strong>rev2 → rev3 audit change:</strong> A 60/40 Polymarket/Kalshi race-contract blend tested in rev2 was
               rejected after SuperGrok red-team review found thin asks (~$620), twitchy quote moves, and rapid rollover cliffs.
-              Kalshi (KalshiEX LLC, CFTC PR 8302-20) is strictly read-only at 0% weight comparing downside strikes.
+              Kalshi (KalshiEX LLC, CFTC PR 8302-20) is strictly read-only at 0% weight. The cross-check strike is chosen
+              live from open month and year minimum markets: 10-25% log-below Coinbase spot, closest to 15% below, matching
+              an open Polymarket downside contract. If that band is empty, the nearest qualifying strike under spot is used.
+              It is not pinned to a dollar strike, ticker, or year.
             </p>
           </div>
 
