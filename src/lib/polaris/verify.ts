@@ -181,7 +181,7 @@ function emptyChecks(evidence: string): ProofCheck[] {
     flag('po_math', 'PO & Line-Item Math', 'L1'),
     flag('duplicate', 'Duplicate Check', 'L1'),
     flag('spend_cap', 'Spend Cap', 'L1'),
-    flag('document_integrity', 'Multi-Model Document Integrity', 'L2'),
+    flag('document_integrity', 'Document Integrity Consensus', 'L2'),
   ];
 }
 
@@ -204,6 +204,7 @@ type Draft = {
   l2Ms: number | null;
   policy: Policy | null;
   policyId: string;
+  storeScope: string;
   invoiceHash: string;
   amountMinor: number;
   currency: string;
@@ -227,7 +228,7 @@ function seal(runtime: Runtime, draft: Draft, started: number): Receipt {
   if (duplicateRow && duplicateRow.status === 'PASS') {
     duplicateRow.evidence = [
       'No earlier invoice with this vendor and number, or this document.',
-      `Atomic idempotency · replay protected · ${shortId(jti)}`,
+      `Session idempotency check (in-memory sandbox) · ${shortId(jti)}`,
     ];
   }
   let receipt: Receipt = {
@@ -265,9 +266,9 @@ function seal(runtime: Runtime, draft: Draft, started: number): Receipt {
   if (receipt.verdict === 'PASS' && !receipt.ed25519_signature) {
     receipt = { ...receipt, verdict: 'ESCALATE', reasons: ['Verification could not be signed. Hold payment.'] };
   }
-  if (draft.persist && !draft.duplicate && draft.policy && draft.vendorId && draft.invoiceNumberNorm) {
+  if (draft.persist && !draft.duplicate && draft.policy && draft.vendorId && draft.invoiceNumberNorm && receipt.verdict === 'PASS') {
     runtime.store.remember({
-      tenantId: draft.policy.tenant_id,
+      tenantId: draft.storeScope,
       vendorId: draft.vendorId,
       invoiceNumberNorm: draft.invoiceNumberNorm,
       invoiceHash: draft.invoiceHash,
@@ -275,19 +276,19 @@ function seal(runtime: Runtime, draft: Draft, started: number): Receipt {
       jti: receipt.jti,
     });
     runtime.store.record({
-      tenantId: draft.policy.tenant_id,
+      tenantId: draft.storeScope,
       vendorId: draft.vendorId,
-      amountMinor: receipt.verdict === 'PASS' ? draft.amountMinor : 0,
+      amountMinor: draft.amountMinor,
       at: nowMs,
     });
   }
   if (receipt.ed25519_signature && draft.policy) {
-    runtime.store.saveReceipt(receipt.jti, Date.parse(receipt.expires_at), draft.policy.tenant_id);
+    runtime.store.saveReceipt(receipt.jti, Date.parse(receipt.expires_at), draft.storeScope);
   }
   return receipt;
 }
 
-function decide(tenantId: string, body: unknown, runtime: Runtime): Receipt {
+function decide(tenantId: string, storeScope: string, body: unknown, runtime: Runtime): Receipt {
   const started = performance.now();
   if (!isRecord(body)) throw new VerifyReject(400, 'invalid_json', 'The verify body must be a JSON object.');
   assertAllowed(body, TOP_ALLOW, 'body');
@@ -303,6 +304,9 @@ function decide(tenantId: string, body: unknown, runtime: Runtime): Receipt {
     throw new VerifyReject(400, 'invalid_request', 'document bytes are required. A document-verified PASS is not issued without them.');
   }
   const claim = body.claim === undefined ? null : parseClaim(body.claim);
+  if (body.document.content_base64.replace(/\s+/g, '').length > 14_000_000) {
+    throw new VerifyReject(413, 'file_too_large', 'This PDF is over 10 MB.');
+  }
   let bytes: Uint8Array;
   try {
     bytes = base64ToBytes(body.document.content_base64);
@@ -326,6 +330,7 @@ function decide(tenantId: string, body: unknown, runtime: Runtime): Receipt {
         l2Ms: null,
         policy,
         policyId: body.policy_id as string,
+        storeScope,
         invoiceHash,
         amountMinor: claim?.total_minor ?? 0,
         currency: claim?.currency ?? 'USD',
@@ -362,7 +367,7 @@ function decide(tenantId: string, body: unknown, runtime: Runtime): Receipt {
 
   const extracted = read.extracted;
   const parityOk = claim === null ? true : sameInvoice(extracted, claim);
-  const usage = runtime.store.usage(policy.tenant_id, extracted.vendor_id, runtime.now());
+  const usage = runtime.store.usage(storeScope, extracted.vendor_id, runtime.now());
   const breach = velocityBreach(usage, policy, extracted.total_minor);
   const perInvoiceOver = overBy(extracted.total_minor, policy.auto_pay_cap_minor);
 
@@ -414,14 +419,14 @@ function decide(tenantId: string, body: unknown, runtime: Runtime): Receipt {
   }
 
   const duplicateHit = runtime.store.findDuplicate(
-    policy.tenant_id,
+    storeScope,
     extracted.vendor_id,
     normalizeInvoiceNumber(extracted.invoice_number),
     invoiceHash,
   );
   const duplicateEvidence = duplicateHit
     ? [`Already verified · first seen ${formatUtc(duplicateHit.firstSeenAt)} · receipt ${shortId(duplicateHit.jti)}`]
-    : ['No earlier invoice with this vendor and number, or this document.', 'Atomic idempotency · replay protected'];
+    : ['No earlier invoice with this vendor and number, or this document.', 'Session idempotency check (in-memory sandbox)'];
 
   const spendFlag = perInvoiceOver > 0 || breach.spend || breach.count;
   const capLine =
@@ -483,7 +488,7 @@ function decide(tenantId: string, body: unknown, runtime: Runtime): Receipt {
     checks.push(
       check({
         id: 'document_integrity',
-        name: 'Multi-Model Document Integrity',
+        name: 'Document Integrity Consensus',
         layer: 'L2',
         status: 'SKIPPED',
         evidence: ['Not run: Layer 1 failed.'],
@@ -505,7 +510,7 @@ function decide(tenantId: string, body: unknown, runtime: Runtime): Receipt {
     checks.push(
       check({
         id: 'document_integrity',
-        name: 'Multi-Model Document Integrity',
+        name: 'Document Integrity Consensus',
         layer: 'L2',
         status: screenPassed ? 'PASS' : 'FLAG',
         evidence,
@@ -544,6 +549,7 @@ function decide(tenantId: string, body: unknown, runtime: Runtime): Receipt {
       l2Ms,
       policy,
       policyId: policy.policy_id,
+      storeScope,
       invoiceHash,
       amountMinor: extracted.total_minor,
       currency: extracted.currency,
@@ -600,9 +606,10 @@ function backstop(runtime: Runtime): Receipt {
   }
 }
 
-export function verifyInvoice(args: { tenantId: string; body: unknown; runtime: Runtime }): VerifyOutcome {
+export function verifyInvoice(args: { tenantId: string; storeScope?: string; body: unknown; runtime: Runtime }): VerifyOutcome {
   try {
-    const receipt = decide(args.tenantId, args.body, args.runtime);
+    const scope = args.storeScope ?? args.tenantId;
+    const receipt = decide(args.tenantId, scope, args.body, args.runtime);
     return { kind: 'receipt', receipt };
   } catch (error) {
     if (error instanceof VerifyReject) {

@@ -2,9 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DEMO_POLICY_ID, DEMO_SANDBOX_KEY, VERIFY_PATH } from '@/lib/polaris/demo-public';
-import { bytesToBase64, scenarioById, scenarioRequest, SCENARIOS, type ScenarioId } from '@/lib/polaris/fixtures';
+import { bytesToBase64, scenarioById, scenarioPdf, scenarioRequest, SCENARIOS, type ScenarioId } from '@/lib/polaris/fixtures';
 import { formatMinor, formatMoney } from '@/lib/polaris/money';
 import type { CheckStatus, HighlightField, InvoiceBody, ModelVoteName, ProofCheck, Receipt, Verdict } from '@/lib/polaris/types';
+
+function createSessionId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `sess_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+}
 
 type PublicPolicy = {
   policy_id: string;
@@ -23,12 +30,12 @@ type PublicPolicy = {
 type PanelError = { title: string; body: string };
 type Source = 'scenario' | 'upload';
 
-const READY_CHECKS: { name: string; layer: 'L1' | 'L2' }[] = [
-  { name: 'Vendor & Payout Match', layer: 'L1' },
-  { name: 'PO & Line-Item Math', layer: 'L1' },
-  { name: 'Duplicate Check', layer: 'L1' },
-  { name: 'Spend Cap', layer: 'L1' },
-  { name: 'Multi-Model Document Integrity', layer: 'L2' },
+const READY_CHECKS: { id: ProofCheck['id']; name: string; layer: 'L1' | 'L2' }[] = [
+  { id: 'vendor_payout', name: 'Vendor & Payout Match', layer: 'L1' },
+  { id: 'po_math', name: 'PO & Line-Item Math', layer: 'L1' },
+  { id: 'duplicate', name: 'Duplicate Check', layer: 'L1' },
+  { id: 'spend_cap', name: 'Spend Cap', layer: 'L1' },
+  { id: 'document_integrity', name: 'Document Integrity Consensus', layer: 'L2' },
 ];
 
 function shortHash(value: string): string {
@@ -241,11 +248,16 @@ export default function PolarisWorkbench() {
   const [copied, setCopied] = useState<'json' | 'curl' | null>(null);
   const verdictRef = useRef<HTMLElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const sessionRef = useRef<string>('');
 
-  const loadPolicy = useCallback(async () => {
+  const loadPolicy = useCallback(async (sessionOverride?: string) => {
+    const sid = sessionOverride ?? sessionRef.current;
     try {
       const response = await fetch(`/api/v1/polaris/policies/${DEMO_POLICY_ID}`, {
-        headers: { Authorization: `Bearer ${DEMO_SANDBOX_KEY}` },
+        headers: {
+          Authorization: `Bearer ${DEMO_SANDBOX_KEY}`,
+          ...(sid ? { 'X-Polaris-Demo-Session': sid } : {}),
+        },
       });
       if (!response.ok) throw new Error(String(response.status));
       const body = (await response.json()) as PublicPolicy;
@@ -257,7 +269,9 @@ export default function PolarisWorkbench() {
   }, []);
 
   useEffect(() => {
-    void loadPolicy();
+    const sid = createSessionId();
+    sessionRef.current = sid;
+    void loadPolicy(sid);
   }, [loadPolicy]);
 
   useEffect(() => {
@@ -288,6 +302,13 @@ export default function PolarisWorkbench() {
     setRequestBody(null);
   };
 
+  const rotateSession = useCallback(() => {
+    const sid = createSessionId();
+    sessionRef.current = sid;
+    void loadPolicy(sid);
+    return sid;
+  }, [loadPolicy]);
+
   const choose = (id: ScenarioId) => {
     if (file) URL.revokeObjectURL(file.url);
     setFile(null);
@@ -295,6 +316,24 @@ export default function PolarisWorkbench() {
     setSelected(id);
     setSource('scenario');
     resetResult();
+    rotateSession();
+  };
+
+  const downloadSamplePdf = () => {
+    const targetId = selected ?? 'clean';
+    const scenario = scenarioById(targetId);
+    const bytes = scenarioPdf(targetId);
+    const copy = new Uint8Array(bytes.byteLength);
+    copy.set(bytes);
+    const blob = new Blob([copy], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `${scenario.fixtureId}.pdf`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const takeFile = (next: File) => {
@@ -321,10 +360,12 @@ export default function PolarisWorkbench() {
     });
   };
 
-  const run = useCallback(async () => {
+  const run = useCallback(async (mode: 'clean' | 'replay' = 'clean') => {
     if (phase === 'running') return;
     const scenario = selected ? scenarioById(selected) : null;
     if (!scenario && !file) return;
+    const sid = mode === 'clean' && phase === 'result' ? createSessionId() : sessionRef.current || createSessionId();
+    sessionRef.current = sid;
     const body = file
       ? {
           policy_id: DEMO_POLICY_ID,
@@ -339,7 +380,11 @@ export default function PolarisWorkbench() {
     try {
       const response = await fetch(VERIFY_PATH, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${DEMO_SANDBOX_KEY}`, 'Content-Type': 'application/json' },
+        headers: {
+          Authorization: `Bearer ${DEMO_SANDBOX_KEY}`,
+          'Content-Type': 'application/json',
+          ...(sid ? { 'X-Polaris-Demo-Session': sid } : {}),
+        },
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(20000),
       });
@@ -352,7 +397,7 @@ export default function PolarisWorkbench() {
       }
       setReceipt(payload);
       setPhase('result');
-      void loadPolicy();
+      void loadPolicy(sid);
     } catch (error) {
       const name = error instanceof DOMException ? error.name : '';
       setReceipt(null);
@@ -470,6 +515,7 @@ export default function PolarisWorkbench() {
                   setFile(null);
                   setSelected('clean');
                   resetResult();
+                  rotateSession();
                 }}
               >
                 Remove
@@ -477,10 +523,18 @@ export default function PolarisWorkbench() {
             </div>
           ) : (
             <>
-              <span>or upload your own invoice PDF <span className="po-help">PDF only, up to 10 MB.</span></span>
-              <button type="button" className="po-text-btn" onClick={() => fileRef.current?.click()}>
-                Choose PDF
-              </button>
+              <span>
+                Drop a sample fixture PDF, or test any PDF{' '}
+                <span className="po-help">Unformatted PDFs fail closed to ESCALATE (10 MB / 10 pages max).</span>
+              </span>
+              <div className="po-drop-actions">
+                <button type="button" className="po-text-btn" onClick={downloadSamplePdf}>
+                  Sample PDF
+                </button>
+                <button type="button" className="po-text-btn" onClick={() => fileRef.current?.click()}>
+                  Choose PDF
+                </button>
+              </div>
             </>
           )}
           <input
@@ -495,7 +549,7 @@ export default function PolarisWorkbench() {
             }}
           />
         </div>
-        {file ? <p className="po-help">PDF attached. Structured fields come from the document.</p> : null}
+        {file ? <p className="po-help">Raw PDF bytes hashed with SHA-256. Fixture PDFs extract fields cleanly; arbitrary external PDFs fail closed to ESCALATE.</p> : null}
 
         {invoice ? (
           <InvoiceRows invoice={invoice} marks={marks} fixtureId={fixtureId} />
@@ -549,10 +603,15 @@ export default function PolarisWorkbench() {
         </section>
 
         <div className="po-action">
-          <button type="button" className="po-verify" disabled={disabled} aria-busy={phase === 'running'} onClick={() => void run()}>
+          <button type="button" className="po-verify" disabled={disabled} aria-busy={phase === 'running'} onClick={() => void run('clean')}>
             {phase === 'running' ? <span className="po-spin" aria-hidden="true" /> : null}
             {buttonLabel}
           </button>
+          {phase === 'result' && receipt?.verdict === 'PASS' ? (
+            <button type="button" className="po-secondary" onClick={() => void run('replay')}>
+              Test replay
+            </button>
+          ) : null}
           <span className="po-kbd po-mono">⌘/Ctrl + Enter</span>
         </div>
         {disabled && phase !== 'running' && !policy ? <p className="po-help">Loading the server policy.</p> : null}
@@ -570,7 +629,7 @@ export default function PolarisWorkbench() {
                 <span className="po-mono">Complete · {receipt.layers.l1_ms} ms</span>
               </div>
               <div className="po-step">
-                <span>{receipt.layers.l2_ms === null ? '–' : '■'} Layer 2 · Mismatched-family 3-model screen</span>
+                <span>{receipt.layers.l2_ms === null ? '–' : '■'} Layer 2 · 3-verifier consensus (sandbox simulation)</span>
                 <span className="po-mono">{receipt.layers.l2_ms === null ? 'Not run' : `Complete · ${receipt.layers.l2_ms} ms`}</span>
               </div>
             </>
@@ -629,7 +688,7 @@ export default function PolarisWorkbench() {
               </tr>
             </thead>
             <tbody>
-              {(phase === 'result' && receipt ? receipt.checks : READY_CHECKS.map((row) => ({ ...row, status: null as null, evidence: ['—'], id: row.name }))).map((row) => (
+              {(phase === 'result' && receipt ? receipt.checks : READY_CHECKS.map((row) => ({ ...row, status: null as null, evidence: ['—'] }))).map((row) => (
                 <tr key={row.name}>
                   <td>{row.name}</td>
                   <td>
@@ -645,14 +704,17 @@ export default function PolarisWorkbench() {
                         {line}
                       </div>
                     ))}
-                    {row.name === 'Multi-Model Document Integrity' && receipt?.consensus && phase === 'result' ? (
-                      <div className="po-models">
-                        {receipt.consensus.votes.map((vote) => (
-                          <span key={vote.pin} className="po-model po-mono">
-                            {vote.label} {voteMark(vote.vote)}
-                          </span>
-                        ))}
-                      </div>
+                    {row.id === 'document_integrity' && receipt?.consensus && phase === 'result' ? (
+                      <>
+                        <div className="po-models">
+                          {receipt.consensus.votes.map((vote) => (
+                            <span key={vote.pin} className="po-model po-mono">
+                              {vote.label} {voteMark(vote.vote)}
+                            </span>
+                          ))}
+                        </div>
+                        <p className="po-help">Sandbox runs 3 pinned local checks (structure, byte parity, line math); production routes across 3 separate model families.</p>
+                      </>
                     ) : null}
                   </td>
                   <td className="po-micro">{row.layer}</td>

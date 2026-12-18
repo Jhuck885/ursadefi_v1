@@ -1,4 +1,4 @@
-import { tenantFromAuthorization } from '@/lib/polaris/auth';
+import { demoScopeFromHeaders, tenantFromAuthorization } from '@/lib/polaris/auth';
 import { policyFor } from '@/lib/polaris/policy';
 import { getPolarisRuntime } from '@/lib/polaris/runtime';
 
@@ -19,7 +19,8 @@ export async function GET(request: Request, context: Ctx) {
   const { policyId } = await context.params;
   const policy = policyFor(tenantId, policyId);
   if (!policy) return json({ error: 'unknown_policy', message: 'Policy ID was not found for this tenant.' }, 404);
-  const usage = getPolarisRuntime().store.usage(policy.tenant_id, policy.vendor_id, getPolarisRuntime().now());
+  const storeScope = demoScopeFromHeaders(tenantId, request.headers);
+  const usage = getPolarisRuntime().store.usage(storeScope, policy.vendor_id, getPolarisRuntime().now());
   return json({
     policy_id: policy.policy_id,
     rules_version: policy.rules_version,

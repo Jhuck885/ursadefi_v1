@@ -1,4 +1,4 @@
-import { tenantFromAuthorization } from '@/lib/polaris/auth';
+import { demoScopeFromHeaders, tenantFromAuthorization } from '@/lib/polaris/auth';
 import { getPolarisRuntime } from '@/lib/polaris/runtime';
 import { verifyInvoice } from '@/lib/polaris/verify';
 
@@ -20,7 +20,8 @@ export async function POST(request: Request) {
   } catch {
     return json({ error: 'invalid_json', message: 'The verify body must be JSON.' }, 400);
   }
-  const outcome = verifyInvoice({ tenantId, body, runtime: getPolarisRuntime() });
+  const storeScope = demoScopeFromHeaders(tenantId, request.headers);
+  const outcome = verifyInvoice({ tenantId, storeScope, body, runtime: getPolarisRuntime() });
   if (outcome.kind === 'rejected') {
     return json({ error: outcome.error, message: outcome.message }, outcome.status);
   }

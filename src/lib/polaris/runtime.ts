@@ -24,7 +24,7 @@ export function createRuntime(options?: {
   if (options && 'signer' in options) signer = options.signer ?? null;
   else if (process.env.POLARIS_SIGNING_SEED === 'disabled') signer = null;
   else signer = signerFromSeed(process.env.POLARIS_SIGNING_SEED || DEMO_SEED);
-  const store = createMemoryStore();
+  const store = createMemoryStore({ seedVelocity: options?.seedVelocity });
   if (options?.seedVelocity !== false) {
     store.record({
       tenantId: DEMO_TENANT_ID,

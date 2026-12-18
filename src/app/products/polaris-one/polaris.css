@@ -157,11 +157,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 0 12px;
+  padding: 6px 12px;
   background: #ffffff;
   color: #111111;
   font-size: 14px;
 }
+.po-drop-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .po-drop-hot { border: 2px solid #111111; background: #f5f5f3; }
 .po-text-btn, .po-secondary {
   white-space: nowrap;
@@ -558,7 +559,7 @@
   .po-col { max-height: none; overflow: visible; }
   .po-row { min-height: 28px; }
   .po-scenarios { grid-template-columns: 1fr; }
-  .po-drop { height: auto; align-items: center; padding-top: 8px; padding-bottom: 8px; }
+  .po-drop { height: auto; align-items: flex-start; flex-direction: column; padding-top: 8px; padding-bottom: 8px; }
   .po-drop .po-help { display: block; margin-left: 0; }
   .po-kbd { display: none; }
   .po-form-row { grid-template-columns: 1fr; }
@@ -573,7 +574,7 @@
     padding: 8px 20px;
     border-top: 1px solid #D9D9D4;
   }
-  .po-verify { width: 100%; }
+  .po-verify { flex: 1; min-width: 0; }
   .po-table thead { display: none; }
   .po-table tr { display: block; border-top: 1px solid #dddddd; padding: 8px 0; }
   .po-table td { display: block; width: auto; border: 0; padding: 2px 0; }

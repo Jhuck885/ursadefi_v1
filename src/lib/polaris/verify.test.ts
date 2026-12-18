@@ -4,6 +4,7 @@ import { POST as consumeReceipt } from '@/app/api/v1/polaris/receipts/consume/ro
 import { GET as getKey } from '@/app/api/v1/polaris/keys/[keyId]/route';
 import { GET as getPolicy } from '@/app/api/v1/polaris/policies/[policyId]/route';
 import { POST as postVerify } from '@/app/api/v1/polaris/verify/route';
+import { demoScopeFromHeaders } from './auth';
 import { DEMO_POLICY_ID, DEMO_SANDBOX_KEY, SIGNING_KEY_ID, TTL_SECONDS } from './demo-public';
 import { scenarioRequest } from './fixtures';
 import { formatMinor, overBy, sumLineAmounts } from './money';
@@ -319,5 +320,48 @@ describe('policy read', () => {
 
   it('keeps the demo runtime signer available for the key endpoint', () => {
     expect(getPolarisRuntime().signer?.keyId).toBe(SIGNING_KEY_ID);
+  });
+});
+
+describe('demo isolation and DoS guards', () => {
+  it('isolates clean runs across X-Polaris-Demo-Session tabs while preserving same-session replay detection', async () => {
+    const req = (session: string) =>
+      postVerify(
+        new Request('http://localhost/api/v1/polaris/verify', {
+          method: 'POST',
+          headers: { ...AUTH, 'X-Polaris-Demo-Session': session },
+          body: JSON.stringify(scenarioRequest('clean')),
+        }),
+      );
+
+    const a1 = (await (await req('session_alpha_1')).json()) as Receipt;
+    const b1 = (await (await req('session_beta_1')).json()) as Receipt;
+    const a2 = (await (await req('session_alpha_1')).json()) as Receipt;
+
+    expect(a1.verdict).toBe('PASS');
+    expect(a1.tenant_id).toBe('ten_demo');
+    expect(b1.verdict).toBe('PASS');
+    expect(a2.verdict).toBe('FAIL');
+    expect(a2.checks.find((c) => c.id === 'duplicate')?.evidence[0]).toContain('Already verified');
+
+    const headers = new Headers({ 'X-Polaris-Demo-Session': 'session_alpha_1' });
+    expect(demoScopeFromHeaders('ten_demo', headers)).toBe('ten_demo:session_alpha_1');
+    expect(demoScopeFromHeaders('ten_prod', headers)).toBe('ten_prod');
+  });
+
+  it('does not burn velocity count or duplicate history on FAIL or ESCALATE attempts', async () => {
+    const failResp = await callVerify(scenarioRequest('altered'));
+    expect(((await failResp.json()) as Receipt).verdict).toBe('FAIL');
+    const escResp = await callVerify(scenarioRequest('over_cap'));
+    expect(((await escResp.json()) as Receipt).verdict).toBe('ESCALATE');
+
+    const polResp = await getPolicy(new Request('http://localhost/policy', { headers: AUTH }), {
+      params: Promise.resolve({ policyId: DEMO_POLICY_ID }),
+    });
+    const pol = await polResp.json();
+    expect(pol.velocity_count_24h).toBe(1);
+
+    const cleanResp = await callVerify(scenarioRequest('clean'));
+    expect(((await cleanResp.json()) as Receipt).verdict).toBe('PASS');
   });
 });

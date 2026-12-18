@@ -20,9 +20,22 @@ export function tenantFromAuthorization(header: string | null): string | null {
   for (const pair of configured.split(',')) {
     const separator = pair.indexOf(':');
     if (separator <= 0) continue;
-    const key = pair.slice(0, separator);
-    const tenant = pair.slice(separator + 1);
-    if (tenant && safeEqual(presented, key)) return tenant;
+    const key = pair.slice(0, separator).trim();
+    const tenant = pair.slice(separator + 1).trim();
+    if (key && tenant && safeEqual(presented, key)) return tenant;
   }
   return null;
+}
+
+const DEMO_SESSION_RE = /^[a-zA-Z0-9_-]{8,64}$/;
+
+/**
+ * Isolates concurrent browser demo visitors without affecting real API tenants.
+ * Ignored unless authenticated with the public sandbox credential.
+ */
+export function demoScopeFromHeaders(tenantId: string, headers: Headers): string {
+  if (tenantId !== DEMO_TENANT_ID) return tenantId;
+  const session = headers.get('x-polaris-demo-session')?.trim();
+  if (!session || !DEMO_SESSION_RE.test(session)) return DEMO_TENANT_ID;
+  return `${DEMO_TENANT_ID}:${session}`;
 }

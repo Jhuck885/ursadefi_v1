@@ -1,4 +1,4 @@
-import { tenantFromAuthorization } from '@/lib/polaris/auth';
+import { demoScopeFromHeaders, tenantFromAuthorization } from '@/lib/polaris/auth';
 import { getPolarisRuntime } from '@/lib/polaris/runtime';
 
 export const runtime = 'nodejs';
@@ -22,7 +22,8 @@ export async function POST(request: Request) {
   }
   const jti = (body as { jti: string }).jti;
   const runtime = getPolarisRuntime();
-  const result = runtime.store.consume(jti, runtime.now(), tenantId);
+  const storeScope = demoScopeFromHeaders(tenantId, request.headers);
+  const result = runtime.store.consume(jti, runtime.now(), storeScope);
   if (result === 'ok') return json({ jti, consumed: true });
   if (result === 'used') return json({ error: 'jti_already_used', message: 'This receipt was already used.' }, 409);
   if (result === 'expired') {
