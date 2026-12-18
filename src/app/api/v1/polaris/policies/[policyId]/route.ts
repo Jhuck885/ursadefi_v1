@@ -1,0 +1,44 @@
+import { demoScopeFromHeaders, tenantFromAuthorization } from '@/lib/polaris/auth';
+import { policyFor } from '@/lib/polaris/policy';
+import { getPolarisRuntime } from '@/lib/polaris/runtime';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+type Ctx = { params: Promise<{ policyId: string }> };
+
+function json(body: unknown, status = 200): Response {
+  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+}
+
+export async function GET(request: Request, context: Ctx) {
+  const tenantId = tenantFromAuthorization(request.headers.get('authorization'));
+  if (!tenantId) {
+    return json({ error: 'unauthorized', message: 'A Polaris One API key is required.' }, 401);
+  }
+  const { policyId } = await context.params;
+  const policy = policyFor(tenantId, policyId);
+  if (!policy) return json({ error: 'unknown_policy', message: 'Policy ID was not found for this tenant.' }, 404);
+  const storeScope = demoScopeFromHeaders(tenantId, request.headers);
+  const usage = getPolarisRuntime().store.usage(storeScope, policy.vendor_id, getPolarisRuntime().now());
+  return json({
+    policy_id: policy.policy_id,
+    rules_version: policy.rules_version,
+    approved_vendor_name: policy.vendor_name,
+    approved_vendor_id: policy.vendor_id,
+    payout_destination: policy.payout_destination,
+    currency: policy.currency,
+    require_po: policy.require_po,
+    po_number: policy.po_number,
+    po_amount_minor: policy.po_amount_minor,
+    auto_pay_cap_minor: policy.auto_pay_cap_minor,
+    velocity_cap_minor_24h: policy.velocity_cap_minor_24h,
+    velocity_count_cap_24h: policy.velocity_count_cap_24h,
+    vendor_velocity_cap_minor_24h: policy.vendor_velocity_cap_minor_24h,
+    vendor_velocity_count_cap_24h: policy.vendor_velocity_count_cap_24h,
+    velocity_used_minor_24h: usage.tenantSpend,
+    velocity_count_24h: usage.tenantCount,
+    vendor_velocity_used_minor_24h: usage.vendorSpend,
+    server_bound: true,
+  });
+}

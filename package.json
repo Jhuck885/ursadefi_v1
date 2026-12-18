@@ -12,6 +12,9 @@
     "agent-pay": "node scripts/agent-pay.mjs"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/ibm-plex-sans": "^5.3.1",
+    "@fontsource/ibm-plex-sans-condensed": "^5.3.1",
     "@supabase/ssr": "^0.8.0",
     "@supabase/supabase-js": "^2.45.1",
     "@vercel/analytics": "^2.0.1",

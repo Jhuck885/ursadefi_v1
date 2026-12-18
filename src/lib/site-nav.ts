@@ -1,6 +1,7 @@
 /**
  * Public header links. Desktop nav and the mobile sheet both render this list.
- * The shell stays up on every route, including /pay/*; pay-page response headers
+ * The shell stays up on Ursa Invoice routes, including /pay/*.
+ * /products/polaris-one renders its own shell. Pay-page response headers
  * live in next.config.mjs and are separate from this chrome.
  */
 export const PUBLIC_NAV = [

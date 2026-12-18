@@ -71,6 +71,12 @@ function SheetSignup({ onNavigate }: { onNavigate: () => void }) {
 }
 
 export default function ClientShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  if (pathname === '/products/polaris-one') return <>{children}</>;
+  return <UrsaInvoiceShell>{children}</UrsaInvoiceShell>;
+}
+
+function UrsaInvoiceShell({ children }: { children: React.ReactNode }) {
   const [isDark, setIsDark] = useState(true);
   const [sheetOpen, setSheetOpen] = useState(false);
 
