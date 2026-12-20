@@ -1,5 +1,5 @@
 import { SIGNED_FIELDS } from '@/lib/polaris/receipt';
-import { getPolarisRuntime } from '@/lib/polaris/runtime';
+import { publicKeyForId } from '@/lib/polaris/signing';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -8,7 +8,7 @@ type Ctx = { params: Promise<{ keyId: string }> };
 
 export async function GET(_request: Request, context: Ctx) {
   const { keyId } = await context.params;
-  const signer = getPolarisRuntime().signer;
+  const signer = publicKeyForId(keyId);
   if (!signer || signer.keyId !== keyId) {
     return Response.json({ error: 'unknown_key' }, { status: 404, headers: { 'Cache-Control': 'no-store' } });
   }

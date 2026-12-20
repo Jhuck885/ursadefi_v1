@@ -1,5 +1,8 @@
 import { createPublicKey, verify } from 'crypto';
-import { describe, expect, it, beforeEach } from 'vitest';
+import { describe, expect, it, beforeEach, vi } from 'vitest';
+
+vi.mock('server-only', () => ({}));
+
 import { POST as consumeReceipt } from '@/app/api/v1/polaris/receipts/consume/route';
 import { GET as getKey } from '@/app/api/v1/polaris/keys/[keyId]/route';
 import { GET as getPolicy } from '@/app/api/v1/polaris/policies/[policyId]/route';
@@ -126,7 +129,7 @@ describe('security invariants', () => {
     expect(escalate.consensus?.passed).toBe(true);
   });
 
-  it('does not issue PASS on a 2-of-3 dissent, a novote, or a timeout', () => {
+  it('does not issue PASS on a 2-of-3 dissent, a novote, or a timeout', async () => {
     const cases = [
       ['FAIL', 'ESCALATE'],
       ['NOVOTE', 'ESCALATE'],
@@ -143,7 +146,7 @@ describe('security invariants', () => {
             vote: index === 2 ? dissent : 'CLEAN',
           })),
       });
-      const outcome = verifyInvoice({ tenantId: 'ten_demo', body: scenarioRequest('clean'), runtime });
+      const outcome = await verifyInvoice({ tenantId: 'ten_demo', body: scenarioRequest('clean'), runtime });
       expect(outcome.kind).toBe('receipt');
       if (outcome.kind !== 'receipt') continue;
       expect(outcome.receipt.verdict).toBe(expected);
@@ -183,7 +186,7 @@ describe('security invariants', () => {
     expect(hashedBody.checks.find((check) => check.id === 'duplicate')?.evidence[0]).toContain('jti_hash_prior');
   });
 
-  it('escalates when the rolling 24h velocity cap would be exceeded', () => {
+  it('escalates when the rolling 24h velocity cap would be exceeded', async () => {
     const runtime = resetPolarisDemo({ seedVelocity: false });
     runtime.store.record({
       tenantId: 'ten_demo',
@@ -191,7 +194,7 @@ describe('security invariants', () => {
       amountMinor: 2400000,
       at: runtime.now() - 60_000,
     });
-    const outcome = verifyInvoice({ tenantId: 'ten_demo', body: scenarioRequest('clean'), runtime });
+    const outcome = await verifyInvoice({ tenantId: 'ten_demo', body: scenarioRequest('clean'), runtime });
     expect(outcome.kind).toBe('receipt');
     if (outcome.kind !== 'receipt') return;
     expect(outcome.receipt.verdict).toBe('ESCALATE');
@@ -230,16 +233,18 @@ describe('security invariants', () => {
     expect(verifyReceiptSignature(tampered, publicKey)).toBe(false);
     expect(key.signed_fields).toContain('payout_destination');
     expect(key.signed_fields).toContain('invoice_hash');
+    expect(key.signed_fields).toContain('key_id');
+    expect(verifyReceiptSignature({ ...roundTrip, key_id: 'ed25519_polaris_v1' }, publicKey, SIGNING_KEY_ID)).toBe(false);
   });
 
-  it('fails closed to ESCALATE when a model throws or the signing key is missing', () => {
+  it('fails closed to ESCALATE when a model throws or the signing key is missing', async () => {
     const throwing = resetPolarisDemo({
       seedVelocity: false,
       models: () => {
         throw new Error('model timeout');
       },
     });
-    const errored = verifyInvoice({ tenantId: 'ten_demo', body: scenarioRequest('clean'), runtime: throwing });
+    const errored = await verifyInvoice({ tenantId: 'ten_demo', body: scenarioRequest('clean'), runtime: throwing });
     expect(errored.kind).toBe('receipt');
     if (errored.kind === 'receipt') {
       expect(errored.receipt.verdict).toBe('ESCALATE');
@@ -248,7 +253,7 @@ describe('security invariants', () => {
     }
 
     const unsigned = resetPolarisDemo({ seedVelocity: false, signer: null });
-    const missing = verifyInvoice({ tenantId: 'ten_demo', body: scenarioRequest('clean'), runtime: unsigned });
+    const missing = await verifyInvoice({ tenantId: 'ten_demo', body: scenarioRequest('clean'), runtime: unsigned });
     expect(missing.kind).toBe('receipt');
     if (missing.kind === 'receipt') {
       expect(missing.receipt.verdict).toBe('ESCALATE');
@@ -294,8 +299,19 @@ describe('security invariants', () => {
     expect(replay.status).toBe(409);
     expect((await replay.json()).error).toBe('jti_already_used');
 
+    const failReceipt = await receiptOf('altered');
+    const failConsume = await consumeReceipt(
+      new Request('http://localhost/api/v1/polaris/receipts/consume', {
+        method: 'POST',
+        headers: AUTH,
+        body: JSON.stringify({ jti: failReceipt.jti }),
+      }),
+    );
+    expect(failConsume.status).toBe(409);
+    expect((await failConsume.json()).error).toBe('receipt_not_pass');
+
     const fresh = resetPolarisDemo({ seedVelocity: false });
-    const issued = verifyInvoice({ tenantId: 'ten_demo', body: scenarioRequest('altered'), runtime: fresh });
+    const issued = await verifyInvoice({ tenantId: 'ten_demo', body: scenarioRequest('clean'), runtime: fresh });
     expect(issued.kind).toBe('receipt');
     if (issued.kind !== 'receipt') return;
     fresh.now = () => Date.parse(issued.receipt.expires_at) + 1000;

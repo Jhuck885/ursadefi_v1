@@ -44,7 +44,7 @@ describe('blog', () => {
     expect(html).toContain(`dateTime="${agentic.date}"`);
     expect(html).toContain(`href="${SENTIMENT_PAPER_PATH}"`);
     expect(html).toContain(sentiment.title);
-    expect(html).toContain(sentiment.summary.replace(/'/g, '&#x27;'));
+    expect(html).toContain(sentiment.summary.replace(/&/g, '&amp;').replace(/'/g, '&#x27;'));
     expect(html).toContain(`dateTime="${sentiment.date}"`);
     expect(html.match(/<li /g)).toHaveLength(5);
     const firstHref = html.match(/data-testid="post-list"[\s\S]*?<a\b[^>]*href="([^"]+)"/)?.[1];

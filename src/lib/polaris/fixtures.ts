@@ -1,5 +1,6 @@
 import { canonicalJson } from './canonical';
 import { DEMO_POLICY_ID } from './demo-public';
+import { sha256Hex } from './hash';
 import type { InvoiceBody, VerifyDocument } from './types';
 
 export type ScenarioId = 'clean' | 'altered' | 'over_cap';
@@ -175,4 +176,16 @@ export function scenarioRequest(id: ScenarioId) {
     },
     document: scenarioDocument(id),
   };
+}
+
+let fixtureHashes: Map<string, ScenarioId> | null = null;
+
+/** Matches raw SHA-256 hashes of the three built-in sample PDFs (used for zero-cost demo fast-path). */
+export function matchDemoFixtureHash(invoiceHash: string): ScenarioId | null {
+  if (!fixtureHashes) {
+    fixtureHashes = new Map(
+      SCENARIOS.map((scenario) => [`sha256:${sha256Hex(scenarioPdf(scenario.id))}`, scenario.id]),
+    );
+  }
+  return fixtureHashes.get(invoiceHash) ?? null;
 }

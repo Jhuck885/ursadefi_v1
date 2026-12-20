@@ -3,18 +3,25 @@ import PilotRequestForm from '@/components/polaris/PilotRequestForm';
 import PolarisWorkbench from '@/components/polaris/PolarisWorkbench';
 import { PILOT, POLARIS_META, POLARIS_PATH, polarisLdJson } from '@/lib/products';
 
-export const dynamic = 'force-static';
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: { absolute: POLARIS_META.title },
   description: POLARIS_META.description,
+  applicationName: 'Polaris One',
   alternates: { canonical: POLARIS_PATH },
   openGraph: {
     title: POLARIS_META.title,
     description: POLARIS_META.description,
     url: POLARIS_PATH,
+    siteName: 'Polaris One',
+    type: 'website',
   },
-  twitter: { title: POLARIS_META.title, description: POLARIS_META.description },
+  twitter: {
+    card: 'summary',
+    title: POLARIS_META.title,
+    description: POLARIS_META.description,
+  },
 };
 
 export default function PolarisOnePage() {
@@ -60,7 +67,7 @@ export default function PolarisOnePage() {
       <footer className="po-foot">
         <div className="po-foot-row">
           <strong>A product of Ursa Holdings</strong>
-          <p>Sample fixtures for demonstration. Uploaded PDFs are used only to run this verification.</p>
+          <p>Sample fixtures for quick testing. Uploaded PDFs run live multi-model verification against the demo policy.</p>
         </div>
         <p className="po-foot-micro">Verdicts are advice. Your own rules decide payment.</p>
       </footer>

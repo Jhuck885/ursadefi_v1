@@ -13,3 +13,14 @@ Site: https://www.ursadefi.com/
 - [Polaris One](https://www.ursadefi.com/products/polaris-one)
 
 <!-- /llms.txt is an emerging convention (https://llmstxt.org/), not an adopted standard; not every AI engine reads it. -->
+
+## Polaris One
+
+Polaris One checks an invoice against the buyer's policy before an agent pays it. PASS requires the policy checks and a 3-of-3 document screen to agree. Otherwise the verdict is FAIL or ESCALATE.
+
+- [Polaris One](https://www.ursadefi.com/products/polaris-one)
+- [MCP endpoint](https://www.ursadefi.com/api/v1/polaris/mcp)
+- [Verify API](https://www.ursadefi.com/api/v1/polaris/verify)
+- [OpenAPI spec](https://www.ursadefi.com/polaris-openapi.json)
+- [Agent card](https://www.ursadefi.com/.well-known/polaris-agent-card.json)
+
