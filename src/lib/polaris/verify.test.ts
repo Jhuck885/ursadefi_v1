@@ -297,8 +297,19 @@ describe('security invariants', () => {
     expect(replay.status).toBe(409);
     expect((await replay.json()).error).toBe('jti_already_used');
 
+    const failReceipt = await receiptOf('altered');
+    const failConsume = await consumeReceipt(
+      new Request('http://localhost/api/v1/polaris/receipts/consume', {
+        method: 'POST',
+        headers: AUTH,
+        body: JSON.stringify({ jti: failReceipt.jti }),
+      }),
+    );
+    expect(failConsume.status).toBe(409);
+    expect((await failConsume.json()).error).toBe('receipt_not_pass');
+
     const fresh = resetPolarisDemo({ seedVelocity: false });
-    const issued = await verifyInvoice({ tenantId: 'ten_demo', body: scenarioRequest('altered'), runtime: fresh });
+    const issued = await verifyInvoice({ tenantId: 'ten_demo', body: scenarioRequest('clean'), runtime: fresh });
     expect(issued.kind).toBe('receipt');
     if (issued.kind !== 'receipt') return;
     fresh.now = () => Date.parse(issued.receipt.expires_at) + 1000;

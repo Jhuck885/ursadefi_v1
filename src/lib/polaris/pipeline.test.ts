@@ -273,6 +273,52 @@ describe('Postgres store and tenant API key / policy resolution', () => {
     const velocity: Array<Record<string, unknown>> = [];
 
     const mockSupabase = {
+      rpc: async (fn: string, args: Record<string, unknown>) => {
+        if (fn !== 'polaris_record_pass') return { data: null, error: { message: 'unknown rpc' } };
+        const row = {
+          jti: args.p_jti,
+          verdict_id: args.p_verdict_id,
+          tenant_id: args.p_tenant_id,
+          policy_id: args.p_policy_id,
+          policy_hash: args.p_policy_hash,
+          vendor_id: args.p_vendor_id,
+          invoice_number_norm: args.p_invoice_number_norm,
+          invoice_hash: args.p_invoice_hash,
+          verdict: 'PASS',
+          amount_minor: args.p_amount_minor,
+          currency: args.p_currency,
+          payout_destination: args.p_payout_destination,
+          key_id: args.p_key_id,
+          receipt_json: args.p_receipt_json,
+          created_at: args.p_created_at,
+          expires_at: args.p_expires_at,
+          consumed_at: null,
+        };
+        for (const existing of receipts.values()) {
+          if (existing.verdict !== 'PASS' || existing.tenant_id !== row.tenant_id) continue;
+          if (
+            (existing.vendor_id === row.vendor_id && existing.invoice_number_norm === row.invoice_number_norm) ||
+            existing.invoice_hash === row.invoice_hash
+          ) {
+            return { data: 'duplicate', error: null };
+          }
+        }
+        const tenantSpend = velocity
+          .filter((v) => v.tenant_id === row.tenant_id)
+          .reduce((sum, v) => sum + Number(v.amount_minor), 0);
+        if (tenantSpend + Number(row.amount_minor) > Number(args.p_velocity_cap_minor_24h)) {
+          return { data: 'velocity_exceeded', error: null };
+        }
+        receipts.set(String(row.jti), row);
+        velocity.push({
+          tenant_id: row.tenant_id,
+          vendor_id: row.vendor_id,
+          jti: row.jti,
+          amount_minor: row.amount_minor,
+          created_at: row.created_at,
+        });
+        return { data: 'ok', error: null };
+      },
       from: (table: string) => {
         if (table === 'polaris_receipts') {
           return {

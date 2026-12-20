@@ -1,11 +1,12 @@
 import { randomBytes } from 'crypto';
 import { metric } from '@vercel/functions';
-import { DEMO_TENANT_ID, TTL_SECONDS } from './demo-public';
+import { DEMO_TENANT_ID, MAX_DEMO_DOCUMENT_BYTES, MAX_PDF_PAGES, TTL_SECONDS } from './demo-public';
 import {
   normalizeInvoiceNumber,
   normalizeName,
   normalizePayout,
   readDocument,
+  resolvePdfPageCount,
   sameInvoice,
   validateDocumentEnvelope,
   type ExtractedInvoice,
@@ -293,8 +294,24 @@ async function seal(runtime: Runtime, store: PolarisStore, draft: Draft, started
       invoiceNumberNorm: draft.invoiceNumberNorm,
       now: nowMs,
       storeScope: draft.storeScope,
+      caps: draft.policy
+        ? {
+            velocityCapMinor24h: draft.policy.velocity_cap_minor_24h,
+            velocityCountCap24h: draft.policy.velocity_count_cap_24h,
+            vendorVelocityCapMinor24h: draft.policy.vendor_velocity_cap_minor_24h,
+            vendorVelocityCountCap24h: draft.policy.vendor_velocity_count_cap_24h,
+          }
+        : undefined,
     });
     if (!outcome.ok) {
+      if (outcome.velocityExceeded) {
+        const nextChecks = draft.checks.map((row) =>
+          row.id === 'spend_cap'
+            ? { ...row, status: 'FLAG' as const, evidence: ['Rolling 24h velocity cap would be exceeded. Hold payment.'] }
+            : row,
+        );
+        receipt = buildReceipt('ESCALATE', ['Rolling 24h velocity cap would be exceeded. Hold payment.'], nextChecks);
+      } else {
       const conflictText = outcome.duplicate
         ? `Already verified · first seen ${formatUtc(outcome.duplicate.firstSeenAt)} · receipt ${shortId(outcome.duplicate.jti)}`
         : 'Already verified for this vendor and invoice number.';
@@ -302,6 +319,7 @@ async function seal(runtime: Runtime, store: PolarisStore, draft: Draft, started
         row.id === 'duplicate' ? { ...row, status: 'FAIL' as const, evidence: [conflictText] } : row,
       );
       receipt = buildReceipt('FAIL', ['Already verified for this vendor and invoice number.'], nextChecks);
+      }
       if (receipt.ed25519_signature) {
         await store.saveReceipt({
           receipt,
@@ -457,9 +475,16 @@ async function decide(args: {
     return hold('Policy ID is not on the server. Hold payment.', 'Policy ID was not found for this tenant.');
   }
 
-  const envelope = validateDocumentEnvelope(parsed.mediaType, parsed.bytes);
+  const maxBytes = tenantId === DEMO_TENANT_ID ? MAX_DEMO_DOCUMENT_BYTES : undefined;
+  const envelope = validateDocumentEnvelope(parsed.mediaType, parsed.bytes, maxBytes ? { maxBytes } : undefined);
   if (!envelope.ok) {
-    if (envelope.code === 'file_too_large') throw new VerifyReject(413, 'file_too_large', 'This PDF is over 10 MB.');
+    if (envelope.code === 'file_too_large') {
+      throw new VerifyReject(
+        413,
+        'file_too_large',
+        tenantId === DEMO_TENANT_ID ? 'This PDF is over 3 MB.' : 'This PDF is over 10 MB.',
+      );
+    }
     if (envelope.code === 'unsupported_media_type') {
       throw new VerifyReject(415, 'unsupported_media_type', 'Upload a PDF invoice.');
     }
@@ -467,6 +492,19 @@ async function decide(args: {
       throw new VerifyReject(400, 'invalid_document', 'This file is not a readable PDF invoice.');
     }
     return hold('The PDF exceeds the 10 page limit. Hold payment.', 'Page limit exceeded. No document-verified PASS was issued.');
+  }
+
+  if (envelope.kind === 'pdf') {
+    const pages = await resolvePdfPageCount(parsed.bytes);
+    if (pages === null) {
+      return hold(
+        'The PDF page count could not be determined. Hold payment.',
+        'Page count was indeterminate. No document-verified PASS was issued.',
+      );
+    }
+    if (pages > MAX_PDF_PAGES) {
+      return hold('The PDF exceeds the 10 page limit. Hold payment.', 'Page limit exceeded. No document-verified PASS was issued.');
+    }
   }
 
   // Short-circuit identical byte-hash duplicates before calling paid Layer 2 models.
@@ -520,6 +558,100 @@ async function decide(args: {
     envelope.kind === 'polaris_json' ||
     (tenantId === DEMO_TENANT_ID && matchDemoFixtureHash(parsed.invoiceHash) !== null);
 
+  if (!isFixture && parsed.claim) {
+    const claimVendorOk =
+      parsed.claim.vendor_id === policy.vendor_id &&
+      normalizeName(parsed.claim.vendor_name) === normalizeName(policy.vendor_name);
+    const claimPayoutOk = normalizePayout(parsed.claim.payout_destination) === normalizePayout(policy.payout_destination);
+    const claimMath = sumLineAmounts(parsed.claim.line_items);
+    const claimMathFail = !claimMath.ok || claimMath.total !== parsed.claim.total_minor;
+    const claimCurrencyFail = parsed.claim.currency.toUpperCase() !== policy.currency.toUpperCase();
+    const claimDup = await store.findDuplicate(
+      storeScope,
+      parsed.claim.vendor_id,
+      normalizeInvoiceNumber(parsed.claim.invoice_number),
+      parsed.invoiceHash,
+    );
+    if (!claimVendorOk || !claimPayoutOk || claimMathFail || claimCurrencyFail || claimDup) {
+      const l1Ms = Math.max(0, Math.round(performance.now() - l1Start));
+      const checks: ProofCheck[] = [
+        check({
+          id: 'vendor_payout',
+          name: 'Vendor & Payout Match',
+          layer: 'L1',
+          status: !claimVendorOk || !claimPayoutOk ? 'FAIL' : 'PASS',
+          evidence: !claimVendorOk
+            ? [`Expected ${policy.vendor_name}`, `Found ${parsed.claim.vendor_name}`]
+            : !claimPayoutOk
+              ? [`Expected ${policy.payout_destination}`, `Found ${parsed.claim.payout_destination}`]
+              : ['Vendor and payout match policy.'],
+        }),
+        check({
+          id: 'po_math',
+          name: 'PO & Line-Item Math',
+          layer: 'L1',
+          status: claimMathFail || claimCurrencyFail ? 'FAIL' : 'PASS',
+          evidence: claimMathFail
+            ? ['Line amounts do not add up to the invoice total.']
+            : claimCurrencyFail
+              ? [`Currency ${policy.currency} is required.`, `Found ${parsed.claim.currency}`]
+              : ['Claim line math matches the invoice total.'],
+        }),
+        check({
+          id: 'duplicate',
+          name: 'Duplicate Check',
+          layer: 'L1',
+          status: claimDup ? 'FAIL' : 'PASS',
+          evidence: claimDup
+            ? [`Already verified · first seen ${formatUtc(claimDup.firstSeenAt)} · receipt ${shortId(claimDup.jti)}`]
+            : ['No earlier invoice with this vendor and number, or this document.'],
+        }),
+        check({ id: 'spend_cap', name: 'Spend Cap', layer: 'L1', status: 'SKIPPED', evidence: ['Skipped: Layer 1 failed.'] }),
+        check({
+          id: 'document_integrity',
+          name: 'Document Integrity Consensus',
+          layer: 'L2',
+          status: 'SKIPPED',
+          evidence: ['Not run: Layer 1 failed.'],
+        }),
+      ];
+      const reasons = claimDup
+        ? ['Already verified for this vendor and invoice number.']
+        : !claimPayoutOk && claimVendorOk
+          ? ['Payout destination differs from the verified destination.']
+          : !claimVendorOk
+            ? ['Vendor does not match the buyer policy.']
+            : ['A deterministic check failed.'];
+      const receipt = await seal(
+        runtime,
+        store,
+        {
+          verdict: 'FAIL',
+          reasons,
+          checks,
+          consensus: null,
+          modelPinsHash: MODEL_PINS_HASH,
+          l1Ms,
+          l2Ms: null,
+          policy,
+          policyId: policy.policy_id,
+          storeScope,
+          mode,
+          invoiceHash: parsed.invoiceHash,
+          amountMinor: parsed.claim.total_minor,
+          currency: parsed.claim.currency,
+          duplicate: !!claimDup,
+          persist: false,
+          vendorId: parsed.claim.vendor_id,
+          invoiceNumberNorm: normalizeInvoiceNumber(parsed.claim.invoice_number),
+          documentInvoice: parsed.claim,
+        },
+        started,
+      );
+      return { receipt, pipeline: 'fixture' };
+    }
+  }
+
   let extracted: ExtractedInvoice;
   let canonicalText = '';
   let precomputedAi: Awaited<ReturnType<typeof verifyPdfWithAiModels>> | null = null;
@@ -543,7 +675,7 @@ async function decide(args: {
     l2AiMs = Math.max(0, Math.round(performance.now() - l2Start));
     if (!precomputedAi.extracted) {
       const reason = precomputedAi.disagreementReason ?? precomputedAi.modelReasons[0] ?? 'The invoice could not be verified across all 3 models.';
-      return hold('The invoice could not be read across all 3 models. Hold payment.', reason, {
+      return hold(reason, reason, {
         consensus: precomputedAi.consensus,
         pinsHash: precomputedAi.modelPinsHash,
         l2Ms: l2AiMs,
@@ -733,7 +865,7 @@ async function decide(args: {
     else if (!vendorOk) reasons = ['Vendor does not match the buyer policy.'];
     else if (allThreeAiFail) reasons = [precomputedAi?.modelReasons[0] ?? 'Document failed verification across all 3 models.'];
     else reasons = [poEvidence[0] ?? 'A deterministic check failed.'];
-  } else if (!parityOk || screen?.status !== 'PASS' || spendFlag) {
+  } else if (!parityOk || screen?.status !== 'PASS' || spendFlag || poStatus === 'FLAG') {
     verdict = 'ESCALATE';
     if (!parityOk) reasons = ['Extracted invoice does not match the claim. Hold payment.'];
     else if (precomputedAi?.disagreementReason) reasons = [precomputedAi.disagreementReason];
@@ -741,6 +873,10 @@ async function decide(args: {
       reasons = ['Total is above the auto-pay spend cap and no PO is matched.'];
     } else if (spendFlag && perInvoiceOver > 0) reasons = ['Total is above the auto-pay spend cap.'];
     else if (breach.spend || breach.count) reasons = ['Rolling 24h velocity cap would be exceeded. Hold payment.'];
+    else if (poStatus === 'FLAG' && policy.require_po && !extracted.po_number) reasons = ['No PO is matched. Hold payment.'];
+    else if (poStatus === 'FLAG' && policy.po_number && extracted.po_number !== policy.po_number) {
+      reasons = ['PO number does not match the buyer policy. Hold payment.'];
+    } else if (poStatus === 'FLAG') reasons = ['Invoice total does not match the PO amount. Hold payment.'];
     else if (!extracted.po_number) reasons = ['No PO is matched. Hold payment.'];
     else reasons = ['Document screen did not reach 3-of-3 agreement. Hold payment.'];
   }

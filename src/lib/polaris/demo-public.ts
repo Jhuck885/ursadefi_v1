@@ -8,6 +8,8 @@ export const VERIFY_PATH = '/api/v1/polaris/verify';
 export const RULES_VERSION = 'polaris-rules-v1.0.0';
 export const TTL_SECONDS = 600;
 export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
+/** Public demo uploads are capped at the workbench UI limit. */
+export const MAX_DEMO_DOCUMENT_BYTES = 3 * 1024 * 1024;
 export const MAX_PDF_PAGES = 10;
 export const VELOCITY_WINDOW_MS = 24 * 60 * 60 * 1000;
 export const REQUIRED_AFFIRMATIONS = 3;

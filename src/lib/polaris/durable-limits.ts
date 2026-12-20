@@ -1,0 +1,74 @@
+import { polarisAdminClient } from './supabase';
+import { consumePdfAiRateLimit, PDF_AI_RATE_LIMIT } from './rate-limit';
+
+export const TENANT_VERIFY_RATE_LIMIT = { max: 60, windowMs: 15 * 60 * 1000 };
+export const DEMO_AI_DAILY_CAP = 200;
+
+export type LimitResult = { ok: true } | { ok: false; retryAfterSec: number };
+
+const memoryTenantLimiter = new Map<string, number[]>();
+let memoryDemoDaily = { day: '', count: 0 };
+
+export function resetDurableLimits(): void {
+  memoryTenantLimiter.clear();
+  memoryDemoDaily = { day: '', count: 0 };
+}
+
+function memoryConsume(bucket: string, max: number, windowMs: number, now: number): LimitResult {
+  const windowStart = now - windowMs;
+  const hits = (memoryTenantLimiter.get(bucket) ?? []).filter((stamp) => stamp > windowStart);
+  if (hits.length >= max) {
+    memoryTenantLimiter.set(bucket, hits);
+    return { ok: false, retryAfterSec: Math.max(1, Math.ceil((hits[0] + windowMs - now) / 1000)) };
+  }
+  hits.push(now);
+  memoryTenantLimiter.set(bucket, hits);
+  return { ok: true };
+}
+
+async function postgresConsume(bucket: string, max: number, windowMs: number): Promise<LimitResult | null> {
+  const client = polarisAdminClient();
+  if (!client) return null;
+  const { data, error } = await client.rpc('polaris_consume_rate_limit', {
+    p_bucket: bucket,
+    p_max: max,
+    p_window_seconds: Math.ceil(windowMs / 1000),
+  });
+  if (error || !data || typeof data !== 'object') return null;
+  const row = data as { ok?: boolean; retry_after_sec?: number };
+  if (row.ok) return { ok: true };
+  return { ok: false, retryAfterSec: Math.max(1, Number(row.retry_after_sec) || 60) };
+}
+
+export async function consumeDemoPdfAiLimit(ip: string, now = Date.now()): Promise<LimitResult> {
+  const durable = await postgresConsume(`demo-pdf:${ip.slice(0, 128) || 'unknown'}`, PDF_AI_RATE_LIMIT.max, PDF_AI_RATE_LIMIT.windowMs);
+  if (durable) return durable;
+  return consumePdfAiRateLimit(ip, now);
+}
+
+export async function consumeTenantVerifyLimit(tenantId: string, now = Date.now()): Promise<LimitResult> {
+  const durable = await postgresConsume(
+    `tenant:${tenantId.slice(0, 80)}`,
+    TENANT_VERIFY_RATE_LIMIT.max,
+    TENANT_VERIFY_RATE_LIMIT.windowMs,
+  );
+  if (durable) return durable;
+  return memoryConsume(`tenant:${tenantId}`, TENANT_VERIFY_RATE_LIMIT.max, TENANT_VERIFY_RATE_LIMIT.windowMs, now);
+}
+
+export async function consumeDemoAiDailyCap(now = Date.now()): Promise<LimitResult> {
+  const client = polarisAdminClient();
+  if (client) {
+    const { data, error } = await client.rpc('polaris_consume_demo_ai_daily', { p_max: DEMO_AI_DAILY_CAP });
+    if (!error && data && typeof data === 'object') {
+      const row = data as { ok?: boolean; retry_after_sec?: number };
+      if (row.ok) return { ok: true };
+      return { ok: false, retryAfterSec: Math.max(1, Number(row.retry_after_sec) || 3600) };
+    }
+  }
+  const day = new Date(now).toISOString().slice(0, 10);
+  if (memoryDemoDaily.day !== day) memoryDemoDaily = { day, count: 0 };
+  if (memoryDemoDaily.count >= DEMO_AI_DAILY_CAP) return { ok: false, retryAfterSec: 3600 };
+  memoryDemoDaily.count += 1;
+  return { ok: true };
+}

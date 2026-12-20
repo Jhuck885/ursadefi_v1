@@ -1,8 +1,8 @@
 import { clientIp } from '@/lib/auth-store';
 import { authenticatePolarisRequest } from '@/lib/polaris/auth';
-import { consumePdfAiRateLimit } from '@/lib/polaris/rate-limit';
-import { getPolarisRuntime } from '@/lib/polaris/runtime';
-import { asAsyncStore, createPostgresStore } from '@/lib/polaris/store';
+import { consumeDemoAiDailyCap, consumeDemoPdfAiLimit, consumeTenantVerifyLimit } from '@/lib/polaris/durable-limits';
+import { getPolarisRuntime, runtimeForTenant } from '@/lib/polaris/runtime';
+import { storeForAuth } from '@/lib/polaris/request-store';
 import { isDemoFixtureVerifyRequest, verifyInvoice } from '@/lib/polaris/verify';
 
 export const runtime = 'nodejs';
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
   }
 
   if (auth.mode === 'demo' && !isDemoFixtureVerifyRequest(body)) {
-    const limit = consumePdfAiRateLimit(clientIp(request));
+    const limit = await consumeDemoPdfAiLimit(clientIp(request));
     if (!limit.ok) {
       return json(
         {
@@ -47,10 +47,35 @@ export async function POST(request: Request) {
         { 'Retry-After': String(limit.retryAfterSec) },
       );
     }
+    const daily = await consumeDemoAiDailyCap();
+    if (!daily.ok) {
+      return json(
+        {
+          error: 'rate_limited',
+          message: 'The public demo has reached its daily uploaded-PDF verification cap. Try a sample scenario.',
+        },
+        429,
+        { 'Retry-After': String(daily.retryAfterSec) },
+      );
+    }
   }
 
-  const runtimeCtx = getPolarisRuntime();
-  const store = auth.mode === 'tenant' ? createPostgresStore() : asAsyncStore(runtimeCtx.store);
+  if (auth.mode === 'tenant') {
+    const limit = await consumeTenantVerifyLimit(auth.tenantId);
+    if (!limit.ok) {
+      return json(
+        { error: 'rate_limited', message: 'Too many verification requests for this tenant. Try again later.' },
+        429,
+        { 'Retry-After': String(limit.retryAfterSec) },
+      );
+    }
+  }
+
+  const runtimeCtx = runtimeForTenant(auth.tenantId, getPolarisRuntime());
+  if (!runtimeCtx) {
+    return json({ error: 'signing_unconfigured', message: 'Receipt signing is not configured for this tenant.' }, 503);
+  }
+  const store = storeForAuth(auth, runtimeCtx);
   const outcome = await verifyInvoice({
     tenantId: auth.tenantId,
     storeScope: auth.storeScope,

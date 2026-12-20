@@ -64,7 +64,6 @@ export type AiVerifyResult = {
   agreementOk: boolean;
   disagreementReason: string | null;
   modelReasons: string[];
-  hardDocumentFail: boolean;
 };
 
 const EXTRACTION_PROMPT = [
@@ -84,7 +83,6 @@ const EXTRACTION_PROMPT = [
 async function callGatewayModel({
   model,
   bytes,
-  filename,
   signal,
 }: {
   model: string;
@@ -105,7 +103,7 @@ async function callGatewayModel({
             type: 'file',
             mediaType: 'application/pdf',
             data: bytes,
-            filename: filename || 'invoice.pdf',
+            filename: 'invoice.pdf',
           },
         ],
       },
@@ -162,6 +160,30 @@ function evaluateVote(out: AiExtraction, extracted: ExtractedInvoice | null): Mo
   return out.vote;
 }
 
+function canonicalDate(value: string): string {
+  const trimmed = value.trim();
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed);
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  const parsed = Date.parse(trimmed);
+  if (!Number.isNaN(parsed)) {
+    const date = new Date(parsed);
+    const pad = (n: number) => n.toString().padStart(2, '0');
+    return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
+  }
+  return trimmed.toLowerCase();
+}
+
+function canonicalLines(items: ExtractedInvoice['line_items']): string {
+  return JSON.stringify(
+    items.map((line) => ({
+      description: line.description.trim().replace(/\s+/g, ' ').toLowerCase(),
+      qty: line.qty,
+      unit_price_minor: line.unit_price_minor,
+      amount_minor: line.amount_minor,
+    })),
+  );
+}
+
 function checkAgreement(extractions: ExtractedInvoice[]): string | null {
   if (extractions.length !== AI_MODEL_PINS.length) {
     return 'Not all 3 models returned complete invoice extractions.';
@@ -174,6 +196,9 @@ function checkAgreement(extractions: ExtractedInvoice[]): string | null {
     if (normalizeInvoiceNumber(other.invoice_number) !== normalizeInvoiceNumber(first.invoice_number)) {
       return `Models disagreed on invoice number (${first.invoice_number} vs ${other.invoice_number}).`;
     }
+    if (canonicalDate(other.invoice_date) !== canonicalDate(first.invoice_date)) {
+      return `Models disagreed on invoice date (${first.invoice_date} vs ${other.invoice_date}).`;
+    }
     if (other.currency !== first.currency) {
       return `Models disagreed on currency (${first.currency} vs ${other.currency}).`;
     }
@@ -185,6 +210,9 @@ function checkAgreement(extractions: ExtractedInvoice[]): string | null {
     }
     if ((other.po_number ?? null) !== (first.po_number ?? null)) {
       return `Models disagreed on PO number (${first.po_number ?? 'none'} vs ${other.po_number ?? 'none'}).`;
+    }
+    if (other.line_items.length !== first.line_items.length || canonicalLines(other.line_items) !== canonicalLines(first.line_items)) {
+      return 'Models disagreed on line items.';
     }
   }
   return null;
@@ -254,16 +282,13 @@ export async function verifyPdfWithAiModels(args: {
     return [];
   });
 
-  const hardDocumentFail = settled.some((item) => item.ok && item.vote === 'FAIL');
-
   return {
     votes,
     consensus,
     modelPinsHash: AI_MODEL_PINS_HASH,
-    extracted: extractedList[0] ?? null,
+    extracted: agreementOk ? (extractedList[0] ?? null) : null,
     agreementOk,
     disagreementReason,
     modelReasons,
-    hardDocumentFail,
   };
 }

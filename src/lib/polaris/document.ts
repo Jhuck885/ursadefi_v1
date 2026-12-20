@@ -1,3 +1,4 @@
+import { PDFDocument } from 'pdf-lib';
 import { MAX_DOCUMENT_BYTES, MAX_PDF_PAGES } from './demo-public';
 import { isMinorUnit, type LineItem } from './money';
 import type { InvoiceBody } from './types';
@@ -10,6 +11,7 @@ export type ExtractedInvoice = InvoiceBody & {
   truncated: boolean;
 };
 
+/** Best-effort raw-byte heuristic. Returns 0 when the catalog is compressed or unreadable. */
 export function pdfPageCount(bytes: Uint8Array): number {
   const text = new TextDecoder('latin1').decode(bytes);
   const pageObjects = text.match(/\/Type\s*\/Page(?!s)/g);
@@ -17,6 +19,22 @@ export function pdfPageCount(bytes: Uint8Array): number {
   const fromObjects = pageObjects?.length ?? 0;
   const fromCount = counts.length > 0 ? Math.max(...counts) : 0;
   return Math.max(fromObjects, fromCount);
+}
+
+/**
+ * Resolves PDF page count with a real parser, then the raw-byte heuristic.
+ * Returns null when the count is indeterminate so callers can fail closed.
+ */
+export async function resolvePdfPageCount(bytes: Uint8Array): Promise<number | null> {
+  try {
+    const pdf = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+    const parsed = pdf.getPageCount();
+    if (Number.isSafeInteger(parsed) && parsed > 0) return parsed;
+  } catch {
+    // Fall through to the raw-byte heuristic, then fail closed if still unknown.
+  }
+  const heuristic = pdfPageCount(bytes);
+  return heuristic > 0 ? heuristic : null;
 }
 
 export function normalizeInvoiceNumber(value: string): string {
@@ -85,14 +103,20 @@ export type DocumentEnvelopeCheck =
   | { ok: true; kind: 'pdf' | 'polaris_json'; bytes: Uint8Array }
   | { ok: false; code: 'file_too_large' | 'unsupported_media_type' | 'invalid_document' | 'page_limit' };
 
-/** Validates media type, byte size, PDF header, and maximum page count before processing. */
-export function validateDocumentEnvelope(mediaType: string, bytes: Uint8Array): DocumentEnvelopeCheck {
+/** Validates media type, byte size, and PDF header. Page count is resolved separately. */
+export function validateDocumentEnvelope(
+  mediaType: string,
+  bytes: Uint8Array,
+  options?: { maxBytes?: number },
+): DocumentEnvelopeCheck {
   if (bytes.byteLength === 0) return { ok: false, code: 'invalid_document' };
-  if (bytes.byteLength > MAX_DOCUMENT_BYTES) return { ok: false, code: 'file_too_large' };
+  const maxBytes = options?.maxBytes ?? MAX_DOCUMENT_BYTES;
+  if (bytes.byteLength > maxBytes) return { ok: false, code: 'file_too_large' };
   if (mediaType === 'application/pdf') {
     const header = new TextDecoder('latin1').decode(bytes.subarray(0, 5));
     if (header !== '%PDF-') return { ok: false, code: 'invalid_document' };
-    if (pdfPageCount(bytes) > MAX_PDF_PAGES) return { ok: false, code: 'page_limit' };
+    const heuristic = pdfPageCount(bytes);
+    if (heuristic > MAX_PDF_PAGES) return { ok: false, code: 'page_limit' };
     return { ok: true, kind: 'pdf', bytes };
   }
   if (mediaType === 'application/vnd.polaris.invoice+json') {

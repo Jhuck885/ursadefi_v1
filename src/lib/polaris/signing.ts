@@ -1,0 +1,62 @@
+import { DEMO_TENANT_ID, SIGNING_KEY_ID } from './demo-public';
+import { signerFromSeed, type Signer } from './receipt';
+
+/** Public demo seed. Used only for ten_demo when no production seed is configured. */
+export const DEMO_SIGNING_SEED = 'polaris-one-demo-signing-seed-v1';
+export const DEFAULT_PRODUCTION_KEY_ID = 'ed25519_polaris_v1';
+
+export function productionSigningKeyId(): string {
+  const configured = (process.env.POLARIS_SIGNING_KEY_ID || '').trim();
+  return configured || DEFAULT_PRODUCTION_KEY_ID;
+}
+
+export function configuredSigningSeed(): string | null {
+  const seed = (process.env.POLARIS_SIGNING_SEED || '').trim();
+  if (!seed || seed === 'disabled') return null;
+  return seed;
+}
+
+export type SignerResolution =
+  | { ok: true; signer: Signer | null }
+  | { ok: false; error: 'signing_unconfigured'; message: string };
+
+/**
+ * Resolves the Ed25519 signer for a tenant. Non-demo tenants never fall back to
+ * the public demo seed. Missing production seed fails closed.
+ */
+export function resolveSignerForTenant(
+  tenantId: string,
+  override?: { signer?: Signer | null; hasOverride?: boolean },
+): SignerResolution {
+  if (override?.hasOverride) {
+    return { ok: true, signer: override.signer ?? null };
+  }
+  if (process.env.POLARIS_SIGNING_SEED === 'disabled') {
+    return { ok: true, signer: null };
+  }
+  const configured = configuredSigningSeed();
+  if (tenantId === DEMO_TENANT_ID) {
+    return { ok: true, signer: signerFromSeed(configured || DEMO_SIGNING_SEED, SIGNING_KEY_ID) };
+  }
+  if (!configured) {
+    return {
+      ok: false,
+      error: 'signing_unconfigured',
+      message: 'Receipt signing is not configured for this tenant.',
+    };
+  }
+  return { ok: true, signer: signerFromSeed(configured, productionSigningKeyId()) };
+}
+
+export function publicKeyForId(keyId: string): Signer | null {
+  if (keyId === SIGNING_KEY_ID) {
+    const demo = resolveSignerForTenant(DEMO_TENANT_ID);
+    return demo.ok ? demo.signer : null;
+  }
+  if (keyId === productionSigningKeyId()) {
+    const seed = configuredSigningSeed();
+    if (!seed) return null;
+    return signerFromSeed(seed, keyId);
+  }
+  return null;
+}

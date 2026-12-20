@@ -1,0 +1,260 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Polaris One Verification API",
+    "version": "1.0.0",
+    "description": "Polaris One checks an invoice against a server-bound buyer policy and returns a signed PASS, FAIL, or ESCALATE receipt. Verdicts are advice. Payment systems decide whether to pay."
+  },
+  "servers": [{ "url": "https://www.ursadefi.com" }],
+  "paths": {
+    "/api/v1/polaris/verify": {
+      "post": {
+        "operationId": "verifyInvoice",
+        "summary": "Verify an invoice",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/VerifyRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed verification receipt",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Receipt" } } }
+          },
+          "400": { "description": "Invalid request or policy override rejected" },
+          "401": { "description": "Missing or invalid API key" },
+          "413": { "description": "Document exceeds the size cap" },
+          "429": { "description": "Rate limited" },
+          "503": { "description": "Signing or persistence is not configured" }
+        }
+      }
+    },
+    "/api/v1/polaris/receipts/consume": {
+      "post": {
+        "operationId": "consumeReceipt",
+        "summary": "Consume a single-use PASS receipt",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["jti"],
+                "properties": { "jti": { "type": "string" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Receipt consumed" },
+          "401": { "description": "Missing or invalid API key" },
+          "404": { "description": "Unknown jti for this tenant" },
+          "409": { "description": "Receipt already used or not PASS" },
+          "410": { "description": "Receipt expired" }
+        }
+      }
+    },
+    "/api/v1/polaris/mcp": {
+      "post": {
+        "operationId": "polarisMcp",
+        "summary": "Polaris One MCP JSON-RPC endpoint",
+        "description": "Streamable HTTP JSON-RPC 2.0. initialize, ping, and tools/list are unauthenticated. tools/call requires a tenant API key.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/JsonRpcRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "JSON-RPC response" },
+          "202": { "description": "Notification accepted" },
+          "401": { "description": "tools/call missing or invalid API key" }
+        }
+      }
+    },
+    "/api/v1/polaris/pilot-requests": {
+      "post": {
+        "operationId": "createPilotRequest",
+        "summary": "Submit a shadow-mode pilot request",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PilotRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Pilot request saved" },
+          "403": { "description": "Origin rejected" },
+          "422": { "description": "Validation failed" },
+          "429": { "description": "Rate limited" },
+          "503": { "description": "Pilot storage unavailable" }
+        }
+      }
+    },
+    "/api/v1/polaris/agent-card": {
+      "get": {
+        "operationId": "getAgentCard",
+        "summary": "Polaris One A2A agent card",
+        "responses": {
+          "200": {
+            "description": "Agent card JSON",
+            "content": { "application/json": { "schema": { "type": "object" } } }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": { "type": "http", "scheme": "bearer" }
+    },
+    "schemas": {
+      "LineItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["description", "qty", "unit_price_minor", "amount_minor"],
+        "properties": {
+          "description": { "type": "string" },
+          "qty": { "type": "integer" },
+          "unit_price_minor": { "type": "integer" },
+          "amount_minor": { "type": "integer" }
+        }
+      },
+      "InvoiceBody": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "vendor_name",
+          "vendor_id",
+          "invoice_number",
+          "invoice_date",
+          "po_number",
+          "currency",
+          "payout_destination",
+          "line_items",
+          "total_minor"
+        ],
+        "properties": {
+          "vendor_name": { "type": "string" },
+          "vendor_id": { "type": "string" },
+          "invoice_number": { "type": "string" },
+          "invoice_date": { "type": "string" },
+          "po_number": { "type": ["string", "null"] },
+          "currency": { "type": "string" },
+          "payout_destination": { "type": "string" },
+          "line_items": { "type": "array", "items": { "$ref": "#/components/schemas/LineItem" } },
+          "total_minor": { "type": "integer" }
+        }
+      },
+      "VerifyDocument": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["media_type", "content_base64"],
+        "properties": {
+          "filename": { "type": "string" },
+          "media_type": { "type": "string" },
+          "content_base64": { "type": "string", "description": "Base64 document bytes. URLs are not accepted." }
+        }
+      },
+      "VerifyRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["policy_id", "document"],
+        "properties": {
+          "policy_id": { "type": "string" },
+          "claim": { "$ref": "#/components/schemas/InvoiceBody" },
+          "document": { "$ref": "#/components/schemas/VerifyDocument" }
+        }
+      },
+      "Receipt": {
+        "type": "object",
+        "required": [
+          "verdict",
+          "verdict_id",
+          "policy_id",
+          "policy_hash",
+          "invoice_hash",
+          "tenant_id",
+          "payout_destination",
+          "amount_minor",
+          "currency",
+          "jti",
+          "ttl_seconds",
+          "expires_at",
+          "signed_at",
+          "latency_ms",
+          "rules_version",
+          "model_pins_hash",
+          "layers",
+          "consensus",
+          "checks",
+          "reasons",
+          "document_invoice"
+        ],
+        "properties": {
+          "verdict": { "type": "string", "enum": ["PASS", "FAIL", "ESCALATE"] },
+          "verdict_id": { "type": "string" },
+          "policy_id": { "type": "string" },
+          "policy_hash": { "type": "string" },
+          "invoice_hash": { "type": "string" },
+          "tenant_id": { "type": "string" },
+          "payout_destination": { "type": "string" },
+          "amount_minor": { "type": "integer" },
+          "currency": { "type": "string" },
+          "jti": { "type": "string" },
+          "ttl_seconds": { "type": "integer" },
+          "expires_at": { "type": "string" },
+          "signed_at": { "type": "string" },
+          "latency_ms": { "type": "integer" },
+          "rules_version": { "type": "string" },
+          "model_pins_hash": { "type": "string" },
+          "layers": {
+            "type": "object",
+            "properties": {
+              "l1_ms": { "type": "integer" },
+              "l2_ms": { "type": ["integer", "null"] }
+            }
+          },
+          "consensus": { "type": ["object", "null"] },
+          "checks": { "type": "array" },
+          "reasons": { "type": "array", "items": { "type": "string" } },
+          "document_invoice": { "oneOf": [{ "$ref": "#/components/schemas/InvoiceBody" }, { "type": "null" }] },
+          "key_id": { "type": "string" },
+          "ed25519_signature": { "type": "string" }
+        }
+      },
+      "JsonRpcRequest": {
+        "type": "object",
+        "required": ["jsonrpc", "method"],
+        "properties": {
+          "jsonrpc": { "type": "string", "const": "2.0" },
+          "id": { "type": ["string", "number", "null"] },
+          "method": { "type": "string" },
+          "params": { "type": "object" }
+        }
+      },
+      "PilotRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["work_email", "company", "monthly_invoice_volume"],
+        "properties": {
+          "work_email": { "type": "string" },
+          "company": { "type": "string" },
+          "monthly_invoice_volume": { "type": "string", "enum": ["<500", "500-5,000", "5,000+"] },
+          "notes": { "type": ["string", "null"] },
+          "website": { "type": "string" }
+        }
+      }
+    }
+  }
+}

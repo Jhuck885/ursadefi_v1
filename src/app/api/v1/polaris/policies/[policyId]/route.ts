@@ -1,6 +1,7 @@
 import { authenticatePolarisRequest } from '@/lib/polaris/auth';
 import { getPolarisRuntime } from '@/lib/polaris/runtime';
-import { asAsyncStore, createPostgresStore, type Usage } from '@/lib/polaris/store';
+import { storeForAuth } from '@/lib/polaris/request-store';
+import { type Usage } from '@/lib/polaris/store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -24,7 +25,7 @@ export async function GET(request: Request, context: Ctx) {
     return json({ error: 'unknown_policy', message: 'Policy ID was not found for this tenant.' }, 404);
   }
 
-  const store = auth.mode === 'tenant' ? createPostgresStore() : asAsyncStore(runtimeCtx.store);
+  const store = storeForAuth(auth, runtimeCtx);
   let usage: Usage;
   try {
     usage = await store.usage(auth.storeScope, policy.vendor_id, runtimeCtx.now());

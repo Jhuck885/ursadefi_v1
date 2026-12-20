@@ -1,7 +1,7 @@
 import { metric } from '@vercel/functions';
 import { authenticatePolarisRequest } from '@/lib/polaris/auth';
 import { getPolarisRuntime } from '@/lib/polaris/runtime';
-import { asAsyncStore, createPostgresStore } from '@/lib/polaris/store';
+import { storeForAuth } from '@/lib/polaris/request-store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -26,8 +26,8 @@ export async function POST(request: Request) {
 
   const jti = (body as { jti: string }).jti;
   const runtimeCtx = getPolarisRuntime();
-  const store = auth.mode === 'tenant' ? createPostgresStore() : asAsyncStore(runtimeCtx.store);
-  let result: 'ok' | 'missing' | 'used' | 'expired';
+  const store = storeForAuth(auth, runtimeCtx);
+  let result: 'ok' | 'missing' | 'used' | 'expired' | 'not_pass';
   try {
     result = await store.consume(jti, runtimeCtx.now(), auth.storeScope);
   } catch {
@@ -36,10 +36,20 @@ export async function POST(request: Request) {
   }
 
   metric('polaris.receipt_consume', 1, { outcome: result, mode: auth.mode });
-  if (result === 'ok') return json({ jti, consumed: true });
-  if (result === 'used') return json({ error: 'jti_already_used', message: 'This receipt was already used.' }, 409);
-  if (result === 'expired') {
-    return json({ error: 'receipt_expired', message: 'This receipt has expired. Re-verify before paying.' }, 410);
+  switch (result) {
+    case 'ok':
+      return json({ jti, consumed: true });
+    case 'used':
+      return json({ error: 'jti_already_used', message: 'This receipt was already used.' }, 409);
+    case 'expired':
+      return json({ error: 'receipt_expired', message: 'This receipt has expired. Re-verify before paying.' }, 410);
+    case 'not_pass':
+      return json({ error: 'receipt_not_pass', message: 'Only PASS receipts can be consumed.' }, 409);
+    case 'missing':
+      return json({ error: 'unknown_jti', message: 'Receipt was not found.' }, 404);
+    default: {
+      const neverResult: never = result;
+      return neverResult;
+    }
   }
-  return json({ error: 'unknown_jti', message: 'Receipt was not found.' }, 404);
 }
