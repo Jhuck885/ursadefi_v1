@@ -38,6 +38,9 @@ export async function POST(request: Request) {
   if (auth.mode === 'demo' && !isDemoFixtureVerifyRequest(body)) {
     const limit = await consumeDemoPdfAiLimit(clientIp(request));
     if (!limit.ok) {
+      if (limit.unavailable) {
+        return json({ error: 'rate_limit_unavailable', message: 'Rate limit store is temporarily unavailable.' }, 503);
+      }
       return json(
         {
           error: 'rate_limited',
@@ -49,6 +52,9 @@ export async function POST(request: Request) {
     }
     const daily = await consumeDemoAiDailyCap();
     if (!daily.ok) {
+      if (daily.unavailable) {
+        return json({ error: 'rate_limit_unavailable', message: 'Rate limit store is temporarily unavailable.' }, 503);
+      }
       return json(
         {
           error: 'rate_limited',
@@ -63,6 +69,9 @@ export async function POST(request: Request) {
   if (auth.mode === 'tenant') {
     const limit = await consumeTenantVerifyLimit(auth.tenantId);
     if (!limit.ok) {
+      if (limit.unavailable) {
+        return json({ error: 'rate_limit_unavailable', message: 'Rate limit store is temporarily unavailable.' }, 503);
+      }
       return json(
         { error: 'rate_limited', message: 'Too many verification requests for this tenant. Try again later.' },
         429,

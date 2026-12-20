@@ -144,4 +144,16 @@ describe('Polaris One MCP', () => {
     expect(otherBody.result.content[0].text).toContain('unknown_policy');
     expect(otherBody.result.content[0].text).not.toContain('ACH ****4821');
   });
+
+  it('rejects oversized MCP payloads before JSON parsing', async () => {
+    const huge = `{"jsonrpc":"2.0","id":1,"method":"ping","pad":"${'x'.repeat(15_000_001)}"}`;
+    const response = await postMcp(
+      new Request('http://localhost/api/v1/polaris/mcp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: huge,
+      }),
+    );
+    expect(response.status).toBe(413);
+  });
 });

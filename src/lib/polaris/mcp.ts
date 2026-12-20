@@ -87,10 +87,16 @@ function hasUrlFetchField(value: unknown): boolean {
   return false;
 }
 
+const MAX_BODY = 15_000_000;
+
 export async function handlePolarisMcp(request: Request): Promise<{ status: number; body: unknown | null }> {
   let payload: unknown;
   try {
-    payload = await request.json();
+    const text = await request.text();
+    if (text.length > MAX_BODY) {
+      return { status: 413, body: rpcError(null, -32013, 'Request payload is too large.') };
+    }
+    payload = JSON.parse(text) as unknown;
   } catch {
     return { status: 400, body: rpcError(null, -32700, 'Parse error') };
   }
@@ -177,7 +183,10 @@ export async function handlePolarisMcp(request: Request): Promise<{ status: numb
     if (auth.mode === 'tenant') {
       const limit = await consumeTenantVerifyLimit(auth.tenantId);
       if (!limit.ok) {
-        return { status: 429, body: rpcError(id, -32029, 'Too many verification requests for this tenant.') };
+        return {
+          status: limit.unavailable ? 503 : 429,
+          body: rpcError(id, limit.unavailable ? -32003 : -32029, limit.unavailable ? 'Rate limit store is temporarily unavailable.' : 'Too many verification requests for this tenant.'),
+        };
       }
     }
 

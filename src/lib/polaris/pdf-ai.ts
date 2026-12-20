@@ -129,7 +129,7 @@ function toExtractedInvoice(out: AiExtraction, policy: Policy): ExtractedInvoice
   const currency = out.currency?.trim().toUpperCase() ?? '';
   const payout = out.payout_destination?.trim() ?? '';
   const invoiceDate = out.invoice_date?.trim() ?? '';
-  if (!vendorName || !invoiceNumber || !currency || out.total_minor === null || !Number.isSafeInteger(out.total_minor)) {
+  if (!vendorName || !invoiceNumber || !currency || !invoiceDate || out.total_minor === null || !Number.isSafeInteger(out.total_minor)) {
     return null;
   }
   if (!Array.isArray(out.line_items) || out.line_items.length === 0) return null;
@@ -139,7 +139,7 @@ function toExtractedInvoice(out: AiExtraction, policy: Policy): ExtractedInvoice
     vendor_name: vendorName,
     vendor_id: vendorId,
     invoice_number: invoiceNumber,
-    invoice_date: invoiceDate || 'unknown',
+    invoice_date: invoiceDate,
     po_number: normalizePo(out.po_number),
     currency,
     payout_destination: payout || 'none',

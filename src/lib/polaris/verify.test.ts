@@ -233,6 +233,8 @@ describe('security invariants', () => {
     expect(verifyReceiptSignature(tampered, publicKey)).toBe(false);
     expect(key.signed_fields).toContain('payout_destination');
     expect(key.signed_fields).toContain('invoice_hash');
+    expect(key.signed_fields).toContain('key_id');
+    expect(verifyReceiptSignature({ ...roundTrip, key_id: 'ed25519_polaris_v1' }, publicKey, SIGNING_KEY_ID)).toBe(false);
   });
 
   it('fails closed to ESCALATE when a model throws or the signing key is missing', async () => {

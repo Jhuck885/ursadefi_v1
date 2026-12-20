@@ -311,6 +311,11 @@ revoke all on function public.polaris_consume_demo_ai_daily(integer) from public
 revoke all on function public.polaris_record_pass(text, text, text, text, text, text, text, text, bigint, text, text, text, jsonb, timestamptz, timestamptz, bigint, integer, bigint, integer) from public, anon, authenticated;
 revoke all on function public.polaris_record_demo_pass(text, text, text, text, text, text, text, text, bigint, text, text, text, jsonb, timestamptz, timestamptz, bigint, integer, bigint, integer) from public, anon, authenticated;
 
+grant execute on function public.polaris_consume_rate_limit(text, integer, integer) to service_role;
+grant execute on function public.polaris_consume_demo_ai_daily(integer) to service_role;
+grant execute on function public.polaris_record_pass(text, text, text, text, text, text, text, text, bigint, text, text, text, jsonb, timestamptz, timestamptz, bigint, integer, bigint, integer) to service_role;
+grant execute on function public.polaris_record_demo_pass(text, text, text, text, text, text, text, text, bigint, text, text, text, jsonb, timestamptz, timestamptz, bigint, integer, bigint, integer) to service_role;
+
 do $$
 declare
   t text;

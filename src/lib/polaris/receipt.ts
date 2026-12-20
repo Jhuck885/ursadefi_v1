@@ -13,6 +13,7 @@ export const SIGNED_FIELDS = [
   'expires_at',
   'invoice_hash',
   'jti',
+  'key_id',
   'latency_ms',
   'layers',
   'model_pins_hash',
@@ -73,8 +74,13 @@ export function attachSignature(receipt: Receipt, signer: Signer): Receipt {
   return signed;
 }
 
-export function verifyReceiptSignature(receipt: Receipt, publicKey: KeyObject): boolean {
+export function verifyReceiptSignature(receipt: Receipt, publicKey: KeyObject, expectedKeyId?: string): boolean {
   if (!receipt.ed25519_signature || !receipt.key_id) return false;
+  if (expectedKeyId && receipt.key_id !== expectedKeyId) return false;
   const signature = Buffer.from(receipt.ed25519_signature, 'base64');
   return verify(null, signingBytes(receipt), publicKey, signature);
+}
+
+export function verifyReceiptWithSigner(receipt: Receipt, signer: Signer): boolean {
+  return verifyReceiptSignature(receipt, signer.publicKey, signer.keyId);
 }

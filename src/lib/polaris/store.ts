@@ -353,10 +353,10 @@ export function createPostgresStore(clientOverride?: SupabaseClient): PolarisSto
         p_receipt_json: receipt,
         p_created_at: receipt.signed_at,
         p_expires_at: receipt.expires_at,
-        p_velocity_cap_minor_24h: caps?.velocityCapMinor24h ?? Number.MAX_SAFE_INTEGER,
-        p_velocity_count_cap_24h: caps?.velocityCountCap24h ?? Number.MAX_SAFE_INTEGER,
-        p_vendor_velocity_cap_minor_24h: caps?.vendorVelocityCapMinor24h ?? Number.MAX_SAFE_INTEGER,
-        p_vendor_velocity_count_cap_24h: caps?.vendorVelocityCountCap24h ?? Number.MAX_SAFE_INTEGER,
+        p_velocity_cap_minor_24h: caps?.velocityCapMinor24h ?? 2_147_483_647,
+        p_velocity_count_cap_24h: caps?.velocityCountCap24h ?? 2_147_483_647,
+        p_vendor_velocity_cap_minor_24h: caps?.vendorVelocityCapMinor24h ?? 2_147_483_647,
+        p_vendor_velocity_count_cap_24h: caps?.vendorVelocityCountCap24h ?? 2_147_483_647,
       });
 
       if (error) throw new PolarisStoreError('Receipt persistence failed.');
@@ -458,6 +458,9 @@ export function createDemoPostgresStore(clientOverride?: SupabaseClient): Polari
     sessionScope: string,
     match: { vendorId?: string; invoiceNumberNorm?: string; invoiceHash?: string },
   ): Promise<SeenInvoice | null> => {
+    if (match.vendorId !== undefined || match.invoiceNumberNorm !== undefined) {
+      if (!match.vendorId || !match.invoiceNumberNorm) return null;
+    }
     let query = client
       .from('polaris_demo_receipts')
       .select('session_scope, vendor_id, invoice_number_norm, invoice_hash, created_at, jti')
@@ -467,6 +470,8 @@ export function createDemoPostgresStore(clientOverride?: SupabaseClient): Polari
       query = query.eq('vendor_id', match.vendorId).eq('invoice_number_norm', match.invoiceNumberNorm);
     } else if (match.invoiceHash) {
       query = query.eq('invoice_hash', match.invoiceHash);
+    } else {
+      return null;
     }
     const { data, error } = await query.limit(1).maybeSingle();
     if (error) throw new PolarisStoreError('Demo duplicate lookup failed.');
@@ -538,10 +543,10 @@ export function createDemoPostgresStore(clientOverride?: SupabaseClient): Polari
         p_receipt_json: receipt,
         p_created_at: receipt.signed_at,
         p_expires_at: receipt.expires_at,
-        p_velocity_cap_minor_24h: caps?.velocityCapMinor24h ?? Number.MAX_SAFE_INTEGER,
-        p_velocity_count_cap_24h: caps?.velocityCountCap24h ?? Number.MAX_SAFE_INTEGER,
-        p_vendor_velocity_cap_minor_24h: caps?.vendorVelocityCapMinor24h ?? Number.MAX_SAFE_INTEGER,
-        p_vendor_velocity_count_cap_24h: caps?.vendorVelocityCountCap24h ?? Number.MAX_SAFE_INTEGER,
+        p_velocity_cap_minor_24h: caps?.velocityCapMinor24h ?? 2_147_483_647,
+        p_velocity_count_cap_24h: caps?.velocityCountCap24h ?? 2_147_483_647,
+        p_vendor_velocity_cap_minor_24h: caps?.vendorVelocityCapMinor24h ?? 2_147_483_647,
+        p_vendor_velocity_count_cap_24h: caps?.vendorVelocityCountCap24h ?? 2_147_483_647,
       });
       if (error) throw new PolarisStoreError('Demo receipt persistence failed.');
       const outcome = typeof data === 'string' ? data : Array.isArray(data) ? data[0] : data;

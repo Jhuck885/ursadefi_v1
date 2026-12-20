@@ -6,13 +6,14 @@ vi.mock('server-only', () => ({}));
 import { POST as postVerify } from '@/app/api/v1/polaris/verify/route';
 import { GET as getAgentCard } from '@/app/api/v1/polaris/agent-card/route';
 import { POLARIS_AGENT_CARD } from './agent-card';
-import { DEMO_POLICY_ID, DEMO_SANDBOX_KEY, MAX_DEMO_DOCUMENT_BYTES } from './demo-public';
+import { DEMO_POLICY_ID, DEMO_SANDBOX_KEY, MAX_DEMO_DOCUMENT_BYTES, SIGNING_KEY_ID } from './demo-public';
 import { resolvePdfPageCount } from './document';
 import { bytesToBase64, scenarioRequest } from './fixtures';
 import { AI_MODEL_PINS, type AiExtraction } from './pdf-ai';
 import { DEMO_POLICY } from './policy';
-import { resetPolarisDemo } from './runtime';
-import { DEFAULT_PRODUCTION_KEY_ID } from './signing';
+import { resetPolarisDemo, runtimeForTenant } from './runtime';
+import { signerFromSeed, verifyReceiptSignature, verifyReceiptWithSigner } from './receipt';
+import { DEFAULT_PRODUCTION_KEY_ID, DEMO_SIGNING_SEED, publicKeyForId, resolveSignerForTenant } from './signing';
 import { createDemoPostgresStore, createPostgresStore } from './store';
 import { verifyInvoice } from './verify';
 import type { Receipt } from './types';
@@ -240,7 +241,6 @@ describe('audit blockers', () => {
         },
       }),
     };
-    const { runtimeForTenant } = await import('./runtime');
     const runtime = runtimeForTenant(
       'ten_acme',
       resetPolarisDemo({
@@ -407,7 +407,6 @@ describe('audit blockers', () => {
       aiRunner: async () => cleanExtraction(),
     });
     process.env.POLARIS_SIGNING_SEED = 'unit-test-production-seed';
-    const { runtimeForTenant } = await import('./runtime');
     const signed = runtimeForTenant('ten_acme', runtime);
     const outcome = await verifyInvoice({
       tenantId: 'ten_acme',
@@ -461,5 +460,27 @@ describe('audit blockers', () => {
     const polarisPage = readFileSync('src/app/products/polaris-one/page.tsx', 'utf8');
     expect(polarisPage).toContain("siteName: 'Polaris One'");
     expect(polarisPage).not.toContain('Ursa Invoice');
+  });
+
+  it('keeps ten_demo on the demo seed even when a production signing seed is set', async () => {
+    process.env.POLARIS_SIGNING_SEED = 'unit-test-production-seed';
+    const demo = resolveSignerForTenant('ten_demo');
+    expect(demo.ok).toBe(true);
+    if (!demo.ok || !demo.signer) return;
+    expect(demo.signer.keyId).toBe(SIGNING_KEY_ID);
+    expect(demo.signer.publicKeyRaw.equals(signerFromSeed(DEMO_SIGNING_SEED, SIGNING_KEY_ID).publicKeyRaw)).toBe(true);
+
+    const runtime = resetPolarisDemo({ seedVelocity: false });
+    const outcome = await verifyInvoice({ tenantId: 'ten_demo', body: scenarioRequest('clean'), runtime });
+    expect(outcome.kind).toBe('receipt');
+    if (outcome.kind !== 'receipt') return;
+    expect(outcome.receipt.key_id).toBe(SIGNING_KEY_ID);
+    const prod = publicKeyForId(DEFAULT_PRODUCTION_KEY_ID);
+    expect(prod).toBeTruthy();
+    expect(verifyReceiptWithSigner(outcome.receipt, demo.signer)).toBe(true);
+    expect(verifyReceiptSignature(outcome.receipt, prod!.publicKey, DEFAULT_PRODUCTION_KEY_ID)).toBe(false);
+    expect(verifyReceiptSignature({ ...outcome.receipt, key_id: DEFAULT_PRODUCTION_KEY_ID }, demo.signer.publicKey, SIGNING_KEY_ID)).toBe(
+      false,
+    );
   });
 });
