@@ -16,7 +16,7 @@
     "@fontsource/ibm-plex-sans": "^5.3.1",
     "@fontsource/ibm-plex-sans-condensed": "^5.3.1",
     "@supabase/ssr": "^0.8.0",
-    "@supabase/supabase-js": "^2.45.1",
+    "@supabase/supabase-js": "^2.118.0",
     "@vercel/analytics": "^2.0.1",
     "@vercel/functions": "^4.0.5",
     "@vercel/speed-insights": "^2.0.0",
