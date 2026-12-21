@@ -10,7 +10,7 @@ import { PolarisSyncError } from './lib/errors.ts';
 import type { PolarisFetcher } from './lib/fetch.ts';
 import { containPath, resolveRepoRoot } from './lib/paths.ts';
 import { scanRepo } from './lib/scan.ts';
-import { buildPrBody, runSync } from './lib/sync.ts';
+import { buildPrBody, runSync, writeContained } from './lib/sync.ts';
 import { assertSafeBaseUrl } from './lib/url.ts';
 import { fetchVerifiedRemote } from './lib/remote.ts';
 
@@ -190,7 +190,20 @@ describe('polaris-sync scan', () => {
     const outside = mkdtempSync(join(tmpdir(), 'polaris-sync-out-'));
     symlinkSync(outside, join(repo, 'escape-symlink'));
     const root = resolveRepoRoot(repo);
-    expect(() => containPath(root, 'escape-symlink/newdir/file.json', 'Check output')).toThrow(/outside the repository root/);
+    expect(() => containPath(root, 'escape-symlink/newdir/file.json', 'Check output')).toThrow(/symbolic link|outside the repository root/);
+  });
+
+  it('rejects a dangling symlink that would write outside the repository root', () => {
+    const repo = tempRepo();
+    const outside = mkdtempSync(join(tmpdir(), 'polaris-sync-out-'));
+    const victim = join(outside, 'victim.txt');
+    symlinkSync(victim, join(repo, 'out.json'));
+    const root = resolveRepoRoot(repo);
+
+    expect(() => containPath(root, 'out.json', 'Check output')).toThrow(/symbolic link/);
+    expect(() => writeRepoFile(repo, 'out.json', 'pwned\n', 'Check output')).toThrow(/symbolic link/);
+    expect(() => writeContained(root, 'out.json', 'pwned\n', 'Types output')).toThrow(/symbolic link/);
+    expect(existsSync(victim)).toBe(false);
   });
 });
 

@@ -31,7 +31,7 @@ export type SyncResult = {
   replacements: number;
 };
 
-function writeContained(root: string, requested: string, contents: string, label: string): string {
+export function writeContained(root: string, requested: string, contents: string, label: string): string {
   const target = containPath(root, requested, label);
   mkdirSync(dirname(target), { recursive: true });
   const again = containPath(root, requested, label);

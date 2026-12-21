@@ -16,6 +16,16 @@ export function isInsideRoot(root: string, candidate: string): boolean {
   return rel === '' || (!rel.startsWith(`..${sep}`) && rel !== '..' && !isAbsolute(rel));
 }
 
+function rejectSymlinkSegment(path: string, label: string): void {
+  try {
+    if (lstatSync(path).isSymbolicLink()) {
+      throw new PolarisSyncError(`${label} must not traverse a symbolic link.`);
+    }
+  } catch (error) {
+    if (error instanceof PolarisSyncError) throw error;
+  }
+}
+
 export function containPath(root: string, requested: string, label: string): string {
   if (requested.includes('\0')) {
     throw new PolarisSyncError(`${label} contains an invalid path.`);
@@ -32,8 +42,10 @@ export function containPath(root: string, requested: string, label: string): str
     return real;
   } catch (error) {
     if (error instanceof PolarisSyncError) throw error;
+    rejectSymlinkSegment(resolved, label);
     let current = dirname(resolved);
     while (true) {
+      rejectSymlinkSegment(current, label);
       try {
         const realAncestor = realpathSync(current);
         if (!isInsideRoot(root, realAncestor)) {
