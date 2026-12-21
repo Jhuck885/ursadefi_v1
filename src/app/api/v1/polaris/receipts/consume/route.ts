@@ -1,5 +1,6 @@
 import { metric } from '@vercel/functions';
 import { authenticatePolarisRequest } from '@/lib/polaris/auth';
+import { polarisJson } from '@/lib/polaris/http';
 import { getPolarisRuntime } from '@/lib/polaris/runtime';
 import { storeForAuth } from '@/lib/polaris/request-store';
 
@@ -7,7 +8,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 function json(body: unknown, status = 200): Response {
-  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+  return polarisJson(body, status);
 }
 
 export async function POST(request: Request) {

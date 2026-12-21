@@ -23,13 +23,14 @@
         "responses": {
           "200": {
             "description": "Signed verification receipt",
+            "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } },
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Receipt" } } }
           },
-          "400": { "description": "Invalid request or policy override rejected" },
-          "401": { "description": "Missing or invalid API key" },
-          "413": { "description": "Document exceeds the size cap" },
-          "429": { "description": "Rate limited" },
-          "503": { "description": "Signing or persistence is not configured" }
+          "400": { "description": "Invalid request or policy override rejected", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } },
+          "401": { "description": "Missing or invalid API key", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } },
+          "413": { "description": "Document exceeds the size cap", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } },
+          "429": { "description": "Rate limited", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } },
+          "503": { "description": "Signing or persistence is not configured", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } }
         }
       }
     },
@@ -52,11 +53,11 @@
           }
         },
         "responses": {
-          "200": { "description": "Receipt consumed" },
-          "401": { "description": "Missing or invalid API key" },
-          "404": { "description": "Unknown jti for this tenant" },
-          "409": { "description": "Receipt already used or not PASS" },
-          "410": { "description": "Receipt expired" }
+          "200": { "description": "Receipt consumed", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } },
+          "401": { "description": "Missing or invalid API key", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } },
+          "404": { "description": "Unknown jti for this tenant", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } },
+          "409": { "description": "Receipt already used or not PASS", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } },
+          "410": { "description": "Receipt expired", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } }
         }
       }
     },
@@ -74,9 +75,9 @@
           }
         },
         "responses": {
-          "200": { "description": "JSON-RPC response" },
-          "202": { "description": "Notification accepted" },
-          "401": { "description": "tools/call missing or invalid API key" }
+          "200": { "description": "JSON-RPC response", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } },
+          "202": { "description": "Notification accepted", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } },
+          "401": { "description": "tools/call missing or invalid API key", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } }
         }
       }
     },
@@ -93,11 +94,11 @@
           }
         },
         "responses": {
-          "201": { "description": "Pilot request saved" },
-          "403": { "description": "Origin rejected" },
-          "422": { "description": "Validation failed" },
-          "429": { "description": "Rate limited" },
-          "503": { "description": "Pilot storage unavailable" }
+          "201": { "description": "Pilot request saved", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } },
+          "403": { "description": "Origin rejected", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } },
+          "422": { "description": "Validation failed", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } },
+          "429": { "description": "Rate limited", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } },
+          "503": { "description": "Pilot storage unavailable", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } }
         }
       }
     },
@@ -108,7 +109,22 @@
         "responses": {
           "200": {
             "description": "Agent card JSON",
+            "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } },
             "content": { "application/json": { "schema": { "type": "object" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/polaris/changelog": {
+      "get": {
+        "operationId": "getChangelog",
+        "summary": "Polaris One schema changelog",
+        "description": "Returns the current schema version, the SHA-256 of polaris-openapi.json, and the release history. Responses include X-Polaris-Schema-Version and X-Polaris-OpenAPI-Hash.",
+        "responses": {
+          "200": {
+            "description": "Changelog JSON",
+            "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Changelog" } } }
           }
         }
       }
@@ -117,6 +133,16 @@
   "components": {
     "securitySchemes": {
       "bearerAuth": { "type": "http", "scheme": "bearer" }
+    },
+    "headers": {
+      "XPolarisSchemaVersion": {
+        "description": "Current Polaris One schema version.",
+        "schema": { "type": "string" }
+      },
+      "XPolarisOpenApiHash": {
+        "description": "Lowercase hex SHA-256 of the exact polaris-openapi.json bytes.",
+        "schema": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
     },
     "schemas": {
       "LineItem": {
@@ -253,6 +279,42 @@
           "monthly_invoice_volume": { "type": "string", "enum": ["<500", "500-5,000", "5,000+"] },
           "notes": { "type": ["string", "null"] },
           "website": { "type": "string" }
+        }
+      },
+      "ChangelogChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "method", "kind", "field", "migration_hint"],
+        "properties": {
+          "path": { "type": "string" },
+          "method": { "type": "string" },
+          "kind": { "type": "string" },
+          "field": { "type": "string" },
+          "migration_hint": { "type": "string" }
+        }
+      },
+      "ChangelogRelease": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "released_at", "breaking", "summary", "changes"],
+        "properties": {
+          "version": { "type": "string" },
+          "released_at": { "type": "string" },
+          "breaking": { "type": "boolean" },
+          "summary": { "type": "string" },
+          "changes": { "type": "array", "items": { "$ref": "#/components/schemas/ChangelogChange" } }
+        }
+      },
+      "Changelog": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["schema_version", "openapi_sha256", "openapi_url", "mcp_url", "releases"],
+        "properties": {
+          "schema_version": { "type": "string" },
+          "openapi_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "openapi_url": { "type": "string" },
+          "mcp_url": { "type": "string" },
+          "releases": { "type": "array", "items": { "$ref": "#/components/schemas/ChangelogRelease" } }
         }
       }
     }

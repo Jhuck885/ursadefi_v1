@@ -54,6 +54,33 @@ export default function PolarisOnePage() {
       <main>
         <PolarisWorkbench />
       </main>
+      <section id="self-maintaining-integration" className="po-sync" aria-labelledby="polaris-sync-title">
+        <div className="po-sync-inner">
+          <p className="po-micro">Self-maintaining integration</p>
+          <h2 id="polaris-sync-title" className="po-title">
+            polaris-sync
+          </h2>
+          <p className="po-sync-lead">
+            Polaris One publishes a versioned OpenAPI document and MCP changelog. Customer repositories can pin that
+            schema and review a draft pull request when the pin changes.
+          </p>
+          <div className="po-sync-card">
+            <ul className="po-sync-list">
+              <li>
+                Changelog: <span className="po-mono">GET /api/v1/polaris/changelog</span>. Responses include{' '}
+                <span className="po-mono">X-Polaris-Schema-Version</span> and{' '}
+                <span className="po-mono">X-Polaris-OpenAPI-Hash</span>.
+              </li>
+              <li>
+                Customer-hosted <span className="po-mono">polaris-sync</span> CLI and GitHub Action detect schema drift,
+                scan Polaris call sites in the customer repository, regenerate contract types, and open a draft pull
+                request.
+              </li>
+              <li>Polaris One does not receive customer source code. The Action does not merge the pull request.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
       <section id="pilot-request" className="po-pilot" aria-labelledby="pilot-request-title">
         <div className="po-pilot-inner">
           <p className="po-micro">Shadow-mode pilot</p>

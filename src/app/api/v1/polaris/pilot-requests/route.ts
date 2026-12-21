@@ -1,6 +1,7 @@
 import { metric } from '@vercel/functions';
 import { clientIp } from '@/lib/auth-store';
 import { MissingEnvError } from '@/lib/env.server';
+import { polarisJson } from '@/lib/polaris/http';
 import { consumePilotRateLimit } from '@/lib/polaris/pilot-rate-limit';
 import { validatePilotRequest } from '@/lib/polaris/pilot-request';
 import { notifyPilotRequest, PilotStoreUnavailable, savePilotRequest } from '@/lib/polaris/pilot-store';
@@ -12,10 +13,7 @@ export const dynamic = 'force-dynamic';
 const MAX_BODY = 16_000;
 
 function json(body: unknown, status: number, extra?: Record<string, string>): Response {
-  return Response.json(body, {
-    status,
-    headers: { 'Cache-Control': 'no-store', ...extra },
-  });
+  return polarisJson(body, status, extra);
 }
 
 function sourcePath(request: Request): string | null {

@@ -429,6 +429,11 @@ describe('audit blockers', () => {
     expect(llms).toContain('/api/v1/polaris/mcp');
     expect(llms).toContain('/polaris-openapi.json');
     expect(llms).toContain('/.well-known/polaris-agent-card.json');
+    expect(llms).toContain('/api/v1/polaris/changelog');
+    expect(llms).toContain('/polaris-changelog.json');
+    const ursaLines = llms.split('## Polaris One')[0];
+    expect(ursaLines.startsWith('# Ursa Invoice\n')).toBe(true);
+    expect(ursaLines).toContain('You sign in with Xaman, the XRPL wallet app, so there\'s no password.');
 
     const openapi = JSON.parse(readFileSync('public/polaris-openapi.json', 'utf8')) as { openapi: string; paths: Record<string, unknown> };
     expect(openapi.openapi).toBe('3.1.0');
@@ -439,6 +444,7 @@ describe('audit blockers', () => {
         '/api/v1/polaris/mcp',
         '/api/v1/polaris/pilot-requests',
         '/api/v1/polaris/agent-card',
+        '/api/v1/polaris/changelog',
       ]),
     );
 

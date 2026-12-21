@@ -20,6 +20,7 @@ import { policyHash, type Policy } from './policy';
 import { attachSignature } from './receipt';
 import type { Runtime } from './runtime';
 import { asAsyncStore, type PolarisStore, type Usage } from './store';
+import { polarisAdminClient } from './supabase';
 import type { CheckStatus, Consensus, HighlightField, InvoiceBody, ProofCheck, Receipt, Verdict } from './types';
 
 const TOP_ALLOW = new Set(['policy_id', 'claim', 'document']);
@@ -206,6 +207,12 @@ function shortId(value: string): string {
   return value.length <= 16 ? value : `${value.slice(0, 12)}…`;
 }
 
+function duplicateScopeLabel(mode: 'demo' | 'tenant'): string {
+  if (mode === 'tenant') return 'Postgres idempotency check';
+  if (polarisAdminClient()) return 'Postgres session idempotency check (polaris_demo_receipts)';
+  return 'Session idempotency check (process-local demo store)';
+}
+
 type Draft = {
   verdict: Verdict;
   reasons: string[];
@@ -238,7 +245,7 @@ async function seal(runtime: Runtime, store: PolarisStore, draft: Draft, started
     reasons = ['Verification could not be signed. Hold payment.'];
   }
   const duplicateRow = draft.checks.find((row) => row.id === 'duplicate');
-  const scopeLabel = draft.mode === 'tenant' ? 'Postgres idempotency check' : 'Session idempotency check (in-memory sandbox)';
+  const scopeLabel = duplicateScopeLabel(draft.mode);
   if (duplicateRow && duplicateRow.status === 'PASS') {
     duplicateRow.evidence = [
       'No earlier invoice with this vendor and number, or this document.',
@@ -738,7 +745,7 @@ async function decide(args: {
 
   const invoiceNumberNorm = normalizeInvoiceNumber(extracted.invoice_number);
   const duplicateHit = await store.findDuplicate(storeScope, extracted.vendor_id, invoiceNumberNorm, parsed.invoiceHash);
-  const scopeLabel = mode === 'tenant' ? 'Postgres idempotency check' : 'Session idempotency check (in-memory sandbox)';
+  const scopeLabel = duplicateScopeLabel(mode);
   const duplicateEvidence = duplicateHit
     ? [`Already verified · first seen ${formatUtc(duplicateHit.firstSeenAt)} · receipt ${shortId(duplicateHit.jti)}`]
     : ['No earlier invoice with this vendor and number, or this document.', scopeLabel];
