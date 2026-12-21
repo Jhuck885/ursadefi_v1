@@ -23,4 +23,6 @@ Polaris One checks an invoice against the buyer's policy before an agent pays it
 - [Verify API](https://www.ursadefi.com/api/v1/polaris/verify)
 - [OpenAPI spec](https://www.ursadefi.com/polaris-openapi.json)
 - [Agent card](https://www.ursadefi.com/.well-known/polaris-agent-card.json)
+- [Changelog API](https://www.ursadefi.com/api/v1/polaris/changelog)
+- [Changelog JSON](https://www.ursadefi.com/polaris-changelog.json)
 

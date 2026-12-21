@@ -12,6 +12,10 @@ const securityHeaders = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  outputFileTracingIncludes: {
+    '/api/v1/polaris/*': ['./public/polaris-openapi.json'],
+    '/api/v1/polaris/**/*': ['./public/polaris-openapi.json'],
+  },
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },

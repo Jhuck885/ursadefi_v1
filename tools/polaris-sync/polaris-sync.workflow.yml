@@ -1,0 +1,71 @@
+name: polaris-sync
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  polaris-sync:
+    permissions:
+      contents: write
+      pull-requests: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: true
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Check pinned Polaris schema
+        id: check
+        run: |
+          set +e
+          node tools/polaris-sync/cli.mjs check --json --out .polaris-sync/check.json
+          code=$?
+          echo "exit_code=${code}" >> "$GITHUB_OUTPUT"
+          if [ "$code" -eq 0 ] || [ "$code" -eq 2 ]; then
+            exit 0
+          fi
+          exit "$code"
+
+      - name: Scan and sync drifted schema
+        id: sync
+        if: steps.check.outputs.exit_code == '2'
+        run: |
+          node tools/polaris-sync/cli.mjs scan --json --out .polaris-sync/scan.json --md .polaris-sync/scan.md
+          node tools/polaris-sync/cli.mjs sync --json --out .polaris-sync/sync.json
+          node --input-type=module -e "import { readFileSync } from 'node:fs'; const parsed = JSON.parse(readFileSync('.polaris-sync/sync.json','utf8')); if (typeof parsed.schema_version !== 'string' || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}\\.[0-9]+$/.test(parsed.schema_version)) { console.error('schema_version failed validation'); process.exit(1); } process.stdout.write(parsed.schema_version);" > .polaris-sync/schema_version.txt
+
+      - name: Open or reuse a draft pull request
+        if: steps.check.outputs.exit_code == '2'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SCHEMA_VERSION="$(cat .polaris-sync/schema_version.txt)"
+          if [[ ! "$SCHEMA_VERSION" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9]+$ ]]; then
+            echo "schema_version failed validation"
+            exit 1
+          fi
+          BRANCH="polaris-sync/${SCHEMA_VERSION}"
+          git checkout -B "$BRANCH"
+          git add .polaris-schema.json .polaris-types.d.ts
+          if git diff --cached --quiet; then
+            echo "No schema pin or types changes to commit."
+            exit 0
+          fi
+          git -c user.name='polaris-sync' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Update Polaris One schema pin"
+          git push -u origin "$BRANCH"
+          EXISTING="$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$EXISTING" ]; then
+            echo "Open pull request already exists for this schema branch."
+            exit 0
+          fi
+          gh pr create --draft --title "Update Polaris One schema pin to ${SCHEMA_VERSION}" --body-file .polaris-sync/pr-body.md --head "$BRANCH"

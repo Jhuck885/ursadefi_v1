@@ -1,0 +1,37 @@
+{
+  "schema_version": "2026-12-21.1",
+  "openapi_sha256": "bbb4f66681023e94c144d867f807289d646857e2eb9fe4f92c6f5549e4c048d8",
+  "openapi_url": "https://www.ursadefi.com/polaris-openapi.json",
+  "mcp_url": "https://www.ursadefi.com/api/v1/polaris/mcp",
+  "releases": [
+    {
+      "version": "2026-12-21.1",
+      "released_at": "2026-12-21",
+      "breaking": false,
+      "summary": "Add a machine-readable changelog and emit X-Polaris-Schema-Version and X-Polaris-OpenAPI-Hash on Polaris One API responses.",
+      "changes": [
+        {
+          "path": "/api/v1/polaris/changelog",
+          "method": "GET",
+          "kind": "added",
+          "field": "schema_version",
+          "migration_hint": "Pin schema_version and openapi_sha256 from GET /api/v1/polaris/changelog. Confirm the OpenAPI bytes hash matches both the changelog body and the X-Polaris-OpenAPI-Hash header."
+        },
+        {
+          "path": "/api/v1/polaris/verify",
+          "method": "POST",
+          "kind": "added",
+          "field": "X-Polaris-Schema-Version",
+          "migration_hint": "Read X-Polaris-Schema-Version and X-Polaris-OpenAPI-Hash on Polaris One API responses."
+        },
+        {
+          "path": "/api/v1/polaris/mcp",
+          "method": "POST",
+          "kind": "added",
+          "field": "X-Polaris-OpenAPI-Hash",
+          "migration_hint": "Treat a missing or mismatched X-Polaris-OpenAPI-Hash as a failed schema check."
+        }
+      ]
+    }
+  ]
+}

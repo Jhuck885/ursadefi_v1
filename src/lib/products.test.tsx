@@ -90,6 +90,12 @@ describe('product pages', () => {
     expect(polarisHtml).toContain('Demo sandbox. Scenarios use sample fixtures.');
     expect(polarisHtml).toContain('A product of Ursa Holdings');
     expect(polarisHtml).toContain('Verdicts are advice. Your own rules decide payment.');
+    expect(polarisHtml).toContain('polaris-sync');
+    expect(polarisHtml).toContain('/api/v1/polaris/changelog');
+    expect(polarisHtml).toContain('X-Polaris-Schema-Version');
+    expect(polarisHtml).toContain('X-Polaris-OpenAPI-Hash');
+    expect(polarisHtml).toContain('does not merge the pull request');
+    expect(polarisHtml).not.toContain('in-memory sandbox');
     expect(polarisHtml).not.toContain('PASS = 0');
     expect(polarisHtml).not.toContain('Login');
     expect(polarisHtml).not.toContain('Sign up');
@@ -130,6 +136,7 @@ describe('product pages', () => {
       readFileSync('src/lib/products.ts', 'utf8'),
       readFileSync('src/app/products/page.tsx', 'utf8'),
       readFileSync('src/app/products/polaris-one/page.tsx', 'utf8'),
+      readFileSync('docs/polaris-one/self-maintaining-integration.md', 'utf8'),
       readFileSync('src/components/polaris/PolarisWorkbench.tsx', 'utf8'),
       readFileSync('src/components/polaris/PilotRequestForm.tsx', 'utf8'),
       readFileSync('src/lib/polaris/pilot-request.ts', 'utf8'),

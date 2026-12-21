@@ -1,6 +1,7 @@
 import { clientIp } from '@/lib/auth-store';
 import { authenticatePolarisRequest } from '@/lib/polaris/auth';
 import { consumeDemoAiDailyCap, consumeDemoPdfAiLimit, consumeTenantVerifyLimit } from '@/lib/polaris/durable-limits';
+import { polarisJson } from '@/lib/polaris/http';
 import { getPolarisRuntime, runtimeForTenant } from '@/lib/polaris/runtime';
 import { storeForAuth } from '@/lib/polaris/request-store';
 import { isDemoFixtureVerifyRequest, verifyInvoice } from '@/lib/polaris/verify';
@@ -12,10 +13,7 @@ export const maxDuration = 60;
 const MAX_BODY = 15_000_000;
 
 function json(body: unknown, status = 200, extra?: Record<string, string>): Response {
-  return Response.json(body, {
-    status,
-    headers: { 'Cache-Control': 'no-store', ...extra },
-  });
+  return polarisJson(body, status, extra);
 }
 
 export async function POST(request: Request) {

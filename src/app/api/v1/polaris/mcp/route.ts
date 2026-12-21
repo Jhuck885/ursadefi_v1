@@ -1,3 +1,4 @@
+import { polarisEmpty, polarisJson } from '@/lib/polaris/http';
 import { handlePolarisMcp } from '@/lib/polaris/mcp';
 
 export const runtime = 'nodejs';
@@ -6,9 +7,9 @@ export const maxDuration = 60;
 
 function mcpResponse(body: unknown | null, status: number): Response {
   if (body === null) {
-    return new Response(null, { status, headers: { 'Cache-Control': 'no-store' } });
+    return polarisEmpty(status);
   }
-  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+  return polarisJson(body, status);
 }
 
 export async function POST(request: Request) {
