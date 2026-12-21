@@ -294,6 +294,7 @@
   display: flex;
   gap: 16px;
   align-items: flex-start;
+  scroll-margin-top: 64px;
 }
 .po-banner-pass { background: #e8f3ec; border-left-color: #11703a; }
 .po-banner-fail { background: #fbecea; border-left-color: #b3261e; }
@@ -561,6 +562,85 @@
   border: 0;
 }
 
+.po-pdf-frame {
+  width: 100%;
+  height: 280px;
+  border: 1px solid #dddddd;
+}
+
+.po-lead {
+  background: #ffffff;
+  border: 1px solid #dddddd;
+  padding: 12px;
+}
+.po-lead-limit { border-left: 3px solid #111111; }
+.po-lead-heading {
+  margin: 4px 0 0;
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #111111;
+}
+.po-lead-body {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: #444444;
+}
+.po-lead-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+.po-lead-field { flex: 1 1 180px; }
+.po-lead-field input {
+  height: 40px;
+  font-size: 14px;
+}
+.po-lead-submit {
+  height: 40px;
+  padding: 0 14px;
+}
+.po-lead-submit:hover:not(:disabled) { background: #f5f5f3; }
+.po-lead-dismiss {
+  min-width: 40px;
+  min-height: 40px;
+  margin-left: 4px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: #444444;
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-size: 13px;
+  cursor: pointer;
+}
+.po-lead-dismiss:hover { text-decoration: underline; }
+.po-lead-helper { margin-top: 6px; }
+.po-lead-pilot { display: inline-block; margin-top: 4px; }
+.po-lead-saved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 10px 12px;
+  margin: -12px;
+  font-size: 13px;
+  color: #111111;
+}
+.po-lead-check { color: #11703a; }
+.po-lead-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
 .po-root :focus-visible { outline: 2px solid #000000; outline-offset: 2px; }
 .po-top :focus-visible { outline-color: #fb8b1e; }
 
@@ -595,6 +675,29 @@
   .po-drop .po-help { display: block; margin-left: 0; }
   .po-kbd { display: none; }
   .po-form-row { grid-template-columns: 1fr; }
+  .po-field input,
+  .po-field select,
+  .po-field textarea { font-size: 16px; }
+  .po-lead { margin-bottom: 16px; }
+  .po-lead-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .po-lead-field { flex: 1 1 auto; }
+  .po-lead-field input {
+    height: 44px;
+    font-size: 16px;
+  }
+  .po-lead-submit {
+    width: 100%;
+    height: 44px;
+  }
+  .po-lead-dismiss {
+    width: 100%;
+    min-height: 44px;
+    margin-left: 0;
+    text-align: center;
+  }
   .po-action {
     position: sticky;
     bottom: 0;

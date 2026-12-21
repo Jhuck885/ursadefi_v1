@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { writeLeadCaptureStatus } from '@/lib/polaris/lead-capture';
 import {
   MONTHLY_VOLUMES,
   PILOT_FIELDS,
@@ -119,6 +120,7 @@ export default function PilotRequestForm() {
         return;
       }
       setRequestId(body.requestId);
+      writeLeadCaptureStatus('dismissed');
       setStatus('success');
     } catch {
       setBanner("Couldn't send the pilot request. Try again.");

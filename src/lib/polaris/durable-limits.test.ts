@@ -13,6 +13,7 @@ vi.mock('./supabase', () => ({
 import {
   consumeDemoAiDailyCap,
   consumeDemoPdfAiLimit,
+  consumeLeadRateLimit,
   consumeTenantVerifyLimit,
   resetDurableLimits,
 } from './durable-limits';
@@ -48,6 +49,11 @@ describe('durable rate limits', () => {
       retryAfterSec: 60,
       unavailable: true,
     });
+    await expect(consumeLeadRateLimit('203.0.113.10')).resolves.toEqual({
+      ok: false,
+      retryAfterSec: 60,
+      unavailable: true,
+    });
   });
 
   it('fails closed in production when the admin client is unconfigured', async () => {
@@ -64,6 +70,11 @@ describe('durable rate limits', () => {
       unavailable: true,
     });
     await expect(consumeDemoAiDailyCap()).resolves.toEqual({
+      ok: false,
+      retryAfterSec: 60,
+      unavailable: true,
+    });
+    await expect(consumeLeadRateLimit('203.0.113.11')).resolves.toEqual({
       ok: false,
       retryAfterSec: 60,
       unavailable: true,
