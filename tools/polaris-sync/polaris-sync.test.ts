@@ -1,11 +1,14 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { writeRepoFile } from './cli.ts';
 import { runCheck } from './lib/check.ts';
 import { PolarisSyncError } from './lib/errors.ts';
 import type { PolarisFetcher } from './lib/fetch.ts';
+import { containPath, resolveRepoRoot } from './lib/paths.ts';
 import { scanRepo } from './lib/scan.ts';
 import { buildPrBody, runSync } from './lib/sync.ts';
 import { assertSafeBaseUrl } from './lib/url.ts';
@@ -60,7 +63,7 @@ function mockFetcher(args: {
   openapi?: unknown;
   changelog?: unknown;
   hashHeader?: string | null;
-  schemaHeader?: string;
+  schemaHeader?: string | null;
 }): { fetcher: PolarisFetcher; hash: string; openapiBytes: Uint8Array } {
   const openapiBytes = jsonBytes(args.openapi ?? OPENAPI);
   const hash = createHash('sha256').update(openapiBytes).digest('hex');
@@ -70,7 +73,7 @@ function mockFetcher(args: {
     if (url.endsWith('/api/v1/polaris/changelog')) {
       const headers = new Headers();
       if (args.hashHeader !== null) headers.set('X-Polaris-OpenAPI-Hash', args.hashHeader ?? hash);
-      headers.set('X-Polaris-Schema-Version', args.schemaHeader ?? '2026-12-21.1');
+      if (args.schemaHeader !== null) headers.set('X-Polaris-Schema-Version', args.schemaHeader ?? '2026-12-21.1');
       return { status: 200, headers, bytes: changelogBytes };
     }
     if (url.endsWith('/polaris-openapi.json')) {
@@ -119,6 +122,33 @@ describe('polaris-sync check', () => {
     expect(result.reasons.join(' ')).toMatch(/schema_version changed/);
     expect(result.reasons.join(' ')).toMatch(/openapi_sha256 changed/);
   });
+
+  it('creates .polaris-sync/ before writing check --out on a fresh repo', async () => {
+    const repo = tempRepo();
+    const remote = mockFetcher({});
+    writeFileSync(
+      join(repo, '.polaris-schema.json'),
+      `${JSON.stringify({ schema_version: '2026-12-21.1', openapi_sha256: remote.hash }, null, 2)}\n`,
+    );
+    const result = await runCheck({
+      repoRoot: repo,
+      fetcher: remote.fetcher,
+      allowTestInsecure: true,
+    });
+    expect(existsSync(join(repo, '.polaris-sync'))).toBe(false);
+    writeRepoFile(repo, '.polaris-sync/check.json', `${JSON.stringify(result, null, 2)}\n`, 'Check output');
+    expect(existsSync(join(repo, '.polaris-sync', 'check.json'))).toBe(true);
+
+    const cliRepo = tempRepo();
+    writeFileSync(join(cliRepo, 'client.ts'), "fetch('/api/v1/polaris/verify')\n");
+    const spawned = spawnSync(
+      process.execPath,
+      ['--experimental-strip-types', 'tools/polaris-sync/cli.ts', 'scan', '--repo', cliRepo, '--json', '--out', '.polaris-sync/check.json'],
+      { encoding: 'utf8', shell: false },
+    );
+    expect(spawned.status).toBe(0);
+    expect(existsSync(join(cliRepo, '.polaris-sync', 'check.json'))).toBe(true);
+  });
 });
 
 describe('polaris-sync scan', () => {
@@ -153,6 +183,14 @@ describe('polaris-sync scan', () => {
     expect(report.hits.some((hit) => hit.file.includes('node_modules') || hit.file.includes('.git'))).toBe(false);
     expect(report.hits.some((hit) => hit.file.includes('.env'))).toBe(false);
     expect(report.hits.some((hit) => hit.file === 'escape.ts')).toBe(false);
+  });
+
+  it('rejects nested output paths under a symlink that escapes the repository root', () => {
+    const repo = tempRepo();
+    const outside = mkdtempSync(join(tmpdir(), 'polaris-sync-out-'));
+    symlinkSync(outside, join(repo, 'escape-symlink'));
+    const root = resolveRepoRoot(repo);
+    expect(() => containPath(root, 'escape-symlink/newdir/file.json', 'Check output')).toThrow(/outside the repository root/);
   });
 });
 
@@ -225,6 +263,11 @@ describe('polaris-sync security', () => {
     await expect(
       fetchVerifiedRemote({ fetcher: missing.fetcher, allowTestInsecure: true }),
     ).rejects.toThrow(/missing the X-Polaris-OpenAPI-Hash header/i);
+
+    const missingSchema = mockFetcher({ schemaHeader: null });
+    await expect(
+      fetchVerifiedRemote({ fetcher: missingSchema.fetcher, allowTestInsecure: true }),
+    ).rejects.toThrow(/missing the X-Polaris-Schema-Version header/i);
   });
 
   it('fails closed on malformed changelog and OpenAPI JSON', async () => {
@@ -249,6 +292,9 @@ describe('polaris-sync security', () => {
     expect(() => assertSafeBaseUrl('https://192.168.1.9')).toThrow(/private|loopback/);
     expect(() => assertSafeBaseUrl('https://172.16.0.4')).toThrow(/private|loopback/);
     expect(() => assertSafeBaseUrl('https://[::1]')).toThrow(/private|loopback/);
+    expect(() => assertSafeBaseUrl('https://[::]')).toThrow(/private|loopback/);
+    expect(() => assertSafeBaseUrl('https://[0:0:0:0:0:0:0:0]')).toThrow(/private|loopback/);
+    expect(() => assertSafeBaseUrl('https://[::ffff:127.0.0.1]')).toThrow(/private|loopback/);
     expect(() => assertSafeBaseUrl('https://user:pass@www.ursadefi.com')).toThrow(/credentials/);
   });
 

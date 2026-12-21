@@ -96,7 +96,7 @@ The template:
 - Validates `schema_version` against `^[0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9]+$`
 - Uses the branch name `polaris-sync/<schema_version>`
 - Reuses an existing open pull request for that branch
-- Opens a draft pull request with `gh pr create --draft --title-file ... --body-file ...`
+- Opens a draft pull request with `gh pr create --draft --title "Update Polaris One schema pin to ${SCHEMA_VERSION}" --body-file ...`, using the regex-validated schema version
 - Does not merge, does not push to `main`, and does not require a Polaris API key
 
 Review the draft pull request before merging. Polaris One does not receive the customer repository contents.

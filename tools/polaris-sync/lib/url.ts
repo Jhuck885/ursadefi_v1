@@ -21,7 +21,15 @@ export function isPrivateOrLocalHost(host: string): boolean {
   if (BLOCKED_HOSTS.has(normalized) || normalized.endsWith('.localhost') || normalized.endsWith('.local')) {
     return true;
   }
-  if (normalized === '::1' || normalized === '0:0:0:0:0:0:0:1') return true;
+  if (
+    normalized === '::' ||
+    normalized === '::1' ||
+    normalized === '0:0:0:0:0:0:0:0' ||
+    normalized === '0:0:0:0:0:0:0:1' ||
+    normalized.startsWith('::ffff:')
+  ) {
+    return true;
+  }
   if (normalized.startsWith('fe80:') || normalized.startsWith('fc') || normalized.startsWith('fd')) return true;
 
   const ipv4 = ipv4Parts(normalized);

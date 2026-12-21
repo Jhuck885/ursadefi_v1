@@ -18,7 +18,7 @@ export type VerifiedRemote = {
   openapiRaw: unknown;
   openapiBytes: Uint8Array;
   openapiSha256: string;
-  schemaVersionHeader: string | null;
+  schemaVersionHeader: string;
   openapiHashHeader: string;
 };
 
@@ -57,7 +57,10 @@ export async function fetchVerifiedRemote(options: RemoteOptions = {}): Promise<
   });
 
   const schemaVersionHeader = changelogResponse.headers.get('x-polaris-schema-version');
-  if (schemaVersionHeader && schemaVersionHeader.trim() !== changelog.schema_version) {
+  if (!schemaVersionHeader || !schemaVersionHeader.trim()) {
+    throw new PolarisSyncError('Changelog response is missing the X-Polaris-Schema-Version header.');
+  }
+  if (schemaVersionHeader.trim() !== changelog.schema_version) {
     throw new PolarisSyncError('X-Polaris-Schema-Version header does not match changelog.schema_version.');
   }
 
@@ -68,7 +71,7 @@ export async function fetchVerifiedRemote(options: RemoteOptions = {}): Promise<
     openapiRaw,
     openapiBytes: openapiResponse.bytes,
     openapiSha256,
-    schemaVersionHeader: schemaVersionHeader?.trim() ?? null,
+    schemaVersionHeader: schemaVersionHeader.trim(),
     openapiHashHeader: headerHash!,
   };
 }

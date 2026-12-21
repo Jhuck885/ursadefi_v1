@@ -1,5 +1,5 @@
 import { lstatSync, realpathSync } from 'node:fs';
-import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { PolarisSyncError } from './errors.ts';
 
 export function resolveRepoRoot(repoRoot: string): string {
@@ -32,16 +32,23 @@ export function containPath(root: string, requested: string, label: string): str
     return real;
   } catch (error) {
     if (error instanceof PolarisSyncError) throw error;
-    const parent = resolve(resolved, '..');
-    try {
-      const realParent = realpathSync(parent);
-      if (!isInsideRoot(root, realParent)) {
-        throw new PolarisSyncError(`${label} resolves outside the repository root.`);
+    let current = dirname(resolved);
+    while (true) {
+      try {
+        const realAncestor = realpathSync(current);
+        if (!isInsideRoot(root, realAncestor)) {
+          throw new PolarisSyncError(`${label} resolves outside the repository root.`);
+        }
+        return resolved;
+      } catch (ancestorError) {
+        if (ancestorError instanceof PolarisSyncError) throw ancestorError;
+        const parent = dirname(current);
+        if (parent === current) {
+          throw new PolarisSyncError(`${label} must stay inside the repository root.`);
+        }
+        current = parent;
       }
-    } catch (parentError) {
-      if (parentError instanceof PolarisSyncError) throw parentError;
     }
-    return resolved;
   }
 }
 

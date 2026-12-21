@@ -60,7 +60,9 @@ function shouldIgnoreDir(name: string): boolean {
 }
 
 function shouldIgnoreFile(name: string): boolean {
-  return name === '.env' || name.startsWith('.env.');
+  if (name === '.env' || name.startsWith('.env.')) return true;
+  const ext = extname(name).toLowerCase();
+  return ext === '.pem' || ext === '.key' || ext === '.p12' || ext === '.pfx';
 }
 
 function isBinary(bytes: Buffer, filePath: string): boolean {
@@ -107,7 +109,16 @@ function collectHits(file: string, text: string): ScanHit[] {
   return hits;
 }
 
-function walk(root: string, dir: string, hits: ScanHit[], stats: { files: number }): void {
+function walk(root: string, dir: string, hits: ScanHit[], stats: { files: number }, visited: Set<string>): void {
+  let realDir: string;
+  try {
+    realDir = realpathSync(dir);
+  } catch {
+    return;
+  }
+  if (visited.has(realDir)) return;
+  visited.add(realDir);
+
   let entries;
   try {
     entries = readdirSync(dir, { withFileTypes: true });
@@ -138,13 +149,13 @@ function walk(root: string, dir: string, hits: ScanHit[], stats: { files: number
         continue;
       }
       if (stat.isDirectory()) {
-        if (!shouldIgnoreDir(entry.name) && !shouldIgnoreDir(basename(target))) walk(root, target, hits, stats);
+        if (!shouldIgnoreDir(entry.name) && !shouldIgnoreDir(basename(target))) walk(root, target, hits, stats, visited);
         continue;
       }
     }
 
     if (stat.isDirectory()) {
-      if (!shouldIgnoreDir(entry.name)) walk(root, full, hits, stats);
+      if (!shouldIgnoreDir(entry.name)) walk(root, full, hits, stats, visited);
       continue;
     }
     if (!stat.isFile()) continue;
@@ -169,7 +180,7 @@ export function scanRepo(repoRoot: string): ScanReport {
   const root = resolveRepoRoot(repoRoot);
   const hits: ScanHit[] = [];
   const stats = { files: 0 };
-  walk(root, root, hits, stats);
+  walk(root, root, hits, stats, new Set<string>());
   hits.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.symbol.localeCompare(b.symbol));
   return { files_scanned: stats.files, hits };
 }

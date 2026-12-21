@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { runCheck, formatCheckSummary } from './lib/check.ts';
 import { PolarisSyncError } from './lib/errors.ts';
 import { containPath, resolveRepoRoot } from './lib/paths.ts';
@@ -110,10 +110,12 @@ function parseArgs(argv: string[]): CliArgs {
   return parsed;
 }
 
-function writeRepoFile(repo: string, requested: string, contents: string, label: string): void {
+export function writeRepoFile(repo: string, requested: string, contents: string, label: string): void {
   const root = resolveRepoRoot(repo);
   const target = containPath(root, requested, label);
-  writeFileSync(target, contents, 'utf8');
+  mkdirSync(dirname(target), { recursive: true });
+  const again = containPath(root, requested, label);
+  writeFileSync(again, contents, 'utf8');
 }
 
 async function main(argv: string[]): Promise<number> {
