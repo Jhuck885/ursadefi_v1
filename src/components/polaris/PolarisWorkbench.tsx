@@ -1,8 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import WorkEmailCapture from '@/components/polaris/WorkEmailCapture';
 import { DEMO_POLICY_ID, DEMO_SANDBOX_KEY, VERIFY_PATH } from '@/lib/polaris/demo-public';
 import { bytesToBase64, scenarioById, scenarioPdf, scenarioRequest, SCENARIOS, type ScenarioId } from '@/lib/polaris/fixtures';
+import { LEAD_COPY } from '@/lib/polaris/lead-capture';
 import { formatMinor, formatMoney } from '@/lib/polaris/money';
 import type { CheckStatus, HighlightField, InvoiceBody, ModelVoteName, ProofCheck, Receipt, Verdict } from '@/lib/polaris/types';
 
@@ -151,8 +153,8 @@ function highlights(receipt: Receipt | null): Partial<Record<HighlightField, 'fa
 function errorFromResponse(status: number, code: string | undefined): PanelError {
   if (status === 429 || code === 'rate_limited') {
     return {
-      title: 'Demo PDF limit reached.',
-      body: 'Try one of the built-in sample scenarios, or wait a few minutes before uploading another PDF.',
+      title: LEAD_COPY.limitBannerTitle,
+      body: LEAD_COPY.limitBannerBody,
     };
   }
   if (code === 'file_too_large') {
@@ -255,6 +257,7 @@ export default function PolarisWorkbench() {
   const verdictRef = useRef<HTMLElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const sessionRef = useRef<string>('');
+  const [demoSession, setDemoSession] = useState('');
 
   const loadPolicy = useCallback(async (sessionOverride?: string) => {
     const sid = sessionOverride ?? sessionRef.current;
@@ -277,6 +280,7 @@ export default function PolarisWorkbench() {
   useEffect(() => {
     const sid = createSessionId();
     sessionRef.current = sid;
+    setDemoSession(sid);
     void loadPolicy(sid);
   }, [loadPolicy]);
 
@@ -311,6 +315,7 @@ export default function PolarisWorkbench() {
   const rotateSession = useCallback(() => {
     const sid = createSessionId();
     sessionRef.current = sid;
+    setDemoSession(sid);
     void loadPolicy(sid);
     return sid;
   }, [loadPolicy]);
@@ -372,6 +377,7 @@ export default function PolarisWorkbench() {
     if (!scenario && !file) return;
     const sid = mode === 'clean' && phase === 'result' ? createSessionId() : sessionRef.current || createSessionId();
     sessionRef.current = sid;
+    setDemoSession(sid);
     const body = file
       ? {
           policy_id: DEMO_POLICY_ID,
@@ -575,7 +581,7 @@ export default function PolarisWorkbench() {
             </button>
           </div>
         ) : null}
-        {file && pdfView ? <iframe title={file.name} src={file.url} style={{ width: '100%', height: 280, border: '1px solid #dddddd' }} /> : null}
+        {file && pdfView ? <iframe className="po-pdf-frame" title={file.name} src={file.url} /> : null}
 
         <section className="po-card" aria-label="Buyer policy">
           <h2 className="po-title">Buyer policy</h2>
@@ -685,6 +691,10 @@ export default function PolarisWorkbench() {
           <p className="po-meta po-mono">
             {receipt.verdict_id} · {formatUtc(receipt.signed_at)} · Latency {receipt.latency_ms} ms · {receipt.rules_version}
           </p>
+        ) : null}
+
+        {phase === 'error' && source === 'upload' && panelError?.title === LEAD_COPY.limitBannerTitle ? (
+          <WorkEmailCapture variant="pdf_limit" sessionId={demoSession} />
         ) : null}
 
         <section className="po-card" aria-label="Proof">
@@ -807,6 +817,9 @@ export default function PolarisWorkbench() {
             </p>
           )}
         </details>
+        {phase === 'result' && receipt ? (
+          <WorkEmailCapture variant="verdict" receiptJti={receipt.jti} sessionId={demoSession} />
+        ) : null}
         <p className="po-live" aria-live="polite">
           {copied ? 'Copied to clipboard' : ''}
         </p>

@@ -2,6 +2,7 @@ import { polarisAdminClient } from './supabase';
 import { consumePdfAiRateLimit, PDF_AI_RATE_LIMIT } from './rate-limit';
 
 export const TENANT_VERIFY_RATE_LIMIT = { max: 60, windowMs: 15 * 60 * 1000 };
+export const LEAD_RATE_LIMIT = { max: 5, windowMs: 10 * 60 * 1000 };
 export const DEMO_AI_DAILY_CAP = 200;
 
 export type LimitResult =
@@ -54,6 +55,12 @@ export async function consumeDemoPdfAiLimit(ip: string, now = Date.now()): Promi
   const durable = await postgresConsume(`demo-pdf:${ip.slice(0, 128) || 'unknown'}`, PDF_AI_RATE_LIMIT.max, PDF_AI_RATE_LIMIT.windowMs);
   if (durable) return durable;
   return consumePdfAiRateLimit(ip, now);
+}
+
+export async function consumeLeadRateLimit(ip: string, now = Date.now()): Promise<LimitResult> {
+  const durable = await postgresConsume(`lead:${ip.slice(0, 128) || 'unknown'}`, LEAD_RATE_LIMIT.max, LEAD_RATE_LIMIT.windowMs);
+  if (durable) return durable;
+  return memoryConsume(`lead:${ip}`, LEAD_RATE_LIMIT.max, LEAD_RATE_LIMIT.windowMs, now);
 }
 
 export async function consumeTenantVerifyLimit(tenantId: string, now = Date.now()): Promise<LimitResult> {

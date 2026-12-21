@@ -7,6 +7,7 @@ vi.mock('server-only', () => ({}));
 import { GET as getAgentCard } from './agent-card/route';
 import { GET as getChangelog } from './changelog/route';
 import { GET as getMcp, POST as postMcp } from './mcp/route';
+import { POST as postLead } from './leads/route';
 import { POST as postPilot } from './pilot-requests/route';
 import { POST as consumeReceipt } from './receipts/consume/route';
 import { POST as postVerify } from './verify/route';
@@ -49,7 +50,7 @@ describe('Polaris schema headers', () => {
     expectSchemaHeaders(unauthorized);
   });
 
-  it('emits schema headers on consume, mcp, agent-card, changelog, and pilot-requests', async () => {
+  it('emits schema headers on consume, mcp, agent-card, changelog, pilot-requests, and leads', async () => {
     const consume = await consumeReceipt(
       new Request('http://localhost/api/v1/polaris/receipts/consume', {
         method: 'POST',
@@ -91,5 +92,15 @@ describe('Polaris schema headers', () => {
     );
     expect(pilot.status).toBeGreaterThanOrEqual(400);
     expectSchemaHeaders(pilot);
+
+    const lead = await postLead(
+      new Request('https://www.ursadefi.com/api/v1/polaris/leads', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({}),
+      }),
+    );
+    expect(lead.status).toBeGreaterThanOrEqual(400);
+    expectSchemaHeaders(lead);
   });
 });
