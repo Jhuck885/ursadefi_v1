@@ -4,7 +4,7 @@ import Markdown from '@/components/blog/Markdown';
 import { POLARIS_SCHEMA_VERSION } from '@/lib/polaris/changelog';
 import { getPolarisWhitepaper, POLARIS_WHITEPAPER_PATH } from '@/lib/polaris/whitepaper';
 
-export const dynamic = 'force-static';
+export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
   const paper = getPolarisWhitepaper();
