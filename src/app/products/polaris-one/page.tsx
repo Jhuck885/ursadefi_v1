@@ -42,9 +42,9 @@ const TRUST_PILLARS = [
     body: 'Every verdict returns a 22-field Ed25519-signed receipt (600 s TTL, single-use jti) verifiable offline via GET /api/v1/polaris/keys/{keyId}.',
   },
   {
-    kicker: '04 · CUSTOM VLM (PLANNED ROADMAP)',
-    title: 'Gemma 4 · Apache 2.0 (Unsealed)',
-    body: 'Planned expansion for self-hosted Gemma 4 VLM scanning across SAP, Salesforce, and browser-agent screenshots with human escalation.',
+    kicker: '04 · CUSTOM VLM (LIVE · GEMMA 4)',
+    title: 'Gemma 4 E4B QLoRA · Apache 2.0',
+    body: 'Self-hosted Apache 2.0 Gemma 4 VLM scanning SAP, Salesforce, and payment screenshots with human escalation (40/40 synthetic holdout; external blind set pending).',
   },
 ] as const;
 

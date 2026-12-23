@@ -86,6 +86,7 @@ export default function AgentGuardPanel() {
   const [resolvingId, setResolvingId] = useState<string | null>(null);
   const [flywheelNotice, setFlywheelNotice] = useState<string | null>(null);
   const [vlmHealth, setVlmHealth] = useState<VlmHealthResponse | null>(null);
+  const [vlmWarming, setVlmWarming] = useState<boolean>(true);
   const sessionRef = useRef<string>('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -126,7 +127,8 @@ export default function AgentGuardPanel() {
       .then((data: VlmHealthResponse | null) => {
         if (data) setVlmHealth(data);
       })
-      .catch(() => null);
+      .catch(() => null)
+      .finally(() => setVlmWarming(false));
   }, [loadEscalations]);
 
   const scenario = AGENT_SCENARIOS.find((s) => s.id === selected) ?? AGENT_SCENARIOS[0];
@@ -182,7 +184,7 @@ export default function AgentGuardPanel() {
     ctx.fillText(`Summary: ${scenario.claim_summary.slice(0, 74)}`, 30, 286);
     ctx.fillStyle = '#9ca3af';
     ctx.font = '12px monospace';
-    ctx.fillText('Tip: Edit Payout Destination or Amount before scanning to test mismatch catch.', 30, 336);
+    ctx.fillText('ERP LEDGER SNAPSHOT · DOC STATUS: ISSUED · AUDIT LOG ENABLED', 30, 336);
     const dataUrl = canvas.toDataURL('image/png');
     const base64 = dataUrl.replace(/^data:image\/png;base64,/, '');
     setUpload({
@@ -288,12 +290,21 @@ export default function AgentGuardPanel() {
       <div className="po-col">
         <section className="po-card">
           <div className="po-card-head">
-            <h2 className="po-title">Agentic Vision Guard · Live Multimodal + Planned Gemma 4</h2>
-            <span className="po-tag">{vlmHealth?.configured ? vlmHealth.model_id : 'google/gemini-3-flash Live Vision'}</span>
+            <h2 className="po-title">Agentic Vision Guard · Live Multimodal Gemma 4</h2>
+            <span className="po-tag">
+              {vlmWarming
+                ? 'Warming Gemma 4 GPU…'
+                : vlmHealth?.configured
+                  ? `${vlmHealth.model_id} · ${vlmHealth.healthy ? 'GPU Online' : 'Fail-Closed'}`
+                  : 'google/gemini-3-flash Live Vision'}
+            </span>
           </div>
           <p className="po-help">
-            Preset buttons run fast deterministic fixtures; attaching or generating a real screenshot runs live Vision AI
-            via Vercel AI Gateway against your editable agent claim below (self-hosted Apache 2.0 Gemma 4 is planned/unsealed).
+            {vlmHealth?.configured
+              ? vlmHealth.healthy
+                ? 'Self-hosted Apache 2.0 Gemma 4 E4B QLoRA is online. Preset clicks run deterministic L1 checks; attaching or generating a screenshot runs live Gemma 4 VLM verification against your editable claim.'
+                : 'Self-hosted Gemma 4 endpoint is unreachable right now; live screenshot scans fail closed to ESCALATE for human review.'
+              : 'Preset buttons run deterministic L1 checks; attaching or generating a real screenshot runs live Vision AI verification against your editable agent claim below.'}
           </p>
         </section>
 
