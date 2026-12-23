@@ -128,6 +128,141 @@
           }
         }
       }
+    },
+    "/api/v1/polaris/sync/check": {
+      "post": {
+        "operationId": "checkPolarisSync",
+        "summary": "Classify pinned-to-live Polaris schema drift",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SyncCheckRequest" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Drift classification",
+            "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SyncCheckResponse" } } }
+          },
+          "400": { "description": "Invalid request", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } }
+        }
+      },
+      "get": {
+        "operationId": "checkPolarisSyncGet",
+        "summary": "Classify drift from query parameters",
+        "parameters": [
+          { "name": "schema_version", "in": "query", "required": true, "schema": { "type": "string" } },
+          { "name": "openapi_sha256", "in": "query", "required": false, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Drift classification",
+            "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SyncCheckResponse" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/polaris/sync/webhooks": {
+      "post": {
+        "operationId": "createPolarisSyncWebhook",
+        "summary": "Register a schema-change webhook",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "201": { "description": "Webhook created; signing_secret returned once", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SyncWebhook" } } } },
+          "401": { "description": "Missing or invalid API key", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } },
+          "403": { "description": "Demo key, unprovisioned tenant, or suspended tenant", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } }
+        }
+      },
+      "get": {
+        "operationId": "listPolarisSyncWebhooks",
+        "summary": "List tenant webhooks",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Webhook list without secrets", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } }
+        }
+      }
+    },
+    "/api/v1/polaris/sync/webhooks/{webhookId}": {
+      "get": {
+        "operationId": "getPolarisSyncWebhook",
+        "summary": "Get one webhook and recent delivery status",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "webhookId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": {
+          "200": { "description": "Webhook", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SyncWebhook" } } } },
+          "404": { "description": "Unknown webhook for this tenant", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } }
+        }
+      },
+      "patch": {
+        "operationId": "updatePolarisSyncWebhook",
+        "summary": "Update webhook status, events, pin, description, or URL",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "webhookId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": {
+          "200": { "description": "Updated webhook", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } },
+          "404": { "description": "Unknown webhook for this tenant", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } }
+        }
+      },
+      "delete": {
+        "operationId": "deletePolarisSyncWebhook",
+        "summary": "Soft-delete a webhook",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "webhookId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": {
+          "200": { "description": "Soft-deleted", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } },
+          "404": { "description": "Unknown webhook for this tenant", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } }
+        }
+      }
+    },
+    "/api/v1/polaris/sync/webhooks/{webhookId}/rotate-secret": {
+      "post": {
+        "operationId": "rotatePolarisSyncWebhookSecret",
+        "summary": "Rotate the webhook signing secret",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "webhookId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": {
+          "200": { "description": "New signing_secret only", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } }
+        }
+      }
+    },
+    "/api/v1/polaris/sync/webhooks/{webhookId}/test": {
+      "post": {
+        "operationId": "testPolarisSyncWebhook",
+        "summary": "Send a signed sync.ping",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "webhookId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": {
+          "200": { "description": "Ping attempted", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } }
+        }
+      }
+    },
+    "/api/v1/polaris/sync/webhooks/{webhookId}/deliveries": {
+      "get": {
+        "operationId": "listPolarisSyncWebhookDeliveries",
+        "summary": "Delivery audit log",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "webhookId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": {
+          "200": { "description": "Last 100 delivery rows", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } }
+        }
+      }
+    },
+    "/api/v1/polaris/sync/dispatch": {
+      "post": {
+        "operationId": "dispatchPolarisSync",
+        "summary": "Record the live schema and process webhook deliveries",
+        "responses": {
+          "200": { "description": "Dispatch result", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } },
+          "401": { "description": "Invalid dispatch secret", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } }
+        }
+      },
+      "get": {
+        "operationId": "dispatchPolarisSyncRetries",
+        "summary": "Optional retry driver authenticated with CRON_SECRET",
+        "responses": {
+          "200": { "description": "Retry result", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } }
+        }
+      }
     }
   },
   "components": {
@@ -315,6 +450,44 @@
           "openapi_url": { "type": "string" },
           "mcp_url": { "type": "string" },
           "releases": { "type": "array", "items": { "$ref": "#/components/schemas/ChangelogRelease" } }
+        }
+      },
+      "SyncCheckRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["schema_version"],
+        "properties": {
+          "schema_version": { "type": "string" },
+          "openapi_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "uses": { "type": "array", "maxItems": 50, "items": { "type": "string", "maxLength": 120 } }
+        }
+      },
+      "SyncCheckResponse": {
+        "type": "object",
+        "required": ["drift", "pinned", "live", "releases", "diff", "directives", "reasons"],
+        "properties": {
+          "drift": { "type": "string", "enum": ["none", "additive", "breaking"] },
+          "pinned": { "type": "object" },
+          "live": { "type": "object" },
+          "releases": { "type": "array" },
+          "diff": { "type": "object" },
+          "directives": { "type": "array" },
+          "reasons": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "SyncWebhookEvent": {
+        "type": "string",
+        "enum": ["schema.changed"]
+      },
+      "SyncWebhook": {
+        "type": "object",
+        "properties": {
+          "webhook_id": { "type": "string", "format": "uuid" },
+          "url": { "type": "string" },
+          "events": { "type": "array", "items": { "$ref": "#/components/schemas/SyncWebhookEvent" } },
+          "status": { "type": "string", "enum": ["active", "paused", "disabled"] },
+          "signing_secret": { "type": "string", "description": "Returned only on create. Format is whsec_ plus unpadded base64url of 32 CSPRNG bytes." },
+          "secret_version": { "type": "integer" }
         }
       }
     }

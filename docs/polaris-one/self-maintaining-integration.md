@@ -32,7 +32,7 @@ Store the verified pin in the customer repository:
 
 ```json
 {
-  "schema_version": "2026-12-21.1",
+  "schema_version": "2026-12-23.1",
   "openapi_sha256": "<64 lowercase hex characters>"
 }
 ```
@@ -89,14 +89,44 @@ Copy `tools/polaris-sync/polaris-sync.workflow.yml` to `.github/workflows/polari
 The template:
 
 - Sets top-level `permissions: {}` and grants the job only `contents: write` and `pull-requests: write`
-- Triggers on `schedule` and `workflow_dispatch` only
+- Triggers on `schedule`, `workflow_dispatch`, and `repository_dispatch` (`polaris-schema-changed`)
 - Pins `actions/checkout` to `3d3c42e5aac5ba805825da76410c181273ba90b1` (v7.0.1)
 - Pins `actions/setup-node` to `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce` (v7.2.0)
-- Runs `check`, and on drift runs `scan` and `sync`
+- Classifies drift with `check --classify`, which calls `POST /api/v1/polaris/sync/check` without `uses`
+- On additive drift runs `adapt` and may open a non-draft pull request labeled `polaris-sync:additive`
+- On breaking drift opens a draft pull request labeled `polaris-sync:breaking` and fails the job
 - Validates `schema_version` against `^[0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9]+$`
 - Uses the branch name `polaris-sync/<schema_version>`
 - Reuses an existing open pull request for that branch
-- Opens a draft pull request with `gh pr create --draft --title "Update Polaris One schema pin to ${SCHEMA_VERSION}" --body-file ...`, using the regex-validated schema version
+- Ignores `repository_dispatch` payload contents and re-verifies the live contract
 - Does not merge, does not push to `main`, and does not require a Polaris API key
 
-Review the draft pull request before merging. Polaris One does not receive the customer repository contents.
+Review the pull request before merging. Polaris One does not receive the customer repository contents.
+
+## Stage 2: live checks, webhooks, and adaptation
+
+Schema version `2026-12-23.1` adds:
+
+- `POST`/`GET /api/v1/polaris/sync/check` — public drift classification (`none` / `additive` / `breaking`)
+- Tenant webhook registry under `/api/v1/polaris/sync/webhooks`
+- `POST /api/v1/polaris/sync/dispatch` — records the deployed schema and flushes deliveries
+
+`vercel.json` is unchanged. Stage 2 adds no cron. Operators call `POST /sync/dispatch` after each deploy and may call it again later to flush retries. Retry latency is bounded by dispatch frequency. The customer workflow daily poll remains the fallback.
+
+### Tenant provisioning
+
+Webhook management requires a `polaris_tenants` row. Env-key tenants from `POLARIS_API_KEYS` authenticate as `mode: tenant` without that row; those callers receive `403 tenant_not_provisioned`. Operators insert one active `polaris_tenants` row before a tenant can register webhooks. There is no auto-provisioning.
+
+### Webhook secrets
+
+Create and rotate responses return `signing_secret` once. Secrets use the form `whsec_` plus unpadded base64url of 32 CSPRNG bytes. HMAC keys are the UTF-8 bytes of the full `whsec_…` string. At rest, secrets are AES-256-GCM encrypted with `POLARIS_SYNC_SECRET_ENC_KEY` (standard base64 of exactly 32 bytes). Missing or invalid keys fail closed with `503`.
+
+`POST /sync/webhooks/{webhookId}/test` is limited to 5 calls / 15 min per tenant and 1 call / 60 s per endpoint.
+
+### Customer receiver
+
+`node tools/polaris-sync/cli.mjs receive` verifies HMAC headers, rejects timestamp skew over 300 seconds, and treats a repeated `X-Polaris-Webhook-Id` as an idempotent `200` `{ "ok": true, "duplicate": true }` with no side effects.
+
+The default processed-id cache is in memory and resets on restart, so a retry after restart can re-trigger `adapt` or `repository_dispatch`. Both are idempotent: `adapt` is a no-op once the pin matches live, and the workflow re-verifies live. Set `POLARIS_SYNC_RECEIVER_STATE_PATH` to persist processed ids as JSON lines (file mode `0600`, pruned to 7 days). The receiver refuses to start if that path is set but unwritable.
+
+`adapt`, `check --classify`, the runtime adapter, webhook drift computation, and the GitHub workflow call `/sync/check` without `uses`, so automation never downgrades `breaking` to `additive`. Changelog-derived PR text is sanitized and capped.

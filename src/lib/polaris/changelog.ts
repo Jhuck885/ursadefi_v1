@@ -1,6 +1,6 @@
 import { polarisOpenApiSha256 } from './openapi-hash';
 
-export const POLARIS_SCHEMA_VERSION = '2026-12-21.1';
+export const POLARIS_SCHEMA_VERSION = '2026-12-23.1';
 export const POLARIS_OPENAPI_URL = 'https://www.ursadefi.com/polaris-openapi.json';
 export const POLARIS_MCP_URL = 'https://www.ursadefi.com/api/v1/polaris/mcp';
 export const POLARIS_CHANGELOG_URL = 'https://www.ursadefi.com/api/v1/polaris/changelog';
@@ -32,7 +32,7 @@ export type PolarisChangelog = {
 
 export const POLARIS_CHANGELOG_RELEASES: PolarisChangelogRelease[] = [
   {
-    version: POLARIS_SCHEMA_VERSION,
+    version: '2026-12-21.1',
     released_at: '2026-12-21',
     breaking: false,
     summary:
@@ -59,6 +59,39 @@ export const POLARIS_CHANGELOG_RELEASES: PolarisChangelogRelease[] = [
         kind: 'added',
         field: 'X-Polaris-OpenAPI-Hash',
         migration_hint: 'Treat a missing or mismatched X-Polaris-OpenAPI-Hash as a failed schema check.',
+      },
+    ],
+  },
+  {
+    version: POLARIS_SCHEMA_VERSION,
+    released_at: '2026-12-23',
+    breaking: false,
+    summary:
+      'Add polaris-sync Stage 2 live contract checks, classified drift, and tenant-managed schema-change webhooks.',
+    changes: [
+      {
+        path: '/api/v1/polaris/sync/check',
+        method: 'POST',
+        kind: 'added',
+        field: 'drift',
+        migration_hint:
+          'POST /api/v1/polaris/sync/check with the pinned schema_version to classify drift as none, additive, or breaking. Automation must omit uses.',
+      },
+      {
+        path: '/api/v1/polaris/sync/webhooks',
+        method: 'POST',
+        kind: 'added',
+        field: 'signing_secret',
+        migration_hint:
+          'Register an HTTPS webhook to receive signed schema.changed notices. Re-verify live hashes before acting; the webhook is a hint only.',
+      },
+      {
+        path: '/api/v1/polaris/sync/dispatch',
+        method: 'POST',
+        kind: 'added',
+        field: 'event_id',
+        migration_hint:
+          'Operators call POST /api/v1/polaris/sync/dispatch after each deploy to record the live schema and flush webhook deliveries.',
       },
     ],
   },

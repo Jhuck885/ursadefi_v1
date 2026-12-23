@@ -64,6 +64,24 @@ export const defaultFetcher: PolarisFetcher = async (url: string) => {
   return { status: response.status, headers: response.headers, bytes };
 };
 
+export const defaultPoster = async (url: string, body: string): Promise<FetchedResource> => {
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      redirect: 'error',
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'fetch failed';
+    throw new PolarisSyncError(`Failed to fetch ${url}: ${message}`);
+  }
+  const bytes = await readCapped(response);
+  return { status: response.status, headers: response.headers, bytes };
+};
+
 export function decodeJson(bytes: Uint8Array, label: string): unknown {
   try {
     return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as unknown;
