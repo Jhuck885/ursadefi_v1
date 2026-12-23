@@ -100,7 +100,7 @@ export const POLARIS_CHANGELOG_RELEASES: PolarisChangelogRelease[] = [
     released_at: '2026-12-23',
     breaking: false,
     summary:
-      'Add Polaris-VLM (Gemma 4 Apache 2.0) universal agentic transaction scanning, MCP tools, and hands-off human-escalation resume.',
+      'Add universal agentic scan (planned Gemma 4 VLM roadmap / sandbox endpoint), MCP tools, and escalation-status resume.',
     changes: [
       {
         path: '/api/v1/polaris/scan',

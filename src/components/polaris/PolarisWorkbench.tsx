@@ -240,7 +240,7 @@ function Field({ label, value, mark, tag }: { label: string; value: string; mark
 }
 
 export default function PolarisWorkbench() {
-  const [workbenchMode, setWorkbenchMode] = useState<'agentic' | 'invoice'>('agentic');
+  const [workbenchMode, setWorkbenchMode] = useState<'invoice' | 'agentic'>('invoice');
   const [policy, setPolicy] = useState<PublicPolicy | null>(null);
   const [policyError, setPolicyError] = useState(false);
   const [selected, setSelected] = useState<ScenarioId | null>('clean');
@@ -486,20 +486,20 @@ export default function PolarisWorkbench() {
         <button
           type="button"
           role="tab"
-          aria-selected={workbenchMode === 'agentic'}
-          className="po-mode-tab"
-          onClick={() => setWorkbenchMode('agentic')}
-        >
-          Agentic Guard · VLM (SAP · Salesforce · Browser)
-        </button>
-        <button
-          type="button"
-          role="tab"
           aria-selected={workbenchMode === 'invoice'}
           className="po-mode-tab"
           onClick={() => setWorkbenchMode('invoice')}
         >
-          AP Invoice PDF Gate (L1 + L2)
+          AP Invoice Gate · Live v1 (L1 + L2)
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={workbenchMode === 'agentic'}
+          className="po-mode-tab"
+          onClick={() => setWorkbenchMode('agentic')}
+        >
+          Agentic Guard · Planned Roadmap Preview (Gemma 4 VLM)
         </button>
       </div>
       {workbenchMode === 'agentic' ? (

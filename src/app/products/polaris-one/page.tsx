@@ -27,24 +27,24 @@ export const metadata: Metadata = {
 
 const TRUST_PILLARS = [
   {
-    kicker: '01 · OWN YOUR VLM',
-    title: 'Google Gemma 4 · Apache 2.0',
-    body: 'Fine-tuned open weights deployable in your VPC or cloud GPU. Zero Meta or PRC-origin model dependencies.',
+    kicker: '01 · SERVER-BOUND POLICY (LIVE)',
+    title: 'L1 Deterministic Gate',
+    body: 'Vendor & Payout Match, PO & Line-Item Math, Duplicate Check, and Spend Cap enforced server-side. Inline overrides are rejected.',
   },
   {
-    kicker: '02 · ENTERPRISE COVERAGE',
-    title: 'SAP · Salesforce · AP · Agents',
-    body: 'Scans visual screenshots, PDFs, and tool-call claims across ERP payouts, CRM refunds, and browser agents.',
+    kicker: '02 · 3-OF-3 AI CONSENSUS (LIVE)',
+    title: 'Three Distinct Model Families',
+    body: 'Uploaded PDFs screen across anthropic/claude-haiku-5.5, openai/gpt-5-mini, and google/gemini-3-flash. Disagreement fails closed.',
   },
   {
-    kicker: '03 · SELF-MAINTAINING API',
-    title: 'polaris-sync + Human Flywheel',
-    body: 'Publishes versioned OpenAPI/MCP drift webhooks and learns from human escalation decisions with zero-false-approve gating.',
+    kicker: '03 · CRYPTOGRAPHIC PROOF (LIVE)',
+    title: 'Ed25519 Signed Receipts',
+    body: 'Every verdict returns a 22-field Ed25519-signed receipt (600 s TTL, single-use jti) verifiable offline via GET /api/v1/polaris/keys/{keyId}.',
   },
   {
-    kicker: '04 · SPLIT-PLANE SECURITY',
-    title: 'Encrypted Blobs + Off-Cloud KMS',
-    body: 'Client-side AES-GCM evidence isolated from key custody plus Ed25519-signed verdicts and single-use jti locks.',
+    kicker: '04 · CUSTOM VLM (PLANNED ROADMAP)',
+    title: 'Gemma 4 · Apache 2.0 (Unsealed)',
+    body: 'Planned expansion for self-hosted Gemma 4 VLM scanning across SAP, Salesforce, and browser-agent screenshots with human escalation.',
   },
 ] as const;
 
@@ -63,31 +63,30 @@ export default function PolarisOnePage() {
         <div className="po-pills">
           <span className="po-pill-status">
             <span className="po-dot" aria-hidden="true" />
-            GEMMA 4 VLM · SCHEMA {POLARIS_SCHEMA_VERSION}
+            Verification API · v1 · Schema {POLARIS_SCHEMA_VERSION}
           </span>
-          <span className="po-pill-demo">TERMINAL SANDBOX</span>
+          <span className="po-pill-demo">Demo sandbox</span>
         </div>
       </header>
       <p className="po-strip" role="note">
-        LIVE FIREWALL SANDBOX · AI AGENTIC TRANSACTION VERIFICATION · SAP · SALESFORCE · AP · BROWSER AGENTS · VERDICTS ARE ADVICE
+        Demo sandbox. Scenarios use sample fixtures. Results shown here are not production verdicts.
       </p>
 
       <section className="po-hero" aria-labelledby="polaris-hero-title">
         <div className="po-hero-inner">
           <div className="po-hero-copy">
-            <p className="po-micro po-amber">PRE-EXECUTION AI AGENT GUARDRAIL</p>
-            <h1 id="polaris-hero-title">Verify AI agentic transactions before money or ERP state moves.</h1>
+            <p className="po-micro po-amber">POLARIS ONE · VERIFICATION API · V1</p>
+            <h1 id="polaris-hero-title">Polaris One checks an invoice against the buyer&apos;s policy before an AI agent pays it.</h1>
             <p className="po-hero-lead">
-              Polaris One inspects screenshots, invoices, and agent tool-call payloads with your own Google Gemma 4 VLM
-              and deterministic policy rules—returning signed <span className="po-mono">PASS</span>,{' '}
-              <span className="po-mono">FAIL</span>, or human-routed <span className="po-mono">ESCALATE</span> verdicts.
+              PASS requires the policy checks and a 3-of-3 document screen to agree. Otherwise the verdict is FAIL or
+              ESCALATE. Verdicts are advice. Your own rules decide payment.
             </p>
             <div className="po-hero-ctas">
               <a className="po-cta-primary" href="#workbench">
-                Launch Live Terminal
+                Launch Live Sandbox
               </a>
               <a className="po-cta-secondary" href="#pilot-request">
-                Request Shadow-Mode Pilot
+                {PILOT.label}
               </a>
               <a className="po-cta-link" href="/polaris-openapi.json">
                 OpenAPI / MCP Spec
@@ -107,8 +106,8 @@ export default function PolarisOnePage() {
       </section>
 
       <div id="workbench" className="po-frame">
-        <span className="po-micro po-amber">INTERACTIVE VERIFICATION TERMINAL</span>
-        <p className="po-frame-meta po-mono">Polaris-VLM (Gemma 4 · Apache 2.0) → Policy Gate → Human Escalation Queue</p>
+        <span className="po-micro po-amber">LIVE SANDBOX</span>
+        <p className="po-frame-meta po-mono">Input → Verify → Signed verdict</p>
       </div>
 
       <main>
@@ -122,23 +121,25 @@ export default function PolarisOnePage() {
             polaris-sync
           </h2>
           <p className="po-sync-lead">
-            Polaris One publishes a versioned OpenAPI document and MCP changelog. Customer repositories and agents pin
-            that schema and open a draft pull request automatically when the contract evolves.
+            Polaris One publishes a versioned OpenAPI document and MCP changelog. Customer repositories can pin that
+            schema and review a draft pull request when the pin changes.
           </p>
           <div className="po-sync-card">
             <ul className="po-sync-list">
               <li>
-                Changelog: <span className="po-mono">GET /api/v1/polaris/changelog</span>. Responses emit{' '}
+                Changelog: <span className="po-mono">GET /api/v1/polaris/changelog</span>. Responses include{' '}
                 <span className="po-mono">X-Polaris-Schema-Version</span> and{' '}
                 <span className="po-mono">X-Polaris-OpenAPI-Hash</span>.
               </li>
               <li>
-                Customer-hosted <span className="po-mono">polaris-sync</span> CLI and GitHub Action detect schema drift,
-                regenerate types, and open a draft pull request without sending customer source code to Polaris One.
+                polaris-sync Stage 2 adds a live contract check that classifies drift as none, additive, or breaking,
+                and signed schema-change webhooks that tenants manage themselves. A webhook is a hint only:
+                polaris-sync re-verifies the live hashes before acting.
               </li>
               <li>
-                Hands-off resume: agents poll <span className="po-mono">GET /api/v1/polaris/escalations/&#123;caseId&#125;</span>{' '}
-                (or MCP <span className="po-mono">polaris_get_escalation_status</span>) to proceed or abort after human review.
+                Customer-hosted <span className="po-mono">polaris-sync</span> CLI and GitHub Action detect schema drift,
+                scan Polaris call sites in the customer repository, regenerate contract types, and open a draft pull
+                request. Polaris One does not receive customer source code. The Action does not merge the pull request.
               </li>
             </ul>
           </div>
@@ -158,10 +159,10 @@ export default function PolarisOnePage() {
 
       <footer className="po-foot">
         <div className="po-foot-row">
-          <strong>Polaris One · A product of Ursa Holdings</strong>
+          <strong>A product of Ursa Holdings</strong>
           <p>Polaris One and Ursa Invoice are separate products from Ursa Holdings. Neither operates, funds, or guarantees the other.</p>
         </div>
-        <p className="po-foot-micro">Verdicts are advice. Your own rules decide execution.</p>
+        <p className="po-foot-micro">Verdicts are advice. Your own rules decide payment.</p>
       </footer>
     </div>
   );

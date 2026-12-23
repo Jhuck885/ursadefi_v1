@@ -1,7 +1,7 @@
 export const POLARIS_AGENT_CARD = {
   name: 'Polaris One',
   description:
-    'Visual & policy verification gate for AI agentic transactions across ERP (SAP), CRM (Salesforce), AP invoices, payments, and browser agents. Powered by Polaris-VLM (Google Gemma 4 Apache 2.0) + deterministic policy rules returning PASS, FAIL, or ESCALATE.',
+    'Invoice verification gate for enterprise accounts payable. PASS requires server-bound policy checks and a 3-of-3 document screen. Otherwise the verdict is FAIL or ESCALATE.',
   version: '1.1.0',
   provider: {
     organization: 'Ursa Holdings',
@@ -62,9 +62,9 @@ export const POLARIS_AGENT_CARD = {
     },
     {
       id: 'scan-transaction',
-      name: 'Scan agentic transaction',
-      description: 'Scan an AI agentic transaction across SAP, Salesforce, AP, payments, or browser UIs using Polaris-VLM (Gemma 4 Apache 2.0) and deterministic policy rules.',
-      tags: ['vlm', 'gemma-4', 'erp', 'crm', 'guardrail'],
+      name: 'Scan agentic transaction (Roadmap / Sandbox)',
+      description: 'Experimental scan endpoint for SAP, Salesforce, AP, payment, and browser-agent transactions with optional external VLM integration (Gemma 4 roadmap; unsealed).',
+      tags: ['vlm', 'roadmap', 'erp', 'crm', 'guardrail'],
     },
     {
       id: 'escalation-status',

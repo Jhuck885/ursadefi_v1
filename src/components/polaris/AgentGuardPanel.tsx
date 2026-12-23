@@ -206,12 +206,12 @@ export default function AgentGuardPanel() {
       <div className="po-col">
         <section className="po-card">
           <div className="po-card-head">
-            <h2 className="po-title">Polaris-VLM · Universal Agentic Guard</h2>
-            <span className="po-tag">{vlmHealth?.model_id ?? 'google/gemma-4-E4B-it'} · Apache 2.0</span>
+            <h2 className="po-title">Planned Roadmap Preview · Custom VLM</h2>
+            <span className="po-tag">{vlmHealth?.model_id ?? 'google/gemma-4-E4B-it'} · Apache 2.0 (Planned)</span>
           </div>
           <p className="po-help">
-            {vlmHealth?.detail ??
-              'Inspects screenshots, documents, and AI agent tool-call payloads across SAP, Salesforce, AP, and browser agents.'}
+            Roadmap preview (unsealed; not yet active in live v1 L2). Demonstrates planned visual screenshot &amp; payload
+            verification across SAP, Salesforce, AP, and browser agents with human escalation.
           </p>
         </section>
 
