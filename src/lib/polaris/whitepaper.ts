@@ -17,7 +17,8 @@ export function getPolarisWhitepaper() {
   const raw = fs.readFileSync(mdPath, 'utf8');
   const blocks = parseMarkdown(raw);
   const h1Index = blocks.findIndex((b) => b.t === 'h' && b.level === 1);
-  const title = h1Index !== -1 && blocks[h1Index]?.t === 'h' ? inlineText(blocks[h1Index].c) : 'Polaris One Whitepaper';
+  const h1Block = h1Index !== -1 ? blocks[h1Index] : undefined;
+  const title = h1Block?.t === 'h' ? inlineText(h1Block.c) : 'Polaris One Whitepaper';
 
   let subtitle = '';
   let byline = '';
