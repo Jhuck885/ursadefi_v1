@@ -2,7 +2,20 @@
 
 *What each Ursa Holdings offering does, where the boundaries between them sit, and how an organization can adopt any one of them on its own*
 
-By VERT ([@UrsaDeFi](https://x.com/UrsaDeFi)) · Updated 2026-12-23 (Rev 2 · Live Edition)
+By James Huckabee (VERT, [@UrsaDeFi](https://x.com/UrsaDeFi)) · Updated 2026-12-23 (Rev 2 · VC & Live Edition)
+
+## Founder & status snapshot for technical diligence
+
+- **Founder & builder:** James Huckabee (VERT), Dallas, TX — 8 years at Shell Oil Co. (2013–2021) delivering subsea operations training; ~9 years writing plant maintenance procedures deployed in SAP PM; IBM Maximo CMMS work for BP through GISY; founder of SS360 Operations Services.
+- **Commercial stage:** Pre-revenue; shadow-mode pilot intake active; no pricing published; no customer or pilot count claimed.
+- **Benchmark & certification guardrails:** A sealed blind benchmark (`rev12`) is in progress—no accuracy, false-positive, latency, throughput, or uptime figures are claimed until sealed. No Gemma 4 benchmark run is sealed yet (Gemma 4 / Apache 2.0 and universal agentic scan remain **Planned Roadmap / Sandbox Preview**, not live production capability). No SOC 2, ISO 27001, PCI-DSS, or safety certification is claimed, and no customer document retention or zero-training guarantee is claimed beyond implemented code controls.
+
+| Capability | Status (2026-12-23) | Where in stack |
+|---|---|---|
+| Deterministic L1 gate + 3-of-3 hosted L2 consensus + 22-field Ed25519 signed receipts | **Live (v1 + Demo Sandbox)** | `/api/v1/polaris/verify`, `/receipts/consume`, `/keys/{keyId}` |
+| JSON-RPC 2.0 MCP server (core 3 invoice tools), OpenAPI 3.1.0, Agent Card, `llms.txt` | **Live** | `/api/v1/polaris/mcp`, `/polaris-openapi.json`, `/.well-known/polaris-agent-card.json` |
+| `polaris-sync` Stage 1 + Stage 2 (pinning, live drift check, signed AES-256-GCM webhooks, PR adaptation) | **Live (`2026-12-23.1+`)** | `/api/v1/polaris/sync/check`, `/sync/webhooks*`, `tools/polaris-sync/` |
+| Self-hosted Gemma 4 (Apache 2.0) VLM, universal transaction scan, escalation queue & flywheel | **Planned Roadmap / Sandbox Preview (`2026-12-23.2`, Unsealed)** | `/api/v1/polaris/scan`, `/escalations/{caseId}`, `/vlm-health` |
 
 ## Glossary
 
@@ -40,15 +53,17 @@ By VERT ([@UrsaDeFi](https://x.com/UrsaDeFi)) · Updated 2026-12-23 (Rev 2 · Li
 | HMAC-SHA256 | A signature made with a shared secret. It lets a receiver confirm that a webhook delivery came from the sender and was not altered. |
 | Pull request (PR) | A proposed code change on GitHub that a person reviews before merging. A draft PR is marked as not ready to merge. |
 
-**Thesis:** Sending an invoice, deciding whether a supplier invoice should be paid, and keeping a software integration aligned with an API that changes are three different jobs. Ursa Holdings addresses them with three separate layers—Ursa Invoice, Polaris One and polaris-sync—which an organization can adopt one at a time, and which are not wired together in code.
+**The agent problem Polaris One solves:** Agentic finance and automated accounts payable break down when an AI agent approves a spoofed vendor, a wrong payout rail, a duplicate invoice, or broken purchase-order math—because the agent making the decision is also the one checking it. Polaris One sits outside the agent as a fail-closed check before money moves.
+
+**Thesis:** Sending an invoice, deciding whether a supplier invoice should be paid, and keeping a software integration aligned with an API that changes are three different jobs. Ursa Holdings addresses them with three separate layers—Ursa Invoice, Polaris One and `polaris-sync`—which an organization can adopt one at a time, and which are not wired together in code.
 
 ## Executive summary
 
 - **Ursa Invoice** handles getting paid. It is an invoicing app: the seller bills in USD, and the client pays wallet to wallet on the XRP Ledger, in RLUSD by default or in XRP. The seller signs in with Xaman, and Ursa Invoice does not receive the seller's keys [1].
-- **Polaris One** handles the check before a business pays a supplier. It compares an invoice PDF with the buyer's own policy, screens the document with three model families, and returns a signed PASS, FAIL or ESCALATE receipt. The receipt is advice: the customer's own payment system decides whether to pay [2][3]. Polaris One is served directly at `https://polarisone.xyz` as well as `https://www.ursadefi.com/products/polaris-one`.
-- **polaris-sync** handles maintenance. Stage 1 (`2026-12-21.1`) gave customers a tool that runs inside their own repository, compares the published Polaris One contract with the version they pinned, and opens a draft pull request when they differ. Stage 2 (`2026-12-23.1`, PR #87) added a self-managed API: a public live contract check that classifies drift as none, additive or breaking, signed schema-change webhooks that tenants manage, and automated adaptation in the customer-hosted tool. Additive changes update the customer's pin and types and arrive as a pull request; breaking changes fail closed and arrive as a draft pull request. Release `2026-12-23.2` adds an additive roadmap/sandbox surface for universal agentic transaction scanning and human-escalation resume polling (see section 3.6). `polaris-sync` never merges, and it sends no customer source code to Polaris One [7][9].
-- **The three are separate layers.** The products page states: "Polaris One and Ursa Invoice are separate products from Ursa Holdings. Neither operates, funds, or guarantees the other." [4] In the code, no Polaris One module calls Ursa Invoice payment, Xaman or XRP Ledger code, and no Ursa Invoice payment route calls Polaris One.
-- This report makes no accuracy, speed or uptime claims, and it separates the public Polaris One demo sandbox from production tenants.
+- **Polaris One** checks an invoice against the buyer's policy before an AI agent pays it. It runs four deterministic L1 policy checks, screens the document with three distinct model families (`anthropic/claude-haiku-5.5`, `openai/gpt-5-mini`, `google/gemini-3-flash`), and returns a 22-field Ed25519-signed `PASS`, `FAIL` or `ESCALATE` receipt (`600 s` TTL, single-use `jti`). Verdicts are advice: your own rules decide payment [2][3]. Polaris One is served directly at `https://polarisone.xyz` and `https://www.ursadefi.com/products/polaris-one`.
+- **polaris-sync** keeps customer integrations aligned with the Polaris One API contract. Stage 1 (`2026-12-21.1`) gave customers a CLI and GitHub Actions template inside their own repository to pin `.polaris-schema.json` and open a draft pull request on drift. Stage 2 (`2026-12-23.1`, PR #87) added a self-managed API: a public live contract check classifying drift as `none`, `additive` or `breaking`, tenant-managed HMAC-SHA256 webhooks with encrypted secrets at rest, and automated adaptation (`adapt`). Additive changes update the pin and types in a pull request; breaking changes fail closed in a draft pull request. Release `2026-12-23.2` adds an additive roadmap/sandbox preview surface for planned Gemma 4 VLM scanning and human-escalation resume polling (section 3.6). `polaris-sync` never merges, and sends no customer source code to Polaris One [7][9].
+- **Strict product separation.** The products page states: "Polaris One and Ursa Invoice are separate products from Ursa Holdings. Neither operates, funds, or guarantees the other." [4] In the code, no Polaris One module calls Ursa Invoice payment, Xaman or XRP Ledger code, and no Ursa Invoice payment route calls Polaris One.
+- **No fabricated claims.** This document reports only implemented behavior as of 2026-12-23, separates the public demo sandbox (`ten_demo`) from production tenants, and makes no accuracy, false-positive, speed, uptime, pricing, or traction claims.
 
 ## 1. Three different problems around an invoice
 
@@ -140,7 +155,10 @@ A `PASS` receipt can be used once. The customer's system calls `POST /api/v1/pol
 | `POST` or `GET /api/v1/polaris/sync/check` | Public | Live contract check and drift classification (section 4.2) |
 | `/api/v1/polaris/sync/webhooks` and sub-paths | Tenant API key; demo key rejected | Manage schema-change webhooks (section 4.3) |
 | `POST` or `GET /api/v1/polaris/sync/dispatch` | Server secret | Record the deployed schema and deliver webhooks (section 4.3) |
-| `POST /api/v1/polaris/scan`, `GET /api/v1/polaris/escalations/{caseId}`, `GET /api/v1/polaris/vlm-health` | Bearer / Public | Planned roadmap / sandbox surface (`2026-12-23.2`) for universal agentic transactions and escalation resume (section 3.6) |
+| `POST /api/v1/polaris/pilot-requests` | Same-origin form | Shadow-mode pilot request intake |
+| `POST /api/v1/polaris/leads` | Same-origin form | Optional work-email capture (stores email only; sends no email or API key) |
+| `GET /llms.txt` | Public | Machine-readable product & API index |
+| `POST /api/v1/polaris/scan`, `GET /api/v1/polaris/escalations/{caseId}`, `GET /api/v1/polaris/vlm-health` | Bearer / Public | **Planned Roadmap / Sandbox Preview (`2026-12-23.2`)** for universal agentic transactions and escalation resume (section 3.6) |
 
 The MCP server at `/api/v1/polaris/mcp` offers three live v1 invoice tools (`polaris_verify_invoice`, `polaris_consume_receipt`, `polaris_get_policy_summary`) plus two additive `2026-12-23.2` roadmap/sandbox tools (`polaris_scan_transaction`, `polaris_get_escalation_status`). It refuses document URLs and accepts base64 document bytes only.
 
@@ -201,7 +219,7 @@ Instead of waiting for the next daily poll, a tenant can ask Polaris One to send
 
 **Signed deliveries.** Each delivery carries `X-Polaris-Webhook-Id`, `X-Polaris-Webhook-Timestamp`, `X-Polaris-Webhook-Signature` and `X-Polaris-Webhook-Key-Id`. The signature is an HMAC-SHA256 over the timestamp, the delivery ID and the raw body. The receiver checks the signature before reading the body and rejects a timestamp more than 300 seconds away from its own clock. A retry reuses the same delivery ID and body, signed with a fresh timestamp. A receiver that has already processed that delivery ID answers `200` and does nothing more, so a lost response does not break retries. During the 24-hour rotation window, a delivery carries a second signature made with the previous secret. The notice itself is only a hint: the receiver checks the live contract again before acting.
 
-**Secrets at rest.** Signing secrets are stored encrypted with AES-256-GCM. Each encryption uses a fresh random value, and the stored authentication tag is checked on decryption. The encryption is also bound to the tenant, the webhook and the secret version, so a stored secret cannot be copied into another tenant's or another webhook's record and still decrypt. If the encryption key is missing or is not exactly 32 bytes, the webhook and dispatch routes fail closed with `503`. Rotation returns only the new secret, and an expired previous secret is cleared.
+**Secrets at rest.** Signing secrets are stored encrypted with AES-256-GCM (fresh 12-byte IV and 16-byte authentication tag, bound via AAD `tenant_id|webhook_id|secret_version` so a stored secret cannot be copied into another tenant's or webhook's record and decrypt). If the 32-byte encryption key (`POLARIS_SYNC_SECRET_ENC_KEY`) is missing or invalid, webhook and dispatch routes fail closed with `503`. Rotation returns only the new secret, and an expired previous secret is cleared. Durable Postgres rate limits apply across Stage 2 endpoints (`sync-check`: 60 / 15 min per IP; `sync-webhook`: 30 / 15 min per tenant; webhook test ping: 5 / 15 min per tenant + 1 / 60 s per endpoint).
 
 **Where deliveries may go.** A webhook address must use HTTPS on port 443. The server checks the address when it is registered, when it is changed, and again before every delivery. It rejects addresses that use a username or password, an IP address in place of a host name, or a local or internal name. It looks up every address the host name resolves to and refuses the delivery if any of them is private, loopback, link-local or otherwise reserved. It then connects to the address it already checked, while still using the original host name for the TLS certificate check, which blocks DNS rebinding. Redirects are not followed, each delivery has a 5-second deadline, and responses are capped at 64 KB.
 
@@ -259,7 +277,7 @@ The optional work-email form, `POST /api/v1/polaris/leads`, only stores the emai
 
 Production access starts with a shadow-mode pilot request. The page describes it this way: "In a shadow-mode pilot, Polaris One reviews invoices beside your current process. It does not approve payment. A person on your team still decides." [5]
 
-This report is based on the code in `Jhuck885/ursadefi_v1` and on public, read-only requests to the published Polaris One contract files and live contract check. It reports no accuracy, false-positive, speed or uptime figures.
+This report is based on inspection of `Jhuck885/ursadefi_v1` and public, read-only checks against the published Polaris One contract files as of 2026-12-23. Polaris One is pre-revenue with no published pricing and no customer or pilot metrics claimed. A sealed blind benchmark (`rev12`) is in progress, and no Gemma 4 benchmark run is sealed yet; accordingly, this report quotes zero accuracy, false-positive, speed, or uptime figures, makes no security certification claims (SOC 2, ISO 27001, PCI-DSS), and makes no document retention or zero-training claims beyond implemented code controls.
 
 ## 7. A practical adoption path
 
