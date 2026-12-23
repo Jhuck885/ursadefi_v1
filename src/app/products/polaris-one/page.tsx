@@ -88,6 +88,9 @@ export default function PolarisOnePage() {
               <a className="po-cta-secondary" href="#pilot-request">
                 {PILOT.label}
               </a>
+              <a className="po-cta-secondary" href="/products/polaris-one/whitepaper">
+                Whitepaper &amp; Blog
+              </a>
               <a className="po-cta-link" href="/polaris-openapi.json">
                 OpenAPI / MCP Spec
               </a>
