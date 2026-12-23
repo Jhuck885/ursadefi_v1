@@ -1,6 +1,6 @@
 {
   "schema_version": "2026-12-23.2",
-  "openapi_sha256": "20fc927edd25ac29c3ce43971b894c36205df099c440fe9609ce382c66430723",
+  "openapi_sha256": "4410ea8f7754bb8c2ed8f8e885b3dd59c4fe75e9e3fb523828a7960145311e65",
   "openapi_url": "https://www.ursadefi.com/polaris-openapi.json",
   "mcp_url": "https://www.ursadefi.com/api/v1/polaris/mcp",
   "releases": [

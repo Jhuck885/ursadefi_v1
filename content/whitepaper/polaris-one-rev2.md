@@ -172,7 +172,7 @@ Polaris One's live L2 invoice pipeline uses the three hosted model families list
 
 `polaris-sync` keeps a customer's Polaris One integration aligned with the published API contract. It has gone through two stages. Stage 1, released as schema version `2026-12-21.1`, gave customers a command-line tool and a GitHub Actions workflow template for their own repository. Stage 2 was merged to `main` in pull request #87 on 2026-12-23 (`2026-12-23.1`). It turns `polaris-sync` into a self-managed API with three parts: a public live contract check, signed schema-change webhooks that tenants manage, and automated adaptation in the customer-hosted tool [7][9].
 
-As of `2026-12-23.2`, the live OpenAPI file, the changelog and the `X-Polaris-OpenAPI-Hash` header all carry SHA-256 hash `20fc927edd25ac29c3ce43971b894c36205df099c440fe9609ce382c66430723`, and the changelog, its response headers and the agent card all report schema version `2026-12-23.2` [6][7].
+As of `2026-12-23.2`, the live OpenAPI file, the changelog and the `X-Polaris-OpenAPI-Hash` header all carry SHA-256 hash `4410ea8f7754bb8c2ed8f8e885b3dd59c4fe75e9e3fb523828a7960145311e65`, and the changelog, its response headers and the agent card all report schema version `2026-12-23.2` [6][7].
 
 ### 4.1 Stage 1: the pin, the commands and the three-way hash check
 
