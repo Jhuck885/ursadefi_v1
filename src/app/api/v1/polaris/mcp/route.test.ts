@@ -37,7 +37,13 @@ describe('Polaris One MCP', () => {
 
     const listed = await rpc('tools/list');
     const tools = (await listed.json()).result.tools.map((tool: { name: string }) => tool.name);
-    expect(tools).toEqual(['polaris_verify_invoice', 'polaris_consume_receipt', 'polaris_get_policy_summary']);
+    expect(tools).toEqual([
+      'polaris_verify_invoice',
+      'polaris_consume_receipt',
+      'polaris_get_policy_summary',
+      'polaris_scan_transaction',
+      'polaris_get_escalation_status',
+    ]);
 
     const initialized = await rpc('notifications/initialized', undefined, undefined, null);
     expect(initialized.status).toBe(202);
@@ -155,5 +161,50 @@ describe('Polaris One MCP', () => {
       }),
     );
     expect(response.status).toBe(413);
+  });
+
+  it('supports hands-off agent scan and escalation resume polling via MCP', async () => {
+    const scanRpc = await rpc(
+      'tools/call',
+      {
+        name: 'polaris_scan_transaction',
+        arguments: {
+          policy_id: DEMO_POLICY_ID,
+          idempotency_key: 'mcp_sf_esc_1',
+          domain: 'crm_salesforce',
+          agent_id: 'sf-agentforce-mcp',
+          action_type: 'issue_refund',
+          counterparty: 'Acme Enterprise Corp',
+          destination: 'STRIPE-CUST-88412',
+          amount_minor: 145_000,
+          currency: 'USD',
+          claim_summary: 'Issue SLA credit refund above auto-approve cap',
+          scenario_id: 'sf_refund_escalate',
+        },
+      },
+      { Authorization: `Bearer ${DEMO_SANDBOX_KEY}` },
+    );
+    const scanPayload = JSON.parse((await scanRpc.json()).result.content[0].text) as {
+      receipt: { verdict: string };
+      allowed_to_execute: boolean;
+      escalation_case: { case_id: string };
+    };
+    expect(scanPayload.receipt.verdict).toBe('ESCALATE');
+    expect(scanPayload.allowed_to_execute).toBe(false);
+
+    const statusRpc = await rpc(
+      'tools/call',
+      {
+        name: 'polaris_get_escalation_status',
+        arguments: { case_id: scanPayload.escalation_case.case_id },
+      },
+      { Authorization: `Bearer ${DEMO_SANDBOX_KEY}` },
+    );
+    const statusPayload = JSON.parse((await statusRpc.json()).result.content[0].text) as {
+      execution_decision: string;
+      allowed_to_execute: boolean;
+    };
+    expect(statusPayload.execution_decision).toBe('WAIT');
+    expect(statusPayload.allowed_to_execute).toBe(false);
   });
 });

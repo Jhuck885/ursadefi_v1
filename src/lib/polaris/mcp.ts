@@ -1,8 +1,11 @@
+import { scanAgentTransaction } from './agent-scan';
 import { authenticatePolarisRequest, tenantFromAuthorization } from './auth';
 import { consumeTenantVerifyLimit } from './durable-limits';
+import { escalationDecisionForAgent, getEscalationForScope } from './escalations';
 import { getPolarisRuntime, runtimeForTenant } from './runtime';
 import { storeForAuth } from './request-store';
 import { isDemoFixtureVerifyRequest, verifyInvoice } from './verify';
+import type { AgentDomain, AgentScanRequest, AgentVisualArtifact } from './vlm-client';
 
 export const MCP_PROTOCOL_VERSION = '2024-11-05';
 
@@ -49,6 +52,67 @@ export const POLARIS_MCP_TOOLS = [
       additionalProperties: false,
       required: ['policy_id'],
       properties: { policy_id: { type: 'string' } },
+    },
+  },
+  {
+    name: 'polaris_scan_transaction',
+    description:
+      'Scan an AI agentic transaction across ERP (SAP), CRM (Salesforce), AP invoices, payments, or browser UIs using Polaris-VLM (Gemma 4 Apache 2.0) and deterministic policy rules. Returns PASS, FAIL, or ESCALATE with a case_id when human sign-off is required.',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: [
+        'policy_id',
+        'idempotency_key',
+        'domain',
+        'agent_id',
+        'action_type',
+        'counterparty',
+        'destination',
+        'amount_minor',
+        'currency',
+        'claim_summary',
+      ],
+      properties: {
+        policy_id: { type: 'string' },
+        idempotency_key: { type: 'string' },
+        domain: { type: 'string', enum: ['erp_sap', 'crm_salesforce', 'ap_invoice', 'payment_rail', 'browser_agent', 'custom'] },
+        source_system: { type: 'string' },
+        agent_id: { type: 'string' },
+        action_type: { type: 'string' },
+        counterparty: { type: 'string' },
+        destination: { type: 'string' },
+        amount_minor: { type: 'integer' },
+        currency: { type: 'string' },
+        claim_summary: { type: 'string' },
+        mode: { type: 'string', enum: ['shadow', 'enforce'] },
+        scenario_id: { type: 'string' },
+        tool_payload: { type: 'object' },
+        visual_artifacts: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['artifact_id', 'media_type', 'content_base64'],
+            properties: {
+              artifact_id: { type: 'string' },
+              media_type: { type: 'string' },
+              content_base64: { type: 'string' },
+              source_label: { type: 'string' },
+            },
+          },
+        },
+      },
+    },
+  },
+  {
+    name: 'polaris_get_escalation_status',
+    description:
+      'Poll a human escalation case created by polaris_scan_transaction so an agent can wait, proceed (APPROVED), or abort (REJECTED) automatically.',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['case_id'],
+      properties: { case_id: { type: 'string' } },
     },
   },
 ] as const;
@@ -286,6 +350,139 @@ export async function handlePolarisMcp(request: Request): Promise<{ status: numb
       server_bound: true,
     };
     return { status: 200, body: rpcResult(id, { content: [{ type: 'text', text: JSON.stringify(summary) }] }) };
+  }
+
+  if (toolName === 'polaris_scan_transaction') {
+    if (hasUrlFetchField(args)) {
+      return {
+        status: 200,
+        body: rpcResult(id, {
+          isError: true,
+          content: [{ type: 'text', text: JSON.stringify({ error: 'invalid_request', message: 'Artifact URLs are not accepted. Supply base64 bytes only.' }) }],
+        }),
+      };
+    }
+    const validDomains = new Set<AgentDomain>([
+      'erp_sap',
+      'crm_salesforce',
+      'ap_invoice',
+      'payment_rail',
+      'browser_agent',
+      'custom',
+    ]);
+    if (
+      typeof args.policy_id !== 'string' ||
+      typeof args.idempotency_key !== 'string' ||
+      typeof args.domain !== 'string' ||
+      !validDomains.has(args.domain as AgentDomain) ||
+      typeof args.agent_id !== 'string' ||
+      typeof args.action_type !== 'string' ||
+      typeof args.counterparty !== 'string' ||
+      typeof args.destination !== 'string' ||
+      typeof args.amount_minor !== 'number' ||
+      !Number.isSafeInteger(args.amount_minor) ||
+      typeof args.currency !== 'string' ||
+      typeof args.claim_summary !== 'string'
+    ) {
+      return {
+        status: 200,
+        body: rpcResult(id, {
+          isError: true,
+          content: [{ type: 'text', text: JSON.stringify({ error: 'invalid_request', message: 'Missing or invalid agentic transaction scan fields.' }) }],
+        }),
+      };
+    }
+    if (auth.mode === 'demo' && typeof args.scenario_id !== 'string') {
+      return {
+        status: 200,
+        body: rpcResult(id, {
+          isError: true,
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                error: 'demo_fixture_only',
+                message: 'The public demo MCP key can scan named sample scenarios only. Live custom VLM scans require a tenant API key.',
+              }),
+            },
+          ],
+        }),
+      };
+    }
+    if (auth.mode === 'tenant') {
+      const limit = await consumeTenantVerifyLimit(auth.tenantId);
+      if (!limit.ok) {
+        return {
+          status: limit.unavailable ? 503 : 429,
+          body: rpcError(id, limit.unavailable ? -32003 : -32029, limit.unavailable ? 'Rate limit store is temporarily unavailable.' : 'Too many verification requests for this tenant.'),
+        };
+      }
+    }
+    const runtimeCtx = runtimeForTenant(auth.tenantId, getPolarisRuntime());
+    if (!runtimeCtx) {
+      return { status: 503, body: rpcError(id, -32003, 'Receipt signing is not configured for this tenant.') };
+    }
+    const scanReq: AgentScanRequest = {
+      policy_id: args.policy_id,
+      idempotency_key: args.idempotency_key,
+      domain: args.domain as AgentDomain,
+      source_system: typeof args.source_system === 'string' ? args.source_system : undefined,
+      agent_id: args.agent_id,
+      action_type: args.action_type,
+      counterparty: args.counterparty,
+      destination: args.destination,
+      amount_minor: args.amount_minor,
+      currency: args.currency,
+      claim_summary: args.claim_summary,
+      mode: args.mode === 'shadow' ? 'shadow' : 'enforce',
+      scenario_id: typeof args.scenario_id === 'string' ? args.scenario_id : undefined,
+      tool_payload: isRecord(args.tool_payload) ? args.tool_payload : undefined,
+      visual_artifacts: Array.isArray(args.visual_artifacts) ? (args.visual_artifacts as AgentVisualArtifact[]) : undefined,
+    };
+    const result = await scanAgentTransaction({
+      tenantId: auth.tenantId,
+      storeScope: auth.storeScope,
+      req: scanReq,
+      runtime: runtimeCtx,
+    });
+    return { status: 200, body: rpcResult(id, { content: [{ type: 'text', text: JSON.stringify(result) }] }) };
+  }
+
+  if (toolName === 'polaris_get_escalation_status') {
+    if (typeof args.case_id !== 'string' || args.case_id.trim() === '') {
+      return {
+        status: 200,
+        body: rpcResult(id, {
+          isError: true,
+          content: [{ type: 'text', text: JSON.stringify({ error: 'invalid_request', message: 'case_id is required.' }) }],
+        }),
+      };
+    }
+    const record = await getEscalationForScope(args.case_id, auth.storeScope);
+    if (!record) {
+      return {
+        status: 200,
+        body: rpcResult(id, {
+          isError: true,
+          content: [{ type: 'text', text: JSON.stringify({ error: 'not_found', message: 'Escalation case not found for this tenant.' }) }],
+        }),
+      };
+    }
+    return {
+      status: 200,
+      body: rpcResult(id, {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify({
+              case: record,
+              execution_decision: escalationDecisionForAgent(record),
+              allowed_to_execute: record.status === 'APPROVED',
+            }),
+          },
+        ],
+      }),
+    };
   }
 
   return { status: 200, body: rpcError(id, -32602, 'Unknown tool') };

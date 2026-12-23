@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import AgentGuardPanel from '@/components/polaris/AgentGuardPanel';
 import WorkEmailCapture from '@/components/polaris/WorkEmailCapture';
 import { DEMO_POLICY_ID, DEMO_SANDBOX_KEY, VERIFY_PATH } from '@/lib/polaris/demo-public';
 import { bytesToBase64, scenarioById, scenarioPdf, scenarioRequest, SCENARIOS, type ScenarioId } from '@/lib/polaris/fixtures';
@@ -239,6 +240,7 @@ function Field({ label, value, mark, tag }: { label: string; value: string; mark
 }
 
 export default function PolarisWorkbench() {
+  const [workbenchMode, setWorkbenchMode] = useState<'invoice' | 'agentic'>('invoice');
   const [policy, setPolicy] = useState<PublicPolicy | null>(null);
   const [policyError, setPolicyError] = useState(false);
   const [selected, setSelected] = useState<ScenarioId | null>('clean');
@@ -479,7 +481,31 @@ export default function PolarisWorkbench() {
   const remain = Math.max(0, Math.floor(ttl / 1000));
 
   return (
-    <div className="po-work">
+    <>
+      <div className="po-mode-bar" role="tablist" aria-label="Polaris One Verification Mode">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={workbenchMode === 'invoice'}
+          className="po-mode-tab"
+          onClick={() => setWorkbenchMode('invoice')}
+        >
+          AP Invoice Gate · Live v1 (L1 + L2)
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={workbenchMode === 'agentic'}
+          className="po-mode-tab"
+          onClick={() => setWorkbenchMode('agentic')}
+        >
+          Agentic Guard · Planned Roadmap Preview (Gemma 4 VLM)
+        </button>
+      </div>
+      {workbenchMode === 'agentic' ? (
+        <AgentGuardPanel />
+      ) : (
+        <div className="po-work">
       <div className="po-col">
         <div>
           <p className="po-micro" id="scenario-label">Scenario</p>
@@ -591,8 +617,8 @@ export default function PolarisWorkbench() {
                 <Field label="Policy ID" value={policy.policy_id} />
                 <div className="po-tag">
                   <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-                    <rect x="2" y="5" width="8" height="6" fill="none" stroke="#444444" strokeWidth="1.2" />
-                    <path d="M4 5 V3.5 a2 2 0 0 1 4 0 V5" fill="none" stroke="#444444" strokeWidth="1.2" />
+                    <rect x="2" y="5" width="8" height="6" fill="none" stroke="currentColor" strokeWidth="1.2" />
+                    <path d="M4 5 V3.5 a2 2 0 0 1 4 0 V5" fill="none" stroke="currentColor" strokeWidth="1.2" />
                   </svg>
                   Server-bound · Read-only to agent
                 </div>
@@ -825,6 +851,8 @@ export default function PolarisWorkbench() {
         </p>
       </div>
     </div>
+      )}
+    </>
   );
 }
 

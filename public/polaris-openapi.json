@@ -263,6 +263,52 @@
           "200": { "description": "Retry result", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } }
         }
       }
+    },
+    "/api/v1/polaris/scan": {
+      "post": {
+        "operationId": "scanAgentTransaction",
+        "summary": "Scan an AI agentic transaction with Polaris-VLM (Gemma 4 Apache 2.0) and policy rules",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AgentScanRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed verdict and optional escalation case",
+            "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AgentScanResponse" } } }
+          },
+          "400": { "description": "Invalid scan request", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } },
+          "401": { "description": "Missing or invalid API key", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } }
+        }
+      }
+    },
+    "/api/v1/polaris/escalations/{caseId}": {
+      "get": {
+        "operationId": "getEscalationStatus",
+        "summary": "Poll a human escalation case for hands-off agent resume",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "caseId", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "Escalation status and execution_decision (WAIT, PROCEED, ABORT)", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } },
+          "401": { "description": "Missing or invalid API key", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } },
+          "404": { "description": "Escalation case not found", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } }
+        }
+      }
+    },
+    "/api/v1/polaris/vlm-health": {
+      "get": {
+        "operationId": "getPolarisVlmHealth",
+        "summary": "Check Polaris-VLM (Gemma 4 Apache 2.0) service status",
+        "responses": {
+          "200": { "description": "VLM health status", "headers": { "X-Polaris-Schema-Version": { "$ref": "#/components/headers/XPolarisSchemaVersion" }, "X-Polaris-OpenAPI-Hash": { "$ref": "#/components/headers/XPolarisOpenApiHash" } } }
+        }
+      }
     }
   },
   "components": {
@@ -488,6 +534,47 @@
           "status": { "type": "string", "enum": ["active", "paused", "disabled"] },
           "signing_secret": { "type": "string", "description": "Returned only on create. Format is whsec_ plus unpadded base64url of 32 CSPRNG bytes." },
           "secret_version": { "type": "integer" }
+        }
+      },
+      "AgentScanRequest": {
+        "type": "object",
+        "required": [
+          "policy_id",
+          "idempotency_key",
+          "domain",
+          "agent_id",
+          "action_type",
+          "counterparty",
+          "destination",
+          "amount_minor",
+          "currency",
+          "claim_summary"
+        ],
+        "properties": {
+          "policy_id": { "type": "string" },
+          "idempotency_key": { "type": "string" },
+          "domain": { "type": "string", "enum": ["erp_sap", "crm_salesforce", "ap_invoice", "payment_rail", "browser_agent", "custom"] },
+          "source_system": { "type": "string" },
+          "agent_id": { "type": "string" },
+          "action_type": { "type": "string" },
+          "counterparty": { "type": "string" },
+          "destination": { "type": "string" },
+          "amount_minor": { "type": "integer" },
+          "currency": { "type": "string" },
+          "claim_summary": { "type": "string" },
+          "mode": { "type": "string", "enum": ["shadow", "enforce"] },
+          "scenario_id": { "type": "string" }
+        }
+      },
+      "AgentScanResponse": {
+        "type": "object",
+        "required": ["receipt", "vlm", "mode", "allowed_to_execute"],
+        "properties": {
+          "receipt": { "$ref": "#/components/schemas/Receipt" },
+          "vlm": { "type": "object" },
+          "mode": { "type": "string", "enum": ["shadow", "enforce"] },
+          "allowed_to_execute": { "type": "boolean" },
+          "escalation_case": { "type": ["object", "null"] }
         }
       }
     }

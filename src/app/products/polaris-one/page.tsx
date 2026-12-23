@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import PilotRequestForm from '@/components/polaris/PilotRequestForm';
 import PolarisWorkbench from '@/components/polaris/PolarisWorkbench';
+import { POLARIS_SCHEMA_VERSION } from '@/lib/polaris/changelog';
 import { PILOT, POLARIS_META, POLARIS_PATH, polarisLdJson } from '@/lib/products';
 
 export const dynamic = 'force-dynamic';
@@ -24,6 +25,29 @@ export const metadata: Metadata = {
   },
 };
 
+const TRUST_PILLARS = [
+  {
+    kicker: '01 · SERVER-BOUND POLICY (LIVE)',
+    title: 'L1 Deterministic Gate',
+    body: 'Vendor & Payout Match, PO & Line-Item Math, Duplicate Check, and Spend Cap enforced server-side. Inline overrides are rejected.',
+  },
+  {
+    kicker: '02 · 3-OF-3 AI CONSENSUS (LIVE)',
+    title: 'Three Distinct Model Families',
+    body: 'Uploaded PDFs screen across anthropic/claude-haiku-5.5, openai/gpt-5-mini, and google/gemini-3-flash. Disagreement fails closed.',
+  },
+  {
+    kicker: '03 · CRYPTOGRAPHIC PROOF (LIVE)',
+    title: 'Ed25519 Signed Receipts',
+    body: 'Every verdict returns a 22-field Ed25519-signed receipt (600 s TTL, single-use jti) verifiable offline via GET /api/v1/polaris/keys/{keyId}.',
+  },
+  {
+    kicker: '04 · CUSTOM VLM (PLANNED ROADMAP)',
+    title: 'Gemma 4 · Apache 2.0 (Unsealed)',
+    body: 'Planned expansion for self-hosted Gemma 4 VLM scanning across SAP, Salesforce, and browser-agent screenshots with human escalation.',
+  },
+] as const;
+
 export default function PolarisOnePage() {
   return (
     <div className="po-root">
@@ -31,7 +55,7 @@ export default function PolarisOnePage() {
       <header className="po-top">
         <a className="po-brand" href="/products/polaris-one" aria-label="Polaris One">
           <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-            <rect width="24" height="24" fill="#F5F5F3" />
+            <rect width="24" height="24" fill="#fb8b1e" />
             <path d="M12 3.5 14.2 9.2H20.2L15.4 12.7 17.2 18.6 12 15.2 6.8 18.6 8.6 12.7 3.8 9.2H9.8Z" fill="#000000" />
           </svg>
           <span className="po-word">POLARIS ONE</span>
@@ -39,7 +63,7 @@ export default function PolarisOnePage() {
         <div className="po-pills">
           <span className="po-pill-status">
             <span className="po-dot" aria-hidden="true" />
-            Verification API · v1
+            Verification API · v1 · Schema {POLARIS_SCHEMA_VERSION}
           </span>
           <span className="po-pill-demo">Demo sandbox</span>
         </div>
@@ -47,16 +71,55 @@ export default function PolarisOnePage() {
       <p className="po-strip" role="note">
         Demo sandbox. Scenarios use sample fixtures. Results shown here are not production verdicts.
       </p>
-      <div className="po-frame">
-        <h1>Polaris One checks an invoice against the buyer&apos;s policy before an AI agent pays it.</h1>
+
+      <section className="po-hero" aria-labelledby="polaris-hero-title">
+        <div className="po-hero-inner">
+          <div className="po-hero-copy">
+            <p className="po-micro po-amber">POLARIS ONE · VERIFICATION API · V1</p>
+            <h1 id="polaris-hero-title">Polaris One checks an invoice against the buyer&apos;s policy before an AI agent pays it.</h1>
+            <p className="po-hero-lead">
+              PASS requires the policy checks and a 3-of-3 document screen to agree. Otherwise the verdict is FAIL or
+              ESCALATE. Verdicts are advice. Your own rules decide payment.
+            </p>
+            <div className="po-hero-ctas">
+              <a className="po-cta-primary" href="#workbench">
+                Launch Live Sandbox
+              </a>
+              <a className="po-cta-secondary" href="#pilot-request">
+                {PILOT.label}
+              </a>
+              <a className="po-cta-secondary" href="/products/polaris-one/whitepaper">
+                Whitepaper &amp; Blog
+              </a>
+              <a className="po-cta-link" href="/polaris-openapi.json">
+                OpenAPI / MCP Spec
+              </a>
+            </div>
+          </div>
+          <div className="po-pillars" aria-label="Platform architecture">
+            {TRUST_PILLARS.map((pillar) => (
+              <div key={pillar.kicker} className="po-pillar">
+                <p className="po-micro po-amber">{pillar.kicker}</p>
+                <h2 className="po-pillar-title">{pillar.title}</h2>
+                <p className="po-pillar-body">{pillar.body}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <div id="workbench" className="po-frame">
+        <span className="po-micro po-amber">LIVE SANDBOX</span>
         <p className="po-frame-meta po-mono">Input → Verify → Signed verdict</p>
       </div>
+
       <main>
         <PolarisWorkbench />
       </main>
+
       <section id="self-maintaining-integration" className="po-sync" aria-labelledby="polaris-sync-title">
         <div className="po-sync-inner">
-          <p className="po-micro">Self-maintaining integration</p>
+          <p className="po-micro po-amber">Self-maintaining integration</p>
           <h2 id="polaris-sync-title" className="po-title">
             polaris-sync
           </h2>
@@ -72,18 +135,37 @@ export default function PolarisOnePage() {
                 <span className="po-mono">X-Polaris-OpenAPI-Hash</span>.
               </li>
               <li>
+                polaris-sync Stage 2 adds a live contract check that classifies drift as none, additive, or breaking,
+                and signed schema-change webhooks that tenants manage themselves. A webhook is a hint only:
+                polaris-sync re-verifies the live hashes before acting.
+              </li>
+              <li>
                 Customer-hosted <span className="po-mono">polaris-sync</span> CLI and GitHub Action detect schema drift,
                 scan Polaris call sites in the customer repository, regenerate contract types, and open a draft pull
-                request.
+                request. Polaris One does not receive customer source code. The Action does not merge the pull request.
               </li>
-              <li>Polaris One does not receive customer source code. The Action does not merge the pull request.</li>
             </ul>
+            <div className="po-hero-ctas">
+              <a
+                className="po-cta-secondary"
+                href="/products/polaris-one/whitepaper#4-polaris-sync-keeping-a-polaris-one-integration-current"
+              >
+                polaris-sync Architecture (Whitepaper §4) →
+              </a>
+              <a className="po-cta-link" href="/api/v1/polaris/sync/check">
+                GET /api/v1/polaris/sync/check
+              </a>
+              <a className="po-cta-link" href="/api/v1/polaris/changelog">
+                GET /api/v1/polaris/changelog
+              </a>
+            </div>
           </div>
         </div>
       </section>
+
       <section id="pilot-request" className="po-pilot" aria-labelledby="pilot-request-title">
         <div className="po-pilot-inner">
-          <p className="po-micro">Shadow-mode pilot</p>
+          <p className="po-micro po-amber">Shadow-mode pilot</p>
           <h2 id="pilot-request-title" className="po-title">
             {PILOT.label}
           </h2>
@@ -91,10 +173,11 @@ export default function PolarisOnePage() {
           <PilotRequestForm />
         </div>
       </section>
+
       <footer className="po-foot">
         <div className="po-foot-row">
           <strong>A product of Ursa Holdings</strong>
-          <p>Sample fixtures for quick testing. Uploaded PDFs run live multi-model verification against the demo policy.</p>
+          <p>Polaris One and Ursa Invoice are separate products from Ursa Holdings. Neither operates, funds, or guarantees the other.</p>
         </div>
         <p className="po-foot-micro">Verdicts are advice. Your own rules decide payment.</p>
       </footer>
