@@ -1,18 +1,23 @@
 #!/usr/bin/env node
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { runAdapt } from './lib/adapt.ts';
 import { runCheck, formatCheckSummary } from './lib/check.ts';
+import { classifyExitCode, runClassify } from './lib/classify.ts';
 import { PolarisSyncError } from './lib/errors.ts';
 import { containPath, resolveRepoRoot } from './lib/paths.ts';
+import { startReceiver } from './lib/receiver.ts';
 import { formatScanMarkdown, scanRepo } from './lib/scan.ts';
 import { runSync } from './lib/sync.ts';
 import { DEFAULT_BASE_URL } from './lib/url.ts';
+import { readStdin, verifyWebhookSignature } from './lib/webhook-verify.ts';
 
 type CliArgs = {
   command: string;
   repo: string;
   baseUrl: string;
   json: boolean;
+  classify: boolean;
   out?: string;
   md?: string;
   typesOut?: string;
@@ -24,14 +29,15 @@ type CliArgs = {
 
 function usage(): string {
   return [
-    'Usage: polaris-sync <check|scan|sync> [options]',
+    'Usage: polaris-sync <check|scan|sync|adapt|webhook-verify|receive> [options]',
     '  --repo <path>           Repository root (default: cwd)',
     '  --base-url <https-url>  Polaris origin (default: https://www.ursadefi.com)',
     '  --json                  Write structured JSON to stdout',
+    '  --classify              Classify drift via POST /sync/check without uses',
     '  --out <path>            Write command JSON inside the repo root',
     '  --md <path>             Write the scan Markdown report inside the repo root',
     '  --types-out <path>      Generated types path (sync only)',
-    '  --test-exec <file>      Optional customer test executable (sync only)',
+    '  --test-exec <file>      Optional customer test executable (sync/adapt)',
     '  --test-arg <value>      Argument for --test-exec; repeatable',
     '  --pr-title-file <path>  PR title output path',
     '  --pr-body-file <path>   PR body output path',
@@ -45,6 +51,7 @@ function parseArgs(argv: string[]): CliArgs {
     repo: process.cwd(),
     baseUrl: DEFAULT_BASE_URL,
     json: false,
+    classify: false,
     testArgs: [],
   };
   for (let i = 1; i < argv.length; i += 1) {
@@ -63,6 +70,9 @@ function parseArgs(argv: string[]): CliArgs {
         break;
       case '--json':
         parsed.json = true;
+        break;
+      case '--classify':
+        parsed.classify = true;
         break;
       case '--out':
         if (!next) throw new PolarisSyncError('--out requires a path.');
@@ -127,6 +137,13 @@ async function main(argv: string[]): Promise<number> {
 
   switch (args.command) {
     case 'check': {
+      if (args.classify) {
+        const result = await runClassify({ repoRoot: args.repo, baseUrl: args.baseUrl });
+        const payload = `${JSON.stringify(result, null, 2)}\n`;
+        if (args.out) writeRepoFile(args.repo, args.out, payload, 'Check output');
+        process.stdout.write(args.json ? payload : `${result.drift}\n`);
+        return classifyExitCode(result.drift);
+      }
       const result = await runCheck({ repoRoot: args.repo, baseUrl: args.baseUrl });
       const payload = `${JSON.stringify(result, null, 2)}\n`;
       if (args.out) writeRepoFile(args.repo, args.out, payload, 'Check output');
@@ -167,6 +184,45 @@ async function main(argv: string[]): Promise<number> {
       )}\n`;
       if (args.out) writeRepoFile(args.repo, args.out, payload, 'Sync output');
       process.stdout.write(args.json ? payload : `Updated Polaris schema pin to ${result.schema_version}.\n`);
+      return 0;
+    }
+    case 'adapt': {
+      const result = await runAdapt({
+        repoRoot: args.repo,
+        baseUrl: args.baseUrl,
+        testExec: args.testExec,
+        testArgs: args.testArgs,
+        prTitleFile: args.prTitleFile,
+        prBodyFile: args.prBodyFile,
+      });
+      const payload = `${JSON.stringify(result, null, 2)}\n`;
+      if (args.out) writeRepoFile(args.repo, args.out, payload, 'Adapt output');
+      process.stdout.write(args.json ? payload : `${result.drift}\n`);
+      return result.exitCode;
+    }
+    case 'webhook-verify': {
+      const secret = process.env.POLARIS_SYNC_WEBHOOK_SECRET?.trim();
+      if (!secret) throw new PolarisSyncError('POLARIS_SYNC_WEBHOOK_SECRET is required.');
+      const rawBody = await readStdin();
+      const verified = verifyWebhookSignature({
+        rawBody,
+        headers: {
+          get(name: string) {
+            const key = name.toLowerCase();
+            if (key === 'x-polaris-webhook-id') return process.env.POLARIS_SYNC_WEBHOOK_ID ?? null;
+            if (key === 'x-polaris-webhook-timestamp') return process.env.POLARIS_SYNC_WEBHOOK_TIMESTAMP ?? null;
+            if (key === 'x-polaris-webhook-signature') return process.env.POLARIS_SYNC_WEBHOOK_SIGNATURE ?? null;
+            return null;
+          },
+        },
+        secret,
+        previousSecret: process.env.POLARIS_SYNC_WEBHOOK_PREVIOUS_SECRET?.trim() || null,
+      });
+      process.stdout.write(`${JSON.stringify(verified)}\n`);
+      return 0;
+    }
+    case 'receive': {
+      startReceiver();
       return 0;
     }
     default:

@@ -4,6 +4,10 @@ import { consumePdfAiRateLimit, PDF_AI_RATE_LIMIT } from './rate-limit';
 export const TENANT_VERIFY_RATE_LIMIT = { max: 60, windowMs: 15 * 60 * 1000 };
 export const LEAD_RATE_LIMIT = { max: 5, windowMs: 10 * 60 * 1000 };
 export const DEMO_AI_DAILY_CAP = 200;
+export const SYNC_CHECK_RATE_LIMIT = { max: 60, windowMs: 15 * 60 * 1000 };
+export const SYNC_WEBHOOK_RATE_LIMIT = { max: 30, windowMs: 15 * 60 * 1000 };
+export const SYNC_WEBHOOK_TEST_RATE_LIMIT = { max: 5, windowMs: 15 * 60 * 1000 };
+export const SYNC_WEBHOOK_TEST_ENDPOINT_RATE_LIMIT = { max: 1, windowMs: 60 * 1000 };
 
 export type LimitResult =
   | { ok: true }
@@ -71,6 +75,43 @@ export async function consumeTenantVerifyLimit(tenantId: string, now = Date.now(
   );
   if (durable) return durable;
   return memoryConsume(`tenant:${tenantId}`, TENANT_VERIFY_RATE_LIMIT.max, TENANT_VERIFY_RATE_LIMIT.windowMs, now);
+}
+
+export async function consumeSyncCheckLimit(ip: string, now = Date.now()): Promise<LimitResult> {
+  const bucket = `sync-check:${ip.slice(0, 128) || 'unknown'}`;
+  const durable = await postgresConsume(bucket, SYNC_CHECK_RATE_LIMIT.max, SYNC_CHECK_RATE_LIMIT.windowMs);
+  if (durable) return durable;
+  return memoryConsume(bucket, SYNC_CHECK_RATE_LIMIT.max, SYNC_CHECK_RATE_LIMIT.windowMs, now);
+}
+
+export async function consumeSyncWebhookLimit(tenantId: string, now = Date.now()): Promise<LimitResult> {
+  const bucket = `sync-webhook:${tenantId.slice(0, 80)}`;
+  const durable = await postgresConsume(bucket, SYNC_WEBHOOK_RATE_LIMIT.max, SYNC_WEBHOOK_RATE_LIMIT.windowMs);
+  if (durable) return durable;
+  return memoryConsume(bucket, SYNC_WEBHOOK_RATE_LIMIT.max, SYNC_WEBHOOK_RATE_LIMIT.windowMs, now);
+}
+
+export async function consumeSyncWebhookTestLimit(tenantId: string, now = Date.now()): Promise<LimitResult> {
+  const bucket = `sync-webhook-test:${tenantId.slice(0, 80)}`;
+  const durable = await postgresConsume(bucket, SYNC_WEBHOOK_TEST_RATE_LIMIT.max, SYNC_WEBHOOK_TEST_RATE_LIMIT.windowMs);
+  if (durable) return durable;
+  return memoryConsume(bucket, SYNC_WEBHOOK_TEST_RATE_LIMIT.max, SYNC_WEBHOOK_TEST_RATE_LIMIT.windowMs, now);
+}
+
+export async function consumeSyncWebhookTestEndpointLimit(webhookId: string, now = Date.now()): Promise<LimitResult> {
+  const bucket = `sync-webhook-test-ep:${webhookId}`;
+  const durable = await postgresConsume(
+    bucket,
+    SYNC_WEBHOOK_TEST_ENDPOINT_RATE_LIMIT.max,
+    SYNC_WEBHOOK_TEST_ENDPOINT_RATE_LIMIT.windowMs,
+  );
+  if (durable) return durable;
+  return memoryConsume(
+    bucket,
+    SYNC_WEBHOOK_TEST_ENDPOINT_RATE_LIMIT.max,
+    SYNC_WEBHOOK_TEST_ENDPOINT_RATE_LIMIT.windowMs,
+    now,
+  );
 }
 
 export async function consumeDemoAiDailyCap(now = Date.now()): Promise<LimitResult> {

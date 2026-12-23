@@ -9,7 +9,7 @@ export const POLARIS_AGENT_CARD = {
   },
   documentationUrl: 'https://www.ursadefi.com/products/polaris-one',
   changelogUrl: 'https://www.ursadefi.com/api/v1/polaris/changelog',
-  schemaVersion: '2026-12-21.1',
+  schemaVersion: '2026-12-23.1',
   supportedInterfaces: [
     {
       url: 'https://www.ursadefi.com/api/v1/polaris/verify',

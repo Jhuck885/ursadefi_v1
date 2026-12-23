@@ -1,11 +1,16 @@
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { writeRepoFile } from './cli.ts';
+import { buildAdaptPrBody, runAdapt } from './lib/adapt.ts';
 import { runCheck } from './lib/check.ts';
+import { classifyRequestBody, runClassify } from './lib/classify.ts';
+import { createFileStore, createMemoryStore, handleReceiveRequest } from './lib/receiver.ts';
+import { verifyWebhookSignature } from './lib/webhook-verify.ts';
 import { PolarisSyncError } from './lib/errors.ts';
 import type { PolarisFetcher } from './lib/fetch.ts';
 import { containPath, resolveRepoRoot } from './lib/paths.ts';
@@ -353,5 +358,161 @@ describe('polaris-sync security', () => {
       summary: changelog.releases[0]!.summary,
       changes: changelog.releases[0]!.changes,
     })).toContain('&#36;');
+  });
+});
+
+describe('polaris-sync stage 2', () => {
+  it('classifies without uses and adapt updates an additive pin', async () => {
+    const repo = tempRepo();
+    const remote = mockFetcher({});
+    writeFileSync(
+      join(repo, '.polaris-schema.json'),
+      `${JSON.stringify({ schema_version: '2026-12-21.1', openapi_sha256: remote.hash }, null, 2)}\n`,
+    );
+    expect(classifyRequestBody({ schema_version: '2026-12-21.1', openapi_sha256: remote.hash })).not.toContain('uses');
+
+    const poster = async (_url: string, body: string) => {
+      expect(body).not.toContain('uses');
+      const headers = new Headers({
+        'X-Polaris-OpenAPI-Hash': remote.hash,
+        'X-Polaris-Schema-Version': '2026-12-21.1',
+        'X-Polaris-Drift': 'additive',
+      });
+      return {
+        status: 200,
+        headers,
+        bytes: jsonBytes({
+          drift: 'additive',
+          live: { schema_version: '2026-12-21.1', openapi_sha256: remote.hash },
+          releases: [],
+          directives: [],
+          reasons: [],
+        }),
+      };
+    };
+
+    const classified = await runClassify({
+      repoRoot: repo,
+      fetcher: remote.fetcher,
+      poster,
+      allowTestInsecure: true,
+    });
+    expect(classified.drift).toBe('additive');
+
+    let calls = 0;
+    const adaptPoster = async (url: string, body: string) => {
+      calls += 1;
+      const drift = calls === 1 ? 'additive' : 'none';
+      const headers = new Headers({
+        'X-Polaris-OpenAPI-Hash': remote.hash,
+        'X-Polaris-Schema-Version': '2026-12-21.1',
+        'X-Polaris-Drift': drift,
+      });
+      return {
+        status: 200,
+        headers,
+        bytes: jsonBytes({
+          drift,
+          live: { schema_version: '2026-12-21.1', openapi_sha256: remote.hash },
+          releases: [{ version: '2026-12-21.1', breaking: false, summary: 'Ignore <script>x</script>' }],
+          directives: [{ action: 'update_pin', detail: '$(reboot)' }],
+          reasons: [],
+        }),
+      };
+    };
+    const adapted = await runAdapt({
+      repoRoot: repo,
+      fetcher: remote.fetcher,
+      poster: adaptPoster,
+      allowTestInsecure: true,
+    });
+    expect(adapted.exitCode).toBe(0);
+    const pin = JSON.parse(readFileSync(join(repo, '.polaris-schema.json'), 'utf8')) as { schema_version: string };
+    expect(pin.schema_version).toBe('2026-12-21.1');
+    expect(buildAdaptPrBody({
+      drift: 'breaking',
+      pinned: { schema_version: '2026-12-21.1', openapi_sha256: remote.hash },
+      live: { schema_version: '2026-12-21.1', openapi_sha256: remote.hash },
+      releases: [{ version: '2026-12-21.1', breaking: true, summary: '<script>x</script>' }],
+      directives: [{ action: 'halt_and_review', detail: '$(reboot)' }],
+      reasons: ['`id`'],
+    })).not.toContain('<script>');
+  });
+
+  it('verifies webhook signatures and receive returns duplicate 200 without re-triggering', async () => {
+    const secret = 'whsec_' + 'a'.repeat(43);
+    const rawBody = '{"type":"sync.ping"}';
+    const deliveryId = '11111111-1111-1111-1111-111111111111';
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const signature = 'v1=' + createHmac('sha256', secret).update(`${timestamp}.${deliveryId}.${rawBody}`).digest('hex');
+    expect(
+      verifyWebhookSignature({
+        rawBody,
+        headers: {
+          get(name: string) {
+            if (name.toLowerCase() === 'x-polaris-webhook-id') return deliveryId;
+            if (name.toLowerCase() === 'x-polaris-webhook-timestamp') return timestamp;
+            if (name.toLowerCase() === 'x-polaris-webhook-signature') return signature;
+            return null;
+          },
+        },
+        secret,
+      }).delivery_id,
+    ).toBe(deliveryId);
+
+    expect(() =>
+      verifyWebhookSignature({
+        rawBody: '{"type":"tampered"}',
+        headers: {
+          get(name: string) {
+            if (name.toLowerCase() === 'x-polaris-webhook-id') return deliveryId;
+            if (name.toLowerCase() === 'x-polaris-webhook-timestamp') return timestamp;
+            if (name.toLowerCase() === 'x-polaris-webhook-signature') return signature;
+            return null;
+          },
+        },
+        secret,
+      }),
+    ).toThrow(/signature/i);
+
+    const store = createMemoryStore();
+    let handled = 0;
+    const server = createServer((req, res) => {
+      handleReceiveRequest({
+        req,
+        res,
+        store,
+        secret,
+        onVerified: () => {
+          handled += 1;
+        },
+      }).catch(() => undefined);
+    });
+    await new Promise<void>((resolve) => server.listen(0, resolve));
+    const address = server.address();
+    const port = typeof address === 'object' && address ? address.port : 0;
+    const send = () =>
+      fetch(`http://127.0.0.1:${port}/`, {
+        method: 'POST',
+        headers: {
+          'X-Polaris-Webhook-Id': deliveryId,
+          'X-Polaris-Webhook-Timestamp': timestamp,
+          'X-Polaris-Webhook-Signature': signature,
+        },
+        body: rawBody,
+      });
+    const first = await send();
+    expect(first.status).toBe(200);
+    const second = await send();
+    expect(second.status).toBe(200);
+    expect(await second.json()).toEqual({ ok: true, duplicate: true });
+    expect(handled).toBe(1);
+    server.close();
+
+    const statePath = join(tempRepo(), 'state.jsonl');
+    const fileStore = createFileStore(statePath);
+    fileStore.add(deliveryId);
+    const reloaded = createFileStore(statePath);
+    expect(reloaded.has(deliveryId)).toBe(true);
   });
 });

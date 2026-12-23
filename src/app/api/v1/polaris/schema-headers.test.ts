@@ -11,6 +11,9 @@ import { POST as postLead } from './leads/route';
 import { POST as postPilot } from './pilot-requests/route';
 import { POST as consumeReceipt } from './receipts/consume/route';
 import { POST as postVerify } from './verify/route';
+import { POST as postSyncCheck } from './sync/check/route';
+import { GET as getSyncWebhooks } from './sync/webhooks/route';
+import { POST as postSyncDispatch } from './sync/dispatch/route';
 import { POLARIS_SCHEMA_VERSION } from '@/lib/polaris/changelog';
 import { DEMO_SANDBOX_KEY } from '@/lib/polaris/demo-public';
 import { scenarioRequest } from '@/lib/polaris/fixtures';
@@ -102,5 +105,31 @@ describe('Polaris schema headers', () => {
     );
     expect(lead.status).toBeGreaterThanOrEqual(400);
     expectSchemaHeaders(lead);
+  });
+
+  it('emits schema headers on sync check, webhook, and dispatch routes', async () => {
+    const check = await postSyncCheck(
+      new Request('http://localhost/api/v1/polaris/sync/check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ schema_version: POLARIS_SCHEMA_VERSION }),
+      }),
+    );
+    expect(check.status).toBe(200);
+    expectSchemaHeaders(check);
+
+    const webhooks = await getSyncWebhooks(new Request('http://localhost/api/v1/polaris/sync/webhooks'));
+    expect(webhooks.status).toBe(401);
+    expectSchemaHeaders(webhooks);
+
+    const dispatch = await postSyncDispatch(
+      new Request('http://localhost/api/v1/polaris/sync/dispatch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      }),
+    );
+    expect(dispatch.status).toBeGreaterThanOrEqual(400);
+    expectSchemaHeaders(dispatch);
   });
 });
