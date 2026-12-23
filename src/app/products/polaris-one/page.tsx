@@ -145,6 +145,20 @@ export default function PolarisOnePage() {
                 request. Polaris One does not receive customer source code. The Action does not merge the pull request.
               </li>
             </ul>
+            <div className="po-hero-ctas">
+              <a
+                className="po-cta-secondary"
+                href="/products/polaris-one/whitepaper#4-polaris-sync-keeping-a-polaris-one-integration-current"
+              >
+                polaris-sync Architecture (Whitepaper §4) →
+              </a>
+              <a className="po-cta-link" href="/api/v1/polaris/sync/check">
+                GET /api/v1/polaris/sync/check
+              </a>
+              <a className="po-cta-link" href="/api/v1/polaris/changelog">
+                GET /api/v1/polaris/changelog
+              </a>
+            </div>
           </div>
         </div>
       </section>

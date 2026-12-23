@@ -160,23 +160,29 @@ As of `2026-12-23.2`, the live OpenAPI file, the changelog and the `X-Polaris-Op
 
 The customer records the accepted contract in `.polaris-schema.json`, which holds the schema version and the SHA-256 hash of the OpenAPI file. The Stage 1 tool has three commands, and all three still work in Stage 2:
 
-- `check` fetches `/api/v1/polaris/changelog` and `/polaris-openapi.json` and compares them with the pin. It exits 0 when nothing changed, 2 when the pin is missing or the contract drifted, and 1 on a validation or hash failure.
+- `check` fetches `/api/v1/polaris/changelog` and `/polaris-openapi.json` and compares them with the pin. It exits 0 when nothing changed, 2 when the pin is missing or the contract drifted, and 1 on a validation or hash failure. In Stage 1, drift was a yes-or-no result.
 - `scan` lists where the customer's code calls Polaris One, including the `/api/v1/polaris/*` endpoints, the MCP tool names, fields such as `policy_id`, `verdict` and `jti`, and the two `X-Polaris-*` headers.
 - `sync` re-checks the remote contract, writes the new pin, regenerates a TypeScript types file from the OpenAPI schemas, applies only simple field renames listed in the changelog, can optionally run a customer test command, and writes a pull request title and body.
 
 Before trusting the remote contract, `polaris-sync` checks three SHA-256 values: the hash of the OpenAPI file it downloaded, the `X-Polaris-OpenAPI-Hash` header on the changelog response, and the `openapi_sha256` value in the changelog. All three must agree, and the `X-Polaris-Schema-Version` header must match the changelog's schema version. Any mismatch fails the check.
 
+Stage 1 left some gaps. Customers learned of a change only by polling, usually once a day. The server did not say whether a change was safe to adopt. And every drift, even a purely additive one, became a draft pull request. Stage 2 addresses these gaps.
+
 ### 4.2 Stage 2: the live contract check
 
-`POST /api/v1/polaris/sync/check` is public and needs no API key or database. A `GET` with the query parameters `schema_version` and `openapi_sha256` also works for simple clients. The caller sends the schema version it pinned and, optionally, the OpenAPI hash it pinned. The response classifies the drift as `none`, `additive` or `breaking`, and returns structured directives such as `regenerate_types`, `update_pin`, `rename_field`, `review_call_sites` and `halt_and_review` [9].
+`POST /api/v1/polaris/sync/check` is public and needs no API key or database. A `GET` with the query parameters `schema_version` and `openapi_sha256` also works for simple clients. The caller sends the schema version it pinned and, optionally, the OpenAPI hash it pinned. The response classifies the drift as `none`, `additive` or `breaking`. It also returns the pinned and live versions, the releases in between, a list of what was added, removed, changed or renamed, and structured directives such as `regenerate_types`, `update_pin`, `rename_field`, `review_call_sites` and `halt_and_review` [9].
 
 Responses carry two new headers, `X-Polaris-Drift` and `X-Polaris-Compatible`, alongside the existing `X-Polaris-Schema-Version` and `X-Polaris-OpenAPI-Hash`. `X-Polaris-Compatible` is `false` only when the drift is `breaking`.
 
 The classification leans toward `breaking` when in doubt:
 
 - `none`: the pinned schema version equals the live one and, if a pinned hash was sent, that hash matches.
-- `breaking`: the pinned version equals the live one but the pinned hash differs, or the changelog does not know the pinned version, or any intervening release is marked breaking, removes/renames fields, changes a type, adds a required field, removes an enum value, or tightens a constraint.
-- `additive`: otherwise (for example, new optional endpoints or tools added between `2026-12-23.1` and `2026-12-23.2`).
+- `breaking`: the pinned version equals the live one but the pinned hash differs, which means the contract changed without a new version. A pinned version that the changelog does not know, or that is newer than live, is also breaking.
+- Otherwise, the check looks at the releases after the pinned version. If any of them is marked breaking, removes or renames something, changes a type, adds a required field, removes an enum value, tightens a constraint, or uses a change kind that is not on the known additive list, the result is breaking. If not, it is `additive` (for example, new optional endpoints or tools added between `2026-12-23.1` and `2026-12-23.2`).
+
+A human caller may list the paths or tools it uses, and the server then counts only changes to those. The automated parts of `polaris-sync` do not send that list: `adapt`, `check --classify`, webhook drift values and the GitHub workflow all call the check without it, so automation never turns a breaking change into an additive one.
+
+A live check pinned to `2026-12-21.1` returns `additive`, with the directives `regenerate_types` and `update_pin`. A check pinned to `2026-12-23.2` returns `none`.
 
 ### 4.3 Stage 2: signed schema-change webhooks
 
@@ -191,15 +197,30 @@ Instead of waiting for the next daily poll, a tenant can ask Polaris One to send
 | `POST /api/v1/polaris/sync/webhooks/{webhookId}/test` | Send a signed test ping. |
 | `GET /api/v1/polaris/sync/webhooks/{webhookId}/deliveries` | Read the recent delivery log. |
 
-Webhook routes accept real tenant API keys only (the public demo key is rejected with `403 demo_key_not_allowed`). Signing secrets are stored encrypted with AES-256-GCM, deliveries are signed with HMAC-SHA256 (`X-Polaris-Webhook-Signature`) over timestamp, delivery ID and raw body within a 300-second window, and SSRF checks validate HTTPS port 443 endpoints and pin resolved public IPs to block DNS rebinding.
+**Access and tenant isolation.** Webhook routes accept real tenant API keys only. The public demo key is rejected with `403 demo_key_not_allowed`. A tenant that authenticates but has no active tenant record is rejected with `403` rather than causing an error. Every read or write of a single webhook is limited to the authenticated tenant, so another tenant's webhook ID returns `404`. A tenant can have at most 5 active webhooks and 20 webhooks that are not deleted.
+
+**Signed deliveries.** Each delivery carries `X-Polaris-Webhook-Id`, `X-Polaris-Webhook-Timestamp`, `X-Polaris-Webhook-Signature` and `X-Polaris-Webhook-Key-Id`. The signature is an HMAC-SHA256 over the timestamp, the delivery ID and the raw body. The receiver checks the signature before reading the body and rejects a timestamp more than 300 seconds away from its own clock. A retry reuses the same delivery ID and body, signed with a fresh timestamp. A receiver that has already processed that delivery ID answers `200` and does nothing more, so a lost response does not break retries. During the 24-hour rotation window, a delivery carries a second signature made with the previous secret. The notice itself is only a hint: the receiver checks the live contract again before acting.
+
+**Secrets at rest.** Signing secrets are stored encrypted with AES-256-GCM. Each encryption uses a fresh random value, and the stored authentication tag is checked on decryption. The encryption is also bound to the tenant, the webhook and the secret version, so a stored secret cannot be copied into another tenant's or another webhook's record and still decrypt. If the encryption key is missing or is not exactly 32 bytes, the webhook and dispatch routes fail closed with `503`. Rotation returns only the new secret, and an expired previous secret is cleared.
+
+**Where deliveries may go.** A webhook address must use HTTPS on port 443. The server checks the address when it is registered, when it is changed, and again before every delivery. It rejects addresses that use a username or password, an IP address in place of a host name, or a local or internal name. It looks up every address the host name resolves to and refuses the delivery if any of them is private, loopback, link-local or otherwise reserved. It then connects to the address it already checked, while still using the original host name for the TLS certificate check, which blocks DNS rebinding. Redirects are not followed, each delivery has a 5-second deadline, and responses are capped at 64 KB.
+
+**Dispatch and retries.** `POST /api/v1/polaris/sync/dispatch` is protected by a server secret. It records the deployed schema, queues a notice for each active subscribed webhook, and delivers due notices and retries. Event IDs are derived from the event type, schema version and OpenAPI hash, so running dispatch again does not create duplicate notices. `GET` on the same path accepts the separate cron secret and only processes due retries; operators call dispatch after each deploy and again later to send retries. Each run claims at most 50 due deliveries at a time, using row locks that let overlapping runs skip rows another run already holds, and delivers up to 5 at once. A failed delivery is retried after 1 minute, 5 minutes, 30 minutes, 2 hours and 12 hours, and is marked failed after the sixth attempt. A webhook with 20 failed deliveries in a row is disabled.
 
 ### 4.4 Stage 2: automated adaptation in the customer's repository
 
-The command-line tool accepts `check`, `scan`, `sync`, `adapt`, `webhook-verify` and `receive` [9]. For additive drift, the workflow updates `.polaris-schema.json`, regenerates TypeScript types, runs optional tests, and opens or updates a pull request labeled `polaris-sync:additive`. For breaking drift, it opens a draft pull request labeled `polaris-sync:breaking` and fails the check so a person reviews. `polaris-sync` never merges a pull request and never pushes to `main`.
+The command-line tool now accepts `check`, `scan`, `sync`, `adapt`, `webhook-verify` and `receive` [9]:
+
+- `check --classify` calls the live contract check with the pin and prints the drift class. It exits 0 for `none`, 2 for `additive`, 3 for `breaking`, and 1 on a verification failure.
+- `adapt` asks the live contract check what changed. If nothing changed, it does nothing. If the change is `additive`, it re-checks the remote contract, updates the pin, regenerates the types, runs the customer's test command if one is configured, and then checks live again and requires `none`. If the change is `breaking`, it leaves the customer's call sites alone apart from the existing field-rename mapping, writes a pull request title and body with the sanitized change list and directives, and exits 3.
+- `webhook-verify` reads a raw webhook body and checks its signature headers and the 300-second window.
+- `receive` is a small Node HTTP receiver for customers who host their own. It verifies the signature, answers a repeated delivery ID with `200` and no further action, and then runs `adapt`. Its default record of processed delivery IDs is kept in memory and resets on restart; an optional file keeps that record across restarts.
+
+The workflow template runs daily, on demand, and when it receives a `repository_dispatch` event named `polaris-schema-changed`. It classifies the drift first. For `additive` drift, it runs `scan` and `adapt` and opens or reuses a pull request labeled `polaris-sync:additive` on a branch named `polaris-sync/` followed by the schema version. For `breaking` drift, it opens or reuses a draft pull request labeled `polaris-sync:breaking` and fails the job so the change is noticed. It ignores the contents of the dispatch event and checks the live contract again. It is still a workflow template to copy into the repository, not a packaged GitHub Action, and the command-line tool itself still does not commit or open pull requests; the workflow does, on the customer's own runner. `polaris-sync` never merges a pull request and never pushes to `main`. The pull request body states: "polaris-sync does not merge this pull request." A person reviews and decides.
 
 ### 4.5 Safety limits
 
-The customer-hosted tool reads only public Polaris One files and the public contract check, and does not send customer source code, repository names or API keys to Polaris One. It writes only inside the customer's repository. `polaris-sync` is source in `tools/polaris-sync` plus a workflow template, not an npm package or a Marketplace GitHub Action.
+The Stage 1 limits still apply. The customer-hosted tool reads only public Polaris One files and the public contract check, and does not send customer source code, repository names or API keys to Polaris One. It writes only inside the customer's repository. Webhook management is the one Stage 2 surface that needs a key, and it accepts only the tenant's own API key. `polaris-sync` is source in `tools/polaris-sync` plus a workflow template, not an npm package or a Marketplace GitHub Action.
 
 ## 5. How the three fit together, and where they stay apart
 
@@ -211,9 +232,13 @@ Each layer covers a different step around an invoice:
 | Decide whether a supplier invoice checks out | Polaris One | Accounts payable teams, their systems and AI agents | A signed `PASS`, `FAIL` or `ESCALATE` receipt, as advice |
 | Keep a Polaris One integration aligned with the API | polaris-sync | The customer's own team and reviewers | A pull request when the contract drifts: a regular pull request for additive changes, a draft for breaking ones |
 
-All three live in one repository, but in separate areas: Ursa Invoice in the app pages and its data layer, Polaris One in its own library and `/api/v1/polaris/*` routes (also routed directly at `https://polarisone.xyz`), and `polaris-sync` in a customer-hosted tools folder. No Polaris One code calls Ursa Invoice, Xaman or XRP Ledger code, and no Ursa Invoice payment route calls Polaris One.
+A business can picture them in sequence without them being connected. A supplier sends an invoice. The buyer's accounts payable process asks Polaris One to check it, and a person or the buyer's own payment rules decide what happens next, using whatever payment system the buyer already has. Separately, the supplier may bill its own clients with Ursa Invoice. And separately again, `polaris-sync` watches the Polaris One contract on the buyer's behalf, either by polling or, if the buyer registers a webhook, by receiving a signed notice.
+
+The separation is also in the code. All three live in one repository, but in separate areas: Ursa Invoice in the app pages and its data layer, Polaris One in its own library and `/api/v1/polaris/*` routes (also routed directly at `https://polarisone.xyz`), and `polaris-sync` in a customer-hosted tools folder. No Polaris One code calls Ursa Invoice, Xaman or XRP Ledger code, and no Ursa Invoice payment route calls Polaris One. No Polaris One `PASS` triggers an Ursa Invoice payment. The customer-hosted `polaris-sync` tool depends only on Polaris One's public changelog, OpenAPI files and public contract check. Tenant webhooks are managed with the tenant's own Polaris One API key and do not involve Ursa Invoice.
 
 The products page states the same boundary: "Polaris One and Ursa Invoice are separate products from Ursa Holdings. Neither operates, funds, or guarantees the other." [4]
+
+Keeping them separate has practical benefits. Each layer can be adopted, changed or left out without affecting the others. A buyer can use Polaris One while paying suppliers through its existing bank or payment process. A seller can use Ursa Invoice without any buyer using Polaris One. And because a verdict is advice rather than a payment instruction, the decision to pay stays with the customer.
 
 ## 6. Demo, production and the limits of this report
 
@@ -230,9 +255,11 @@ The public Polaris One page (`polarisone.xyz` and `/products/polaris-one`) is a 
 
 A production tenant never falls back to the demo key. If its signing key is not configured, signing fails closed.
 
+The optional work-email form, `POST /api/v1/polaris/leads`, only stores the email address. It sends no email, issues no API key and adds no demo runs. The page says: "Nothing is emailed to you, and the demo works the same with or without it."
+
 Production access starts with a shadow-mode pilot request. The page describes it this way: "In a shadow-mode pilot, Polaris One reviews invoices beside your current process. It does not approve payment. A person on your team still decides." [5]
 
-This report reports no accuracy, false-positive, speed or uptime figures.
+This report is based on the code in `Jhuck885/ursadefi_v1` and on public, read-only requests to the published Polaris One contract files and live contract check. It reports no accuracy, false-positive, speed or uptime figures.
 
 ## 7. A practical adoption path
 
