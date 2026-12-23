@@ -617,8 +617,8 @@ export default function PolarisWorkbench() {
                 <Field label="Policy ID" value={policy.policy_id} />
                 <div className="po-tag">
                   <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-                    <rect x="2" y="5" width="8" height="6" fill="none" stroke="#444444" strokeWidth="1.2" />
-                    <path d="M4 5 V3.5 a2 2 0 0 1 4 0 V5" fill="none" stroke="#444444" strokeWidth="1.2" />
+                    <rect x="2" y="5" width="8" height="6" fill="none" stroke="currentColor" strokeWidth="1.2" />
+                    <path d="M4 5 V3.5 a2 2 0 0 1 4 0 V5" fill="none" stroke="currentColor" strokeWidth="1.2" />
                   </svg>
                   Server-bound · Read-only to agent
                 </div>
