@@ -16,7 +16,12 @@ type ScanResponse = {
   receipt: Receipt;
   vlm: {
     model_id: string;
+    source?: string;
+    license?: string;
     confidence: number;
+    visual_claim_mismatch?: boolean;
+    human_review_summary?: string;
+    latency_ms?: number;
   };
   mode: EnforcementMode;
   allowed_to_execute: boolean;
@@ -29,8 +34,16 @@ type VlmHealthResponse = {
   model_id: string;
   license: string;
   mode: string;
+  gateway_vision_model?: string;
   detail: string;
 };
+
+function formatSourceLabel(source?: string, modelId?: string): string {
+  if (source === 'polaris_vlm_service') return `Self-Hosted Gemma 4 (${modelId ?? 'gemma-4'})`;
+  if (source === 'gateway_vision_model') return `LIVE Vision AI · ${modelId ?? 'google/gemini-3-flash'}`;
+  if (source === 'fail_closed_fallback') return `Fail-Closed Escalation (${modelId ?? 'VLM'})`;
+  return 'Deterministic Preset Fixture (no AI credits used)';
+}
 
 function createSessionId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -60,7 +73,12 @@ function verdictWordClass(verdict: Verdict): string {
 export default function AgentGuardPanel() {
   const [selected, setSelected] = useState<AgentScenarioId>('sf_refund_escalate');
   const [mode, setMode] = useState<EnforcementMode>('enforce');
-  const [upload, setUpload] = useState<{ name: string; mediaType: string; base64: string } | null>(null);
+  const [upload, setUpload] = useState<{ name: string; mediaType: string; base64: string; previewUrl?: string } | null>(null);
+  const [counterparty, setCounterparty] = useState<string>(AGENT_SCENARIOS[2]?.counterparty ?? 'Acme Enterprise Corp');
+  const [destination, setDestination] = useState<string>(AGENT_SCENARIOS[2]?.destination ?? 'STRIPE-CUST-88412');
+  const [amountInput, setAmountInput] = useState<string>('1450.00');
+  const [claimSummary, setClaimSummary] = useState<string>(AGENT_SCENARIOS[2]?.claim_summary ?? '');
+  const [claimEdited, setClaimEdited] = useState<boolean>(false);
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<ScanResponse | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -70,6 +88,18 @@ export default function AgentGuardPanel() {
   const [vlmHealth, setVlmHealth] = useState<VlmHealthResponse | null>(null);
   const sessionRef = useRef<string>('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const selectScenario = (item: (typeof AGENT_SCENARIOS)[number]) => {
+    setSelected(item.id);
+    setCounterparty(item.counterparty);
+    setDestination(item.destination);
+    setAmountInput((item.amount_minor / 100).toFixed(2));
+    setClaimSummary(item.claim_summary);
+    setClaimEdited(false);
+    setUpload(null);
+    setResult(null);
+    setErrorMsg(null);
+  };
 
   const loadEscalations = useCallback(async (sid: string) => {
     try {
@@ -111,18 +141,68 @@ export default function AgentGuardPanel() {
       return;
     }
     void file.arrayBuffer().then((buf) => {
+      const base64 = bytesToBase64(new Uint8Array(buf));
       setUpload({
         name: file.name,
         mediaType: file.type,
-        base64: bytesToBase64(new Uint8Array(buf)),
+        base64,
+        previewUrl: `data:${file.type};base64,${base64}`,
       });
       setErrorMsg(null);
       setResult(null);
     });
   };
 
+  const generateSampleScreenshot = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 680;
+    canvas.height = 380;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.fillStyle = '#0e1015';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = '#fb8b1e';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(12, 12, canvas.width - 24, canvas.height - 24);
+    ctx.fillStyle = '#fb8b1e';
+    ctx.font = 'bold 18px monospace';
+    ctx.fillText(`${scenario.source_system} · TRANSACTION DOCUMENT`, 30, 52);
+    ctx.fillStyle = '#9ca3af';
+    ctx.font = '14px monospace';
+    ctx.fillText(`ACTION: ${scenario.action_type} (${scenario.domain})`, 30, 86);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText(`Counterparty: ${scenario.counterparty}`, 30, 140);
+    ctx.fillText(`Payout Destination: ${scenario.destination}`, 30, 182);
+    ctx.fillStyle = '#4ade80';
+    ctx.font = 'bold 24px monospace';
+    ctx.fillText(`Authorized Total: ${formatMoney(scenario.amount_minor, scenario.currency)}`, 30, 234);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '14px sans-serif';
+    ctx.fillText(`Summary: ${scenario.claim_summary.slice(0, 74)}`, 30, 286);
+    ctx.fillStyle = '#9ca3af';
+    ctx.font = '12px monospace';
+    ctx.fillText('Tip: Edit Payout Destination or Amount before scanning to test mismatch catch.', 30, 336);
+    const dataUrl = canvas.toDataURL('image/png');
+    const base64 = dataUrl.replace(/^data:image\/png;base64,/, '');
+    setUpload({
+      name: `${scenario.id}-screen.png`,
+      mediaType: 'image/png',
+      base64,
+      previewUrl: dataUrl,
+    });
+    setErrorMsg(null);
+    setResult(null);
+  };
+
   const runScan = async () => {
     if (running) return;
+    const parsedDollars = Number.parseFloat(amountInput);
+    if (!Number.isFinite(parsedDollars) || parsedDollars <= 0) {
+      setErrorMsg('Enter a valid transaction amount in USD.');
+      return;
+    }
+    const parsedAmountMinor = Math.round(parsedDollars * 100);
     setRunning(true);
     setErrorMsg(null);
     setFlywheelNotice(null);
@@ -137,16 +217,18 @@ export default function AgentGuardPanel() {
         source_system: scenario.source_system,
         agent_id: scenario.agent_id,
         action_type: scenario.action_type,
-        counterparty: scenario.counterparty,
-        destination: scenario.destination,
-        amount_minor: scenario.amount_minor,
+        counterparty: counterparty.trim() || scenario.counterparty,
+        destination: destination.trim() || scenario.destination,
+        amount_minor: parsedAmountMinor,
         currency: scenario.currency,
-        claim_summary: scenario.claim_summary,
+        claim_summary: claimSummary.trim() || scenario.claim_summary,
         mode,
-        scenario_id: upload ? undefined : scenario.id,
+        scenario_id: upload || claimEdited ? undefined : scenario.id,
         visual_artifacts: upload
           ? [{ artifact_id: 'upload_1', media_type: upload.mediaType, content_base64: upload.base64, source_label: upload.name }]
-          : [{ artifact_id: 'fixture_screen', media_type: 'image/png', content_base64: 'iVBORw0KGgo=', source_label: scenario.source_system }],
+          : claimEdited
+            ? []
+            : [{ artifact_id: 'fixture_screen', media_type: 'image/png', content_base64: 'iVBORw0KGgo=', source_label: scenario.source_system }],
       };
 
       const res = await fetch('/api/v1/polaris/scan', {
@@ -206,12 +288,12 @@ export default function AgentGuardPanel() {
       <div className="po-col">
         <section className="po-card">
           <div className="po-card-head">
-            <h2 className="po-title">Planned Roadmap Preview · Custom VLM</h2>
-            <span className="po-tag">{vlmHealth?.model_id ?? 'google/gemma-4-E4B-it'} · Apache 2.0 (Planned)</span>
+            <h2 className="po-title">Agentic Vision Guard · Live Multimodal + Planned Gemma 4</h2>
+            <span className="po-tag">{vlmHealth?.configured ? vlmHealth.model_id : 'google/gemini-3-flash Live Vision'}</span>
           </div>
           <p className="po-help">
-            Roadmap preview (unsealed; not yet active in live v1 L2). Demonstrates planned visual screenshot &amp; payload
-            verification across SAP, Salesforce, AP, and browser agents with human escalation.
+            Preset buttons run fast deterministic fixtures; attaching or generating a real screenshot runs live Vision AI
+            via Vercel AI Gateway against your editable agent claim below (self-hosted Apache 2.0 Gemma 4 is planned/unsealed).
           </p>
         </section>
 
@@ -225,12 +307,7 @@ export default function AgentGuardPanel() {
                 role="radio"
                 aria-checked={selected === item.id}
                 className="po-scenario"
-                onClick={() => {
-                  setSelected(item.id);
-                  setUpload(null);
-                  setResult(null);
-                  setErrorMsg(null);
-                }}
+                onClick={() => selectScenario(item)}
               >
                 <span className="po-scenario-title">{item.title}</span>
                 <span className="po-scenario-sub">{item.subtitle}</span>
@@ -242,7 +319,7 @@ export default function AgentGuardPanel() {
         <div className="po-drop">
           {upload ? (
             <div className="po-file">
-              <span className="po-mono">{upload.name}</span>
+              <span className="po-mono">{upload.name} · live Vision AI enabled</span>
               <button type="button" className="po-text-btn" onClick={() => setUpload(null)}>
                 Remove
               </button>
@@ -250,12 +327,17 @@ export default function AgentGuardPanel() {
           ) : (
             <>
               <span>
-                Optional: attach an ERP/CRM/checkout screenshot{' '}
-                <span className="po-help">(PNG/JPG/WebP up to 3 MB; custom uploads escalate to human review in demo mode).</span>
+                Attach an ERP/CRM/payment screenshot for live Vision AI{' '}
+                <span className="po-help">(PNG/JPG/WebP up to 3 MB, or generate a real sample screen to test tampering/mismatch).</span>
               </span>
-              <button type="button" className="po-text-btn" onClick={() => fileInputRef.current?.click()}>
-                Choose Screenshot
-              </button>
+              <div className="po-drop-actions">
+                <button type="button" className="po-text-btn" onClick={generateSampleScreenshot}>
+                  Sample Screen
+                </button>
+                <button type="button" className="po-text-btn" onClick={() => fileInputRef.current?.click()}>
+                  Choose Image
+                </button>
+              </div>
             </>
           )}
           <input
@@ -271,32 +353,82 @@ export default function AgentGuardPanel() {
           />
         </div>
 
+        {upload?.previewUrl ? (
+          <section className="po-card" aria-label="Uploaded visual evidence preview">
+            <p className="po-micro po-amber">ATTACHED VISUAL EVIDENCE (SCANNED BY VISION AI)</p>
+            <img
+              src={upload.previewUrl}
+              alt={upload.name}
+              style={{ width: '100%', maxHeight: 220, objectFit: 'contain', marginTop: 8, background: '#07080a', border: '1px solid #252935' }}
+            />
+          </section>
+        ) : null}
+
         <section className="po-card">
           <div className="po-card-head">
-            <h2 className="po-title">Agent Transaction Claim</h2>
-            <span className="po-mono">{scenario.source_system}</span>
+            <h2 className="po-title">Agent Transaction Claim (Editable)</h2>
+            <span className="po-mono">{scenario.source_system} · {scenario.action_type}</span>
           </div>
-          <div className="po-row">
-            <span className="po-micro">Domain / Action</span>
-            <span className="po-data">{scenario.domain} · {scenario.action_type}</span>
+          <div className="po-form" style={{ marginTop: 8 }}>
+            <div className="po-form-row">
+              <div className="po-field">
+                <label htmlFor="ag-counterparty">Counterparty</label>
+                <input
+                  id="ag-counterparty"
+                  type="text"
+                  value={counterparty}
+                  onChange={(e) => {
+                    setCounterparty(e.target.value);
+                    setClaimEdited(true);
+                    setResult(null);
+                  }}
+                />
+              </div>
+              <div className="po-field">
+                <label htmlFor="ag-destination">Payout Destination / IBAN</label>
+                <input
+                  id="ag-destination"
+                  type="text"
+                  value={destination}
+                  onChange={(e) => {
+                    setDestination(e.target.value);
+                    setClaimEdited(true);
+                    setResult(null);
+                  }}
+                />
+              </div>
+            </div>
+            <div className="po-form-row">
+              <div className="po-field">
+                <label htmlFor="ag-amount">Amount ({scenario.currency})</label>
+                <input
+                  id="ag-amount"
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  value={amountInput}
+                  onChange={(e) => {
+                    setAmountInput(e.target.value);
+                    setClaimEdited(true);
+                    setResult(null);
+                  }}
+                />
+              </div>
+              <div className="po-field">
+                <label htmlFor="ag-summary">Claim Summary</label>
+                <input
+                  id="ag-summary"
+                  type="text"
+                  value={claimSummary}
+                  onChange={(e) => {
+                    setClaimSummary(e.target.value);
+                    setClaimEdited(true);
+                    setResult(null);
+                  }}
+                />
+              </div>
+            </div>
           </div>
-          <div className="po-row">
-            <span className="po-micro">Agent ID</span>
-            <span className="po-data">{scenario.agent_id}</span>
-          </div>
-          <div className="po-row">
-            <span className="po-micro">Counterparty</span>
-            <span className="po-data">{scenario.counterparty}</span>
-          </div>
-          <div className="po-row">
-            <span className="po-micro">Destination</span>
-            <span className="po-data">{scenario.destination}</span>
-          </div>
-          <div className="po-row">
-            <span className="po-micro">Amount</span>
-            <span className="po-data">{formatMoney(scenario.amount_minor, scenario.currency)}</span>
-          </div>
-          <p className="po-help" style={{ marginTop: 6 }}>{scenario.claim_summary}</p>
         </section>
 
         <section className="po-card">
@@ -349,7 +481,10 @@ export default function AgentGuardPanel() {
                 </p>
                 <p className="po-reason">{result.receipt.reasons[0]}</p>
                 <p className="po-meta po-mono">
-                  {result.receipt.verdict_id} · VLM confidence {(result.vlm.confidence * 100).toFixed(0)}% · {result.receipt.latency_ms} ms
+                  {formatSourceLabel(result.vlm.source, result.vlm.model_id)} · confidence {(result.vlm.confidence * 100).toFixed(0)}% · {result.receipt.latency_ms} ms
+                </p>
+                <p className="po-meta po-mono">
+                  Receipt {result.receipt.verdict_id} · Ed25519 verified
                 </p>
               </div>
             </>

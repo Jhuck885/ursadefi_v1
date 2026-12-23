@@ -8,7 +8,9 @@ import { attachSignature } from './receipt';
 import type { Runtime } from './runtime';
 import type { ProofCheck, Receipt, Verdict } from './types';
 import {
+  callGatewayVisionGuard,
   callPolarisVlmGuard,
+  hasRealVisualArtifact,
   POLARIS_VLM_DEFAULT_MODEL,
   type AgentScanRequest,
   type VlmClientVerdict,
@@ -159,7 +161,11 @@ export async function scanAgentTransaction(args: {
   const rules = POLICY_THRESHOLDS[args.req.domain] ?? POLICY_THRESHOLDS.custom;
 
   const liveVlm = await callPolarisVlmGuard({ tenantId: args.tenantId, req: args.req });
-  const vlm = liveVlm ?? sandboxVlmEvaluate(args.req);
+  const vlm =
+    liveVlm ??
+    (hasRealVisualArtifact(args.req.visual_artifacts)
+      ? await callGatewayVisionGuard({ req: args.req })
+      : sandboxVlmEvaluate(args.req));
 
   const actionAllowed = rules.allowedActions.includes(args.req.action_type);
   const overCap = args.req.amount_minor > rules.autoApproveMinor || args.req.amount_minor > rules.escalateAboveMinor;
@@ -238,7 +244,11 @@ export async function scanAgentTransaction(args: {
       required: 3,
       passed: verdict === 'PASS',
       votes: [
-        { label: 'Polaris-VLM', pin: vlm.model_id, vote: vlm.vote },
+        {
+          label: vlm.source === 'gateway_vision_model' ? 'Live AI Gateway Vision' : 'Polaris-VLM',
+          pin: vlm.model_id,
+          vote: vlm.vote,
+        },
       ],
     },
     checks,

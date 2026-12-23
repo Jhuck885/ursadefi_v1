@@ -166,7 +166,7 @@ Polaris One responses carry the headers `X-Polaris-Schema-Version` and `X-Polari
 
 ### 3.6 Planned roadmap: self-hosted Gemma 4 VLM and universal agentic guardrails
 
-Polaris One's live L2 invoice pipeline uses the three hosted model families listed in section 3.3. On the product roadmap (currently exposed as a sandbox preview tab and additive `2026-12-23.2` endpoints, with no benchmark run sealed yet) is a self-hosted custom Vision-Language Model built on Google Gemma 4 (Apache 2.0) to scan broader AI agentic transactions—ERP vendor bank changes, CRM refunds, payment payloads, and browser-agent screenshots—with a persistent Human Escalation Queue (`GET /api/v1/polaris/escalations/{caseId}`) and a gated retraining flywheel. Until a sealed benchmark is completed and accepted, those Gemma 4 capabilities remain planned roadmap / sandbox preview rather than live production claims.
+Polaris One's live L2 invoice pipeline uses the three hosted model families listed in section 3.3. For the broader agentic transaction scanner (`POST /api/v1/polaris/scan`), preset scenarios use zero-cost deterministic fixtures, real uploaded screenshots run live multimodal Vision AI via Vercel AI Gateway (`google/gemini-3-flash`), and self-hosted custom Vision-Language weights built on Google Gemma 4 (Apache 2.0) with a Human Escalation Queue (`GET /api/v1/polaris/escalations/{caseId}`) and gated retraining flywheel activate when `POLARIS_VLM_GUARD_URL` is connected. Until a sealed Gemma 4 benchmark is completed and accepted, Gemma 4 remains planned roadmap / unsealed rather than a sealed accuracy claim.
 
 ## 4. polaris-sync: keeping a Polaris One integration current
 
