@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import AgentGuardPanel from '@/components/polaris/AgentGuardPanel';
 import WorkEmailCapture from '@/components/polaris/WorkEmailCapture';
 import { DEMO_POLICY_ID, DEMO_SANDBOX_KEY, VERIFY_PATH } from '@/lib/polaris/demo-public';
 import { bytesToBase64, scenarioById, scenarioPdf, scenarioRequest, SCENARIOS, type ScenarioId } from '@/lib/polaris/fixtures';
@@ -239,6 +240,7 @@ function Field({ label, value, mark, tag }: { label: string; value: string; mark
 }
 
 export default function PolarisWorkbench() {
+  const [workbenchMode, setWorkbenchMode] = useState<'agentic' | 'invoice'>('agentic');
   const [policy, setPolicy] = useState<PublicPolicy | null>(null);
   const [policyError, setPolicyError] = useState(false);
   const [selected, setSelected] = useState<ScenarioId | null>('clean');
@@ -479,7 +481,31 @@ export default function PolarisWorkbench() {
   const remain = Math.max(0, Math.floor(ttl / 1000));
 
   return (
-    <div className="po-work">
+    <>
+      <div className="po-mode-bar" role="tablist" aria-label="Polaris One Verification Mode">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={workbenchMode === 'agentic'}
+          className="po-mode-tab"
+          onClick={() => setWorkbenchMode('agentic')}
+        >
+          Agentic Guard · VLM (SAP · Salesforce · Browser)
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={workbenchMode === 'invoice'}
+          className="po-mode-tab"
+          onClick={() => setWorkbenchMode('invoice')}
+        >
+          AP Invoice PDF Gate (L1 + L2)
+        </button>
+      </div>
+      {workbenchMode === 'agentic' ? (
+        <AgentGuardPanel />
+      ) : (
+        <div className="po-work">
       <div className="po-col">
         <div>
           <p className="po-micro" id="scenario-label">Scenario</p>
@@ -825,6 +851,8 @@ export default function PolarisWorkbench() {
         </p>
       </div>
     </div>
+      )}
+    </>
   );
 }
 

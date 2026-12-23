@@ -2,6 +2,7 @@
   "ignoreCommand": "bash scripts/vercel-ignore.sh",
   "crons": [
     { "path": "/api/cron/btc-sentiment", "schedule": "0 12 * * *" },
-    { "path": "/api/cron/btc-sentiment-x", "schedule": "5 12 * * *" }
+    { "path": "/api/cron/btc-sentiment-x", "schedule": "5 12 * * *" },
+    { "path": "/api/cron/polaris-maintain", "schedule": "15 12 * * *" }
   ]
 }

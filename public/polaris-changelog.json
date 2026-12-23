@@ -1,6 +1,6 @@
 {
-  "schema_version": "2026-12-23.1",
-  "openapi_sha256": "246043c0918162a7d65bc7a95ab4371e57a534a641480f5bb316dbe6beac534f",
+  "schema_version": "2026-12-23.2",
+  "openapi_sha256": "20fc927edd25ac29c3ce43971b894c36205df099c440fe9609ce382c66430723",
   "openapi_url": "https://www.ursadefi.com/polaris-openapi.json",
   "mcp_url": "https://www.ursadefi.com/api/v1/polaris/mcp",
   "releases": [
@@ -59,6 +59,35 @@
           "kind": "added",
           "field": "event_id",
           "migration_hint": "Operators call POST /api/v1/polaris/sync/dispatch after each deploy to record the live schema and flush webhook deliveries."
+        }
+      ]
+    },
+    {
+      "version": "2026-12-23.2",
+      "released_at": "2026-12-23",
+      "breaking": false,
+      "summary": "Add Polaris-VLM (Gemma 4 Apache 2.0) universal agentic transaction scanning, MCP tools, and hands-off human-escalation resume.",
+      "changes": [
+        {
+          "path": "/api/v1/polaris/scan",
+          "method": "POST",
+          "kind": "added",
+          "field": "allowed_to_execute",
+          "migration_hint": "Call POST /api/v1/polaris/scan (or MCP tool polaris_scan_transaction) for SAP, Salesforce, AP, payment, and browser-agent transactions."
+        },
+        {
+          "path": "/api/v1/polaris/escalations/{caseId}",
+          "method": "GET",
+          "kind": "added",
+          "field": "execution_decision",
+          "migration_hint": "Poll GET /api/v1/polaris/escalations/{caseId} (or MCP tool polaris_get_escalation_status) to resume on PROCEED or abort on ABORT after human review."
+        },
+        {
+          "path": "/api/v1/polaris/vlm-health",
+          "method": "GET",
+          "kind": "added",
+          "field": "healthy",
+          "migration_hint": "Optional health probe for the Gemma 4 VLM service; verification fails closed to ESCALATE when offline."
         }
       ]
     }

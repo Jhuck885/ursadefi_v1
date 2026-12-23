@@ -14,13 +14,13 @@ export const POLARIS_PATH = '/products/polaris-one';
 export const PRODUCTS_META = {
   title: 'Products | Ursa Holdings',
   description:
-    'Products from Ursa Holdings: Polaris One, an invoice verification gate for enterprise AP teams, and Ursa Invoice, XRPL invoicing for small businesses and freelancers.',
+    'Products from Ursa Holdings: Polaris One, a visual & policy verification firewall for AI agentic transactions across ERP, CRM, and payments, and Ursa Invoice, XRPL invoicing.',
 } as const;
 
 export const POLARIS_META = {
   title: 'Polaris One | Ursa Holdings',
   description:
-    'Polaris One checks an invoice against the buyer policy before an agent pays it. PASS requires the policy checks and a 3-of-3 document screen to agree. Otherwise the verdict is FAIL or ESCALATE.',
+    'Polaris One scans AI agentic transactions and documents with its own Gemma 4 VLM + deterministic policy rules to approve (PASS), block (FAIL), or escalate to a human (ESCALATE).',
 } as const;
 
 /** Cleared separation line: two products, one company, no cross-guarantee. */
@@ -31,13 +31,13 @@ export const POLARIS_CARD = {
   name: 'Polaris One',
   href: POLARIS_PATH,
   kicker: 'Featured',
-  lead: 'An invoice verification gate for enterprise accounts payable and finance teams.',
+  lead: 'An AI agentic transaction verification & monitoring firewall for enterprise ERP, CRM, and AP teams.',
   points: [
-    'PASS only when policy checks and a 3-of-3 document screen agree.',
-    'FAIL names the line. ESCALATE routes the invoice to a person.',
-    'Verdicts are advice. Your own rules decide payment.',
+    'Powered by Polaris-VLM (Google Gemma 4 · Apache 2.0) + deterministic policy rules.',
+    'PASS clears execution. FAIL blocks tampering/injections. ESCALATE routes to a human reviewer.',
+    'Self-maintaining API: polaris-sync schema drift checks + human-feedback training flywheel.',
   ],
-  note: 'Connections to procurement, ERP, and payment systems are part of a pilot conversation. Those systems are not named here, and their marks are not shown.',
+  note: 'Works alongside SAP, Salesforce, procurement, and payment agents in Shadow Monitor or Enforce Gate mode.',
 } as const;
 
 export const INVOICE_CARD = {

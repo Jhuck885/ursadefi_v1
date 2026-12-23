@@ -1,6 +1,6 @@
 import { polarisOpenApiSha256 } from './openapi-hash';
 
-export const POLARIS_SCHEMA_VERSION = '2026-12-23.1';
+export const POLARIS_SCHEMA_VERSION = '2026-12-23.2';
 export const POLARIS_OPENAPI_URL = 'https://www.ursadefi.com/polaris-openapi.json';
 export const POLARIS_MCP_URL = 'https://www.ursadefi.com/api/v1/polaris/mcp';
 export const POLARIS_CHANGELOG_URL = 'https://www.ursadefi.com/api/v1/polaris/changelog';
@@ -63,7 +63,7 @@ export const POLARIS_CHANGELOG_RELEASES: PolarisChangelogRelease[] = [
     ],
   },
   {
-    version: POLARIS_SCHEMA_VERSION,
+    version: '2026-12-23.1',
     released_at: '2026-12-23',
     breaking: false,
     summary:
@@ -92,6 +92,39 @@ export const POLARIS_CHANGELOG_RELEASES: PolarisChangelogRelease[] = [
         field: 'event_id',
         migration_hint:
           'Operators call POST /api/v1/polaris/sync/dispatch after each deploy to record the live schema and flush webhook deliveries.',
+      },
+    ],
+  },
+  {
+    version: POLARIS_SCHEMA_VERSION,
+    released_at: '2026-12-23',
+    breaking: false,
+    summary:
+      'Add Polaris-VLM (Gemma 4 Apache 2.0) universal agentic transaction scanning, MCP tools, and hands-off human-escalation resume.',
+    changes: [
+      {
+        path: '/api/v1/polaris/scan',
+        method: 'POST',
+        kind: 'added',
+        field: 'allowed_to_execute',
+        migration_hint:
+          'Call POST /api/v1/polaris/scan (or MCP tool polaris_scan_transaction) for SAP, Salesforce, AP, payment, and browser-agent transactions.',
+      },
+      {
+        path: '/api/v1/polaris/escalations/{caseId}',
+        method: 'GET',
+        kind: 'added',
+        field: 'execution_decision',
+        migration_hint:
+          'Poll GET /api/v1/polaris/escalations/{caseId} (or MCP tool polaris_get_escalation_status) to resume on PROCEED or abort on ABORT after human review.',
+      },
+      {
+        path: '/api/v1/polaris/vlm-health',
+        method: 'GET',
+        kind: 'added',
+        field: 'healthy',
+        migration_hint:
+          'Optional health probe for the Gemma 4 VLM service; verification fails closed to ESCALATE when offline.',
       },
     ],
   },

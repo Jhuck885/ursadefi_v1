@@ -48,8 +48,8 @@ export default function PolarisOnePage() {
         Demo sandbox. Scenarios use sample fixtures. Results shown here are not production verdicts.
       </p>
       <div className="po-frame">
-        <h1>Polaris One checks an invoice against the buyer&apos;s policy before an AI agent pays it.</h1>
-        <p className="po-frame-meta po-mono">Input → Verify → Signed verdict</p>
+        <h1>Polaris One verifies AI agentic transactions and invoices before execution—approving or escalating to a human.</h1>
+        <p className="po-frame-meta po-mono">Polaris-VLM (Gemma 4 · Apache 2.0) → Policy Gate → Signed verdict</p>
       </div>
       <main>
         <PolarisWorkbench />
@@ -94,9 +94,9 @@ export default function PolarisOnePage() {
       <footer className="po-foot">
         <div className="po-foot-row">
           <strong>A product of Ursa Holdings</strong>
-          <p>Sample fixtures for quick testing. Uploaded PDFs run live multi-model verification against the demo policy.</p>
+          <p>Polaris One and Ursa Invoice are separate products from Ursa Holdings. Neither operates, funds, or guarantees the other.</p>
         </div>
-        <p className="po-foot-micro">Verdicts are advice. Your own rules decide payment.</p>
+        <p className="po-foot-micro">Verdicts are advice. Your own rules decide execution.</p>
       </footer>
     </div>
   );
