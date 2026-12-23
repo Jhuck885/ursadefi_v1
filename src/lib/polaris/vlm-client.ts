@@ -233,7 +233,7 @@ export async function callPolarisVlmGuard(args: {
         tenant_id: args.tenantId,
         ...args.req,
       }),
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(50_000),
     });
 
     if (!response.ok) {
@@ -266,7 +266,7 @@ export async function callPolarisVlmGuard(args: {
       license: 'Apache-2.0',
       vote,
       confidence: typeof receipt.confidence === 'number' ? receipt.confidence : 0.9,
-      visual_claim_mismatch: vote === 'FAIL' && reasons.some((r) => r.toLowerCase().includes('mismatch')),
+      visual_claim_mismatch: vote === 'FAIL' && reasons.some((r) => /mismatch|differs/i.test(r)),
       tampering_or_injection_signals: reasons.filter((r) => r.toLowerCase().includes('security alert')),
       anomalies: vote === 'ESCALATE' ? reasons : [],
       human_review_summary: reasons[0] ?? 'Scanned by Polaris-VLM (Gemma 4 Apache 2.0).',
@@ -345,7 +345,7 @@ export async function fetchPolarisVlmHealth(): Promise<{
     };
   }
   try {
-    const res = await fetch(`${baseUrl}/v1/health`, { signal: AbortSignal.timeout(3_000) });
+    const res = await fetch(`${baseUrl}/v1/health`, { signal: AbortSignal.timeout(10_000) });
     if (!res.ok) {
       return {
         configured: true,

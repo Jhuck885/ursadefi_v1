@@ -160,10 +160,11 @@ export async function scanAgentTransaction(args: {
   const mode: EnforcementMode = args.req.mode === 'shadow' ? 'shadow' : 'enforce';
   const rules = POLICY_THRESHOLDS[args.req.domain] ?? POLICY_THRESHOLDS.custom;
 
-  const liveVlm = await callPolarisVlmGuard({ tenantId: args.tenantId, req: args.req });
+  const useLiveVision = hasRealVisualArtifact(args.req.visual_artifacts);
+  const liveVlm = useLiveVision ? await callPolarisVlmGuard({ tenantId: args.tenantId, req: args.req }) : null;
   const vlm =
     liveVlm ??
-    (hasRealVisualArtifact(args.req.visual_artifacts)
+    (useLiveVision
       ? await callGatewayVisionGuard({ req: args.req })
       : sandboxVlmEvaluate(args.req));
 
