@@ -72,7 +72,7 @@ function SheetSignup({ onNavigate }: { onNavigate: () => void }) {
 
 export default function ClientShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  if (pathname === '/products/polaris-one') return <>{children}</>;
+  if (pathname === '/products/polaris-one' || pathname.startsWith('/products/polaris-one/')) return <>{children}</>;
   return <UrsaInvoiceShell>{children}</UrsaInvoiceShell>;
 }
 

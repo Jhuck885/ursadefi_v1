@@ -838,14 +838,14 @@
   display: grid;
   gap: 8px;
 }
-.po-wp-toc a {
+.po-wp-toc nav a {
   color: #cbd5e1;
   text-decoration: none;
   font-size: 12px;
   line-height: 1.4;
   display: block;
 }
-.po-wp-toc a:hover { color: #fb8b1e; }
+.po-wp-toc nav a:hover { color: #fb8b1e; }
 .po-wp-aside-cta {
   display: grid;
   gap: 8px;
