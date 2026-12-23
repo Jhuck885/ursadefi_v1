@@ -38,7 +38,9 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const polarisPage = (await headers()).get('x-polaris-page') === '1';
+  const h = await headers();
+  const polarisPage = h.get('x-polaris-page') === '1';
+  const polarisHost = h.get('x-polaris-host') === '1';
   return (
     <html lang="en" className={`${poppins.variable} dark`} suppressHydrationWarning>
       <head>
@@ -47,7 +49,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         )}
       </head>
       <body className="min-h-screen transition-colors duration-200 text-[var(--text-primary)] font-sans">
-        <ClientShell>{children}</ClientShell>
+        <ClientShell polarisHost={polarisHost}>{children}</ClientShell>
         <VercelInsights />
       </body>
     </html>

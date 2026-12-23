@@ -3,10 +3,15 @@ import { NextResponse, type NextRequest } from 'next/server';
 const POLARIS_HOSTS = new Set(['polarisone.xyz', 'www.polarisone.xyz']);
 
 export function proxy(request: NextRequest) {
-  const host = (request.headers.get('host') ?? '').split(':')[0]?.toLowerCase() ?? '';
+  const rawHost = request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? '';
+  const host = (rawHost.split(',')[0] ?? '').split(':')[0]?.trim().toLowerCase() ?? '';
   const isPolarisHost = POLARIS_HOSTS.has(host);
   const path = request.nextUrl.pathname;
   const requestHeaders = new Headers(request.headers);
+
+  if (isPolarisHost) {
+    requestHeaders.set('x-polaris-host', '1');
+  }
 
   if (path === '/products/polaris-one' || path === '/products/polaris-one/whitepaper' || (isPolarisHost && (path === '/' || path === '/whitepaper' || path === '/blog'))) {
     requestHeaders.set('x-polaris-page', '1');
