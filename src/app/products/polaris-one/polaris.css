@@ -974,6 +974,13 @@
   gap: 20px;
   align-items: start;
 }
+.po-sub-grid > * {
+  min-width: 0;
+}
+.po-sub-main .po-card-head {
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .po-verify-textarea {
   width: 100%;
   margin-top: 8px;
@@ -1012,6 +1019,7 @@
 .po-code {
   margin: 10px 0 0;
   padding: 12px;
+  max-width: 100%;
   background: #07080a;
   border: 1px solid #252935;
   color: #cbd5e1;
@@ -1059,7 +1067,8 @@
 }
 @media (max-width: 767px) {
   .po-top { position: sticky; top: 0; z-index: 5; min-height: 56px; height: auto; padding: 8px 16px; flex-wrap: wrap; gap: 8px; }
-  .po-nav { order: 3; width: 100%; padding-bottom: 2px; }
+  .po-nav { order: 3; width: 100%; flex-wrap: wrap; gap: 4px; padding-bottom: 2px; }
+  .po-nav-link { padding: 4px 7px; font-size: 10px; }
   .po-sub-main { padding: 16px; }
   .po-kv-list > div { grid-template-columns: 1fr; gap: 2px; }
   .po-compare-table thead { display: none; }
