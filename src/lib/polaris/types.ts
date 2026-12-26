@@ -18,7 +18,7 @@ export type InvoiceBody = {
 };
 
 export type ProofCheck = {
-  id: 'vendor_payout' | 'po_math' | 'duplicate' | 'spend_cap' | 'document_integrity';
+  id: 'vendor_payout' | 'po_math' | 'duplicate' | 'spend_cap' | 'loop_guard' | 'document_integrity';
   name: string;
   layer: 'L1' | 'L2';
   status: CheckStatus;

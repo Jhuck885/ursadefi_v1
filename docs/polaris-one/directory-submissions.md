@@ -1,16 +1,22 @@
 # Polaris One directory submission drafts
 
-Draft copy only. Do not submit these listings from this repository change.
+Draft copy ready for Official MCP Registry, Glama, `awesome-a2a`, and enterprise framework listings using `polarisone.xyz`.
 
-Product: Polaris One  
-Publisher: Ursa Holdings  
-Product page: https://www.ursadefi.com/products/polaris-one  
-MCP endpoint: https://www.ursadefi.com/api/v1/polaris/mcp  
-Verify API: https://www.ursadefi.com/api/v1/polaris/verify  
-OpenAPI: https://www.ursadefi.com/polaris-openapi.json  
-Agent card: https://www.ursadefi.com/.well-known/polaris-agent-card.json  
+- Product: Polaris One  
+- Publisher: Polaris One (Ursa Holdings)  
+- Product page: https://polarisone.xyz/  
+- Compare: https://polarisone.xyz/compare  
+- Verify Receipt: https://polarisone.xyz/verify  
+- Whitepaper: https://polarisone.xyz/whitepaper  
+- MCP endpoint: https://polarisone.xyz/api/v1/polaris/mcp  
+- Scan API (Gemma 4 VLM + L1): https://polarisone.xyz/api/v1/polaris/scan  
+- Verify API (AP Invoice 3-of-3): https://polarisone.xyz/api/v1/polaris/verify  
+- Public Receipt Verify API: https://polarisone.xyz/api/v1/polaris/receipts/verify  
+- OpenAPI: https://polarisone.xyz/polaris-openapi.json  
+- Agent card: https://polarisone.xyz/.well-known/polaris-agent-card.json  
+- LLMs index: https://polarisone.xyz/llms.txt  
 
-Polaris One verifies an invoice against a server-bound buyer policy and returns a signed `PASS`, `FAIL`, or `ESCALATE` receipt. `PASS` requires the policy checks and a 3-of-3 document screen to agree. Receipts are single-use. Callers cannot override policy, payout destination, caps, or tenant.
+Polaris One verifies ERP, CRM, AP invoice, and payment transactions against a server-bound buyer policy before an agent moves money, returning an Ed25519-signed `PASS`, `FAIL`, or `ESCALATE` receipt. Callers cannot override policy, payout destination, caps, or tenant.
 
 ## 1. Official MCP Registry
 
@@ -19,14 +25,14 @@ Template `server.json`:
 ```json
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "com.ursadefi/polaris-one",
+  "name": "xyz.polarisone/polaris-one",
   "title": "Polaris One",
-  "description": "Remote MCP server for Polaris One invoice verification. tools/call requires a tenant API key.",
-  "version": "1.0.0",
+  "description": "Multimodal verification & execution guardrail for enterprise AI agents (SAP, Salesforce, AP invoices, and payments) using self-hosted Apache 2.0 Gemma 4 VLM, L1 policy caps, human escalation resume, and Ed25519 receipts.",
+  "version": "1.1.0",
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://www.ursadefi.com/api/v1/polaris/mcp"
+      "url": "https://polarisone.xyz/api/v1/polaris/mcp"
     }
   ]
 }
@@ -36,55 +42,38 @@ Template `server.json`:
 
 - Name: Polaris One
 - Transport: Streamable HTTP
-- URL: https://www.ursadefi.com/api/v1/polaris/mcp
-- Auth: Bearer tenant API key for `tools/call`
-- Tools: `polaris_verify_invoice`, `polaris_consume_receipt`, `polaris_get_policy_summary`
+- URL: `https://polarisone.xyz/api/v1/polaris/mcp`
+- Auth: Bearer API key (`polaris_demo_sandbox` works for zero-signup sandbox tests)
+- Tools: `polaris_verify_invoice`, `polaris_scan_transaction`, `polaris_get_escalation_status`, `polaris_consume_receipt`, `polaris_get_policy_summary`
 
 ## 3. TensorBlock MCP Index
 
 - Name: Polaris One
-- Category: accounts payable / invoice verification
-- Endpoint: https://www.ursadefi.com/api/v1/polaris/mcp
-- Docs: https://www.ursadefi.com/polaris-openapi.json
+- Category: enterprise finance / agentic transaction guardrail
+- Endpoint: `https://polarisone.xyz/api/v1/polaris/mcp`
+- Docs: `https://polarisone.xyz/llms.txt`
 
 ## 4. ToolSDK MCP Registry
 
-- Server name: polaris-one
+- Server name: `polaris-one`
 - Type: remote
-- URL: https://www.ursadefi.com/api/v1/polaris/mcp
+- URL: `https://polarisone.xyz/api/v1/polaris/mcp`
 - Protocol: JSON-RPC 2.0 over Streamable HTTP
 
 ## 5. awesome-a2a
 
-```
-- [Polaris One](https://www.ursadefi.com/products/polaris-one) - Invoice verification agent. Agent card: https://www.ursadefi.com/.well-known/polaris-agent-card.json
-```
-
-## 6. awesome-remote-mcp-servers
-
-```
-- [Polaris One](https://www.ursadefi.com/api/v1/polaris/mcp) - Remote MCP server for invoice verification against a server-bound buyer policy.
+```markdown
+- [Polaris One](https://polarisone.xyz/) - Multimodal verification & payment guardrail for SAP, Salesforce, AP invoices, and payment rails (Gemma 4 VLM + L1 + Ed25519 receipts). Agent card: https://polarisone.xyz/.well-known/polaris-agent-card.json
 ```
 
-## 7. awesome-mcp-servers
+## 6. awesome-remote-mcp-servers & awesome-mcp-servers
 
+```markdown
+- [Polaris One](https://polarisone.xyz/) - Remote MCP & VLM execution guardrail for enterprise AI agents (`PASS` / `FAIL` / `ESCALATE` with Ed25519 receipts). Endpoint: https://polarisone.xyz/api/v1/polaris/mcp
 ```
-- [Polaris One](https://www.ursadefi.com/products/polaris-one) - Invoice verification MCP server. Endpoint: https://www.ursadefi.com/api/v1/polaris/mcp
-```
 
-## 8. LangChain integrations
+## 7. LangChain / CrewAI / OpenAI Agents Integration Snippet
 
-Draft integration notes:
-
-- Tool source: MCP server at `https://www.ursadefi.com/api/v1/polaris/mcp`
-- Auth: HTTP Bearer tenant API key
-- Tools: verify invoice, consume PASS receipt, read policy summary
-- Inputs: `policy_id` plus base64 document bytes. Do not pass policy overrides or document URLs.
-
-## 9. Gold-402
-
-- Name: Polaris One
-- Type: remote MCP / HTTP verification API
-- URL: https://www.ursadefi.com/api/v1/polaris/mcp
-- Agent card: https://www.ursadefi.com/.well-known/polaris-agent-card.json
-- Notes: `tools/list` is public. `tools/call` requires a tenant API key. Demo MCP verification is limited to built-in sample fixtures.
+- Get scoped sandbox credentials without signup: `GET https://polarisone.xyz/api/v1/polaris/sandbox`
+- Scan ERP/CRM/payment actions via `POST https://polarisone.xyz/api/v1/polaris/scan` (or MCP tool `polaris_scan_transaction`) before payout execution.
+- Verify any returned Ed25519 receipt without auth: `POST https://polarisone.xyz/api/v1/polaris/receipts/verify`.

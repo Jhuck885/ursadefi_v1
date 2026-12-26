@@ -7,6 +7,7 @@ import { GET as getEscalations } from '@/app/api/v1/polaris/escalations/route';
 import { POST as resolveEscalation } from '@/app/api/v1/polaris/escalations/[caseId]/resolve/route';
 import { POST as postScan } from '@/app/api/v1/polaris/scan/route';
 import { GET as getVlmHealth } from '@/app/api/v1/polaris/vlm-health/route';
+import { resetAgentScanGuardsForTest } from './agent-scan';
 import { POLARIS_SCHEMA_VERSION } from './changelog';
 import { DEMO_POLICY_ID, DEMO_SANDBOX_KEY } from './demo-public';
 import { resetMemoryEscalationsForTest } from './escalations';
@@ -14,6 +15,7 @@ import { resetPolarisDemo } from './runtime';
 
 beforeEach(() => {
   resetMemoryEscalationsForTest();
+  resetAgentScanGuardsForTest();
   resetPolarisDemo({ seedVelocity: true });
 });
 
@@ -153,5 +155,82 @@ describe('Polaris VLM universal scan & human escalation API', () => {
     const body = (await res.json()) as { model_id: string; license: string };
     expect(body.model_id).toContain('gemma-4');
     expect(body.license).toBe('Apache-2.0');
+  });
+
+  it('blocks duplicate salted invoice fingerprints and triggers sub-agent loop circuit breaker', async () => {
+    const basePayload = {
+      policy_id: DEMO_POLICY_ID,
+      domain: 'erp_sap',
+      source_system: 'SAP S/4HANA',
+      agent_id: 'sap-joule-01',
+      action_type: 'approve_invoice',
+      counterparty: 'Northstar Logistics LLC',
+      destination: 'ACH-021000021-4821',
+      amount_minor: 42_800,
+      currency: 'USD',
+      claim_summary: 'Approve invoice INV-DUP-77',
+      scenario_id: 'sap_clean_po',
+    };
+
+    const first = await postScan(
+      new Request('http://localhost/api/v1/polaris/scan', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${DEMO_SANDBOX_KEY}`,
+          'Content-Type': 'application/json',
+          'X-Polaris-Demo-Session': 'sess_dup_loop',
+        },
+        body: JSON.stringify({
+          ...basePayload,
+          idempotency_key: 'dup_k_1',
+          tool_payload: { invoice_id: 'INV-DUP-77', run_id: 'run_dup_check' },
+        }),
+      }),
+    );
+    expect(first.status).toBe(200);
+    expect((await first.json()).receipt.verdict).toBe('PASS');
+
+    const replay = await postScan(
+      new Request('http://localhost/api/v1/polaris/scan', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${DEMO_SANDBOX_KEY}`,
+          'Content-Type': 'application/json',
+          'X-Polaris-Demo-Session': 'sess_dup_loop',
+        },
+        body: JSON.stringify({
+          ...basePayload,
+          idempotency_key: 'dup_k_2',
+          tool_payload: { invoice_id: 'INV-DUP-77', run_id: 'run_dup_check' },
+        }),
+      }),
+    );
+    expect(replay.status).toBe(200);
+    const replayBody = (await replay.json()) as { receipt: { verdict: string; reasons: string[] } };
+    expect(replayBody.receipt.verdict).toBe('FAIL');
+    expect(replayBody.receipt.reasons.join(' ')).toContain('Duplicate salted invoice fingerprint');
+
+    let ninthVerdict = '';
+    for (let i = 0; i < 9; i += 1) {
+      const res = await postScan(
+        new Request('http://localhost/api/v1/polaris/scan', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${DEMO_SANDBOX_KEY}`,
+            'Content-Type': 'application/json',
+            'X-Polaris-Demo-Session': 'sess_loop_test',
+          },
+          body: JSON.stringify({
+            ...basePayload,
+            amount_minor: 10_000 + i,
+            idempotency_key: `loop_k_${i}`,
+            tool_payload: { invoice_id: `INV-LOOP-${i}`, run_id: 'run_burst_1' },
+          }),
+        }),
+      );
+      const data = (await res.json()) as { receipt: { verdict: string } };
+      if (i === 8) ninthVerdict = data.receipt.verdict;
+    }
+    expect(ninthVerdict).toBe('ESCALATE');
   });
 });

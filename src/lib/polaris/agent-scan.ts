@@ -1,4 +1,4 @@
-import { randomBytes } from 'crypto';
+import { createHmac, randomBytes } from 'crypto';
 import { AGENT_SCENARIOS, type AgentDomain, type AgentScenarioId, type EnforcementMode } from './agent-scenarios';
 import { DEMO_TENANT_ID, TTL_SECONDS } from './demo-public';
 import { createEscalationCase, newEscalationId, type EscalationRecord } from './escalations';
@@ -50,6 +50,48 @@ const POLICY_THRESHOLDS: Record<AgentDomain, { autoApproveMinor: number; escalat
     allowedActions: ['execute_action'],
   },
 };
+
+const LOOP_WINDOW_MS = 60_000;
+const AGENT_LOOP_BURSTS = new Map<string, number[]>();
+const SALTED_AGENT_FINGERPRINTS = new Map<string, string>();
+
+function normalizeToken(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function recordLoopBurst(scope: string, runKey: string, nowMs: number): number {
+  const bucket = `${scope}:${runKey}`;
+  const cutoff = nowMs - LOOP_WINDOW_MS;
+  const recent = (AGENT_LOOP_BURSTS.get(bucket) ?? []).filter((ts) => ts >= cutoff);
+  recent.push(nowMs);
+  AGENT_LOOP_BURSTS.set(bucket, recent);
+  return recent.length;
+}
+
+function computeSaltedFingerprint(args: {
+  tenantId: string;
+  req: AgentScanRequest;
+  invoiceRef: string;
+}): string {
+  const salt =
+    (process.env.POLARIS_FINGERPRINT_SALT || '').trim() ||
+    (process.env.POLARIS_SIGNING_SEED || '').trim() ||
+    'polaris-agent-fingerprint-salt-v1';
+  const payload = [
+    normalizeToken(args.tenantId || DEMO_TENANT_ID),
+    normalizeToken(args.req.counterparty),
+    normalizeToken(args.req.destination),
+    String(args.req.amount_minor),
+    args.req.currency.trim().toUpperCase(),
+    normalizeToken(args.invoiceRef),
+  ].join('|');
+  return createHmac('sha256', salt).update(payload, 'utf8').digest('hex');
+}
+
+export function resetAgentScanGuardsForTest(): void {
+  AGENT_LOOP_BURSTS.clear();
+  SALTED_AGENT_FINGERPRINTS.clear();
+}
 
 function sandboxVlmEvaluate(req: AgentScanRequest): VlmClientVerdict {
   const started = performance.now();
@@ -168,6 +210,22 @@ export async function scanAgentTransaction(args: {
       ? await callGatewayVisionGuard({ req: args.req })
       : sandboxVlmEvaluate(args.req));
 
+  const nowMs = args.runtime.now();
+  const payload = args.req.tool_payload ?? {};
+  const invoiceRef = String(payload.invoice_id ?? payload.invoice_number ?? '').trim();
+  const shouldCheckDuplicate =
+    args.tenantId !== DEMO_TENANT_ID || Boolean(payload.enforce_duplicate_check || invoiceRef);
+  const fpScope = `${args.storeScope || args.tenantId}`;
+  const fingerprintHmac = shouldCheckDuplicate
+    ? computeSaltedFingerprint({ tenantId: fpScope, req: args.req, invoiceRef })
+    : null;
+  const priorReceiptId = fingerprintHmac ? SALTED_AGENT_FINGERPRINTS.get(`${fpScope}:${fingerprintHmac}`) ?? null : null;
+
+  const runKey = String(payload.run_id ?? args.req.agent_id);
+  const loopBurstCount = recordLoopBurst(fpScope, runKey, nowMs);
+  const loopCap = args.tenantId !== DEMO_TENANT_ID || Boolean(payload.run_id) ? 8 : 60;
+  const loopTripped = loopBurstCount > loopCap;
+
   const actionAllowed = rules.allowedActions.includes(args.req.action_type);
   const overCap = args.req.amount_minor > rules.autoApproveMinor || args.req.amount_minor > rules.escalateAboveMinor;
 
@@ -181,6 +239,26 @@ export async function scanAgentTransaction(args: {
         `${args.req.source_system ?? args.req.domain} · action=${args.req.action_type}`,
         `Destination=${args.req.destination}`,
       ],
+    },
+    {
+      id: 'duplicate',
+      name: 'Salted Duplicate Fingerprint',
+      layer: 'L1',
+      status: priorReceiptId ? 'FAIL' : 'PASS',
+      evidence: [
+        priorReceiptId
+          ? `Salted HMAC matched prior receipt ${priorReceiptId} (replay blocked)`
+          : fingerprintHmac
+            ? `Salted HMAC-SHA256 clear (${fingerprintHmac.slice(0, 12)}…)`
+            : 'Pass tool_payload.invoice_id or enforce_duplicate_check to enable replay lock in sandbox',
+      ],
+    },
+    {
+      id: 'loop_guard',
+      name: 'Sub-Agent Loop Circuit Breaker',
+      layer: 'L1',
+      status: loopTripped ? 'FLAG' : 'PASS',
+      evidence: [`Run=${runKey} · ${loopBurstCount}/${loopCap} calls in 60s window`],
     },
     {
       id: 'spend_cap',
@@ -205,26 +283,38 @@ export async function scanAgentTransaction(args: {
 
   let verdict: Verdict = 'PASS';
   let reasons = ['VLM visual scan and deterministic policy checks passed.'];
-  if (!actionAllowed || vlm.vote === 'FAIL' || vlm.tampering_or_injection_signals.length > 0 || vlm.visual_claim_mismatch) {
+  if (
+    priorReceiptId ||
+    !actionAllowed ||
+    vlm.vote === 'FAIL' ||
+    vlm.tampering_or_injection_signals.length > 0 ||
+    vlm.visual_claim_mismatch
+  ) {
     verdict = 'FAIL';
     reasons = [
-      vlm.tampering_or_injection_signals[0] ?? vlm.human_review_summary,
+      priorReceiptId ? `Duplicate salted invoice fingerprint matched prior receipt ${priorReceiptId}.` : '',
+      vlm.tampering_or_injection_signals[0] ?? (priorReceiptId ? '' : vlm.human_review_summary),
       !actionAllowed ? `Action ${args.req.action_type} is not permitted.` : '',
     ].filter(Boolean);
-  } else if (vlm.vote === 'ESCALATE' || overCap || vlm.confidence < 0.85) {
+  } else if (loopTripped || vlm.vote === 'ESCALATE' || overCap || vlm.confidence < 0.85) {
     verdict = 'ESCALATE';
     reasons = [
-      overCap
-        ? `Amount ${formatMoney(args.req.amount_minor, args.req.currency)} exceeds autonomous approval cap; routed to human reviewer.`
-        : vlm.human_review_summary,
+      loopTripped
+        ? `Sub-agent loop circuit breaker triggered (${loopBurstCount}/${loopCap} calls in 60s); human review required.`
+        : overCap
+          ? `Amount ${formatMoney(args.req.amount_minor, args.req.currency)} exceeds autonomous approval cap; routed to human reviewer.`
+          : vlm.human_review_summary,
     ];
   }
 
-  const nowMs = args.runtime.now();
   const jti = `jti_${randomBytes(12).toString('hex')}`;
+  const verdictId = `vrd_${randomBytes(12).toString('hex')}`;
+  if (fingerprintHmac && verdict === 'PASS' && !priorReceiptId) {
+    SALTED_AGENT_FINGERPRINTS.set(`${fpScope}:${fingerprintHmac}`, verdictId);
+  }
   const rawReceipt: Receipt = {
     verdict,
-    verdict_id: `vrd_${randomBytes(12).toString('hex')}`,
+    verdict_id: verdictId,
     policy_id: args.req.policy_id,
     policy_hash: `sha256:${sha256Hex(JSON.stringify(rules))}`,
     invoice_hash: vlm.evidence_sha256,
