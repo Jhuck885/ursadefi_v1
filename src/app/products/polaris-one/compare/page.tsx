@@ -134,10 +134,17 @@ export default async function PolarisComparePage() {
               <span className="po-tag">SHA-256 Sealed</span>
             </div>
             <p className="po-help" style={{ marginTop: 8 }}>
-              <strong style={{ color: '#ffffff' }}>Gemma 4 E4B QLoRA (<span className="po-mono">polaris-eval-v1</span> synthetic adversarial holdout):</strong>{' '}
+              <strong style={{ color: '#ffffff' }}>1. Synthetic Adversarial Holdout (<span className="po-mono">polaris-eval-v1</span>):</strong>{' '}
               <span className="po-mono">40 / 40</span> exact vote matches, <span className="po-mono">0</span> false approvals,{' '}
-              <span className="po-mono">0</span> false negatives, <span className="po-mono">1.0</span> escalation recall, median latency{' '}
-              <span className="po-mono">13.87 s</span> on serverless NVIDIA L4/A10G (<span className="po-mono">p95: 16.16 s</span>). External real-invoice blind evaluation is next on the roadmap.
+              <span className="po-mono">1.0</span> escalation recall, median latency <span className="po-mono">14.06 s</span>{' '}
+              (<span className="po-mono">p95: 17.42 s</span>) on serverless NVIDIA L4/A10G.
+            </p>
+            <p className="po-help" style={{ marginTop: 8 }}>
+              <strong style={{ color: '#ffffff' }}>2. Uncontaminated External Blind Invoices (<span className="po-mono">polaris-blind-external-invoice-v1</span>):</strong>{' '}
+              <span className="po-mono">24</span> unseen <span className="po-mono">katanaml</span> test invoices:{' '}
+              <span className="po-mono">8 / 8</span> clean specificity, <span className="po-mono">8 / 8</span> visual prompt-injection catch,{' '}
+              <span className="po-mono">5 / 8</span> spoofed claim catch (<span className="po-mono">21 / 24</span> exact guard matches;{' '}
+              <span className="po-mono">report_sha256: a2cbd853…</span>).
             </p>
             <div className="po-hero-ctas">
               <Link className="po-cta-primary" href={links.home}>
