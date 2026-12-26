@@ -195,9 +195,12 @@ export default function ReceiptVerifierClient() {
         ) : (
           <div style={{ marginTop: 14 }}>
             <p className="po-help">
-              Every Polaris One verdict returns a canonical JSON payload signed over 22 immutable fields (`verdict`,
-              `amount_minor`, `currency`, `payout_destination`, `policy_hash`, `invoice_hash`, `jti`, `expires_at`, and
-              more). Click <strong>Load Live Signed Receipt</strong> to verify one live, then click{' '}
+              Every Polaris One verdict returns a canonical JSON payload signed over 22 immutable fields (
+              <span className="po-mono">verdict</span>, <span className="po-mono">amount_minor</span>,{' '}
+              <span className="po-mono">currency</span>, <span className="po-mono">payout_destination</span>,{' '}
+              <span className="po-mono">policy_hash</span>, <span className="po-mono">invoice_hash</span>,{' '}
+              <span className="po-mono">jti</span>, <span className="po-mono">expires_at</span>). Click{' '}
+              <strong>Load Live Signed Receipt</strong> to verify one live, then click{' '}
               <strong>Tamper Amount</strong> to confirm any mutation fails immediately.
             </p>
             <p className="po-micro po-amber" style={{ marginTop: 14 }}>CLI / API VERIFICATION</p>

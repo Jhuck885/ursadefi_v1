@@ -9,6 +9,18 @@ export const metadata: Metadata = {
   title: { absolute: 'Verify Ed25519 Receipt | Polaris One' },
   description:
     'Public zero-auth cryptographic verifier for Polaris One Ed25519 receipts across SAP, Salesforce, AP invoice, and payment rail gates.',
+  applicationName: 'Polaris One',
+  openGraph: {
+    type: 'website',
+    siteName: 'Polaris One',
+    title: 'Verify Ed25519 Receipt | Polaris One',
+    description: 'Public zero-auth cryptographic verifier for Polaris One Ed25519 receipts.',
+  },
+  twitter: {
+    card: 'summary',
+    title: 'Verify Ed25519 Receipt | Polaris One',
+    description: 'Public zero-auth cryptographic verifier for Polaris One Ed25519 receipts.',
+  },
 };
 
 export default async function PolarisVerifyPage() {

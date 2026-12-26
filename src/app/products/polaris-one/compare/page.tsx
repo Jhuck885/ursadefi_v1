@@ -10,6 +10,18 @@ export const metadata: Metadata = {
   title: { absolute: 'Compare AI Agent Guardrails | Polaris One' },
   description:
     'Architectural comparison of Polaris One (Apache 2.0 Gemma 4 VLM, 3-of-3 consensus, human escalation flywheel, split-plane KMS) vs text-only agent payment guards.',
+  applicationName: 'Polaris One',
+  openGraph: {
+    type: 'website',
+    siteName: 'Polaris One',
+    title: 'Compare AI Agent Guardrails | Polaris One',
+    description: 'Multimodal visual & policy guardrails vs text-only AI agent evaluators.',
+  },
+  twitter: {
+    card: 'summary',
+    title: 'Compare AI Agent Guardrails | Polaris One',
+    description: 'Multimodal visual & policy guardrails vs text-only AI agent evaluators.',
+  },
 };
 
 const COMPARISON_ROWS = [
@@ -122,10 +134,10 @@ export default async function PolarisComparePage() {
               <span className="po-tag">SHA-256 Sealed</span>
             </div>
             <p className="po-help" style={{ marginTop: 8 }}>
-              <strong style={{ color: '#ffffff' }}>Gemma 4 E4B QLoRA (`polaris-eval-v1` synthetic adversarial holdout):</strong>{' '}
+              <strong style={{ color: '#ffffff' }}>Gemma 4 E4B QLoRA (<span className="po-mono">polaris-eval-v1</span> synthetic adversarial holdout):</strong>{' '}
               <span className="po-mono">40 / 40</span> exact vote matches, <span className="po-mono">0</span> false approvals,{' '}
               <span className="po-mono">0</span> false negatives, <span className="po-mono">1.0</span> escalation recall, median latency{' '}
-              <span className="po-mono">13.87 s</span> on serverless NVIDIA L4/A10G (`p95: 16.16 s`). External real-invoice blind evaluation is next on the roadmap.
+              <span className="po-mono">13.87 s</span> on serverless NVIDIA L4/A10G (<span className="po-mono">p95: 16.16 s</span>). External real-invoice blind evaluation is next on the roadmap.
             </p>
             <div className="po-hero-ctas">
               <Link className="po-cta-primary" href={links.home}>
