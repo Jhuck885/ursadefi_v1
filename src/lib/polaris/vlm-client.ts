@@ -345,7 +345,7 @@ export async function fetchPolarisVlmHealth(): Promise<{
     };
   }
   try {
-    const res = await fetch(`${baseUrl}/v1/health`, { signal: AbortSignal.timeout(10_000) });
+    const res = await fetch(`${baseUrl}/v1/health`, { signal: AbortSignal.timeout(45_000) });
     if (!res.ok) {
       return {
         configured: true,

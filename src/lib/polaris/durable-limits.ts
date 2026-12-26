@@ -41,10 +41,23 @@ function memoryConsume(bucket: string, max: number, windowMs: number, now: numbe
   return { ok: true };
 }
 
+async function rpcWithRetry(
+  client: NonNullable<ReturnType<typeof polarisAdminClient>>,
+  fn: string,
+  args: Record<string, unknown>,
+): Promise<{ data: unknown; error: unknown }> {
+  let result = await client.rpc(fn, args);
+  if (result.error && allowMemoryFallback() === false) {
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    result = await client.rpc(fn, args);
+  }
+  return result;
+}
+
 async function postgresConsume(bucket: string, max: number, windowMs: number): Promise<LimitResult | null> {
   const client = polarisAdminClient();
   if (!client) return allowMemoryFallback() ? null : failClosed();
-  const { data, error } = await client.rpc('polaris_consume_rate_limit', {
+  const { data, error } = await rpcWithRetry(client, 'polaris_consume_rate_limit', {
     p_bucket: bucket,
     p_max: max,
     p_window_seconds: Math.ceil(windowMs / 1000),
@@ -119,7 +132,7 @@ export async function consumeDemoAiDailyCap(now = Date.now()): Promise<LimitResu
   if (!client) {
     if (!allowMemoryFallback()) return failClosed();
   } else {
-    const { data, error } = await client.rpc('polaris_consume_demo_ai_daily', { p_max: DEMO_AI_DAILY_CAP });
+    const { data, error } = await rpcWithRetry(client, 'polaris_consume_demo_ai_daily', { p_max: DEMO_AI_DAILY_CAP });
     if (error || !data || typeof data !== 'object') return failClosed();
     const row = data as { ok?: boolean; retry_after_sec?: number };
     if (row.ok) return { ok: true };

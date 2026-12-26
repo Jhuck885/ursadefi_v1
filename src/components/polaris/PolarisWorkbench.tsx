@@ -435,6 +435,10 @@ export default function PolarisWorkbench() {
     return () => window.removeEventListener('keydown', onKey);
   }, [run]);
 
+  useEffect(() => {
+    void fetch('/api/v1/polaris/vlm-health').catch(() => null);
+  }, []);
+
   const onScenarioKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const ids = SCENARIOS.map((item) => item.id);
     const index = Math.max(0, ids.indexOf(selected ?? 'clean'));
@@ -499,7 +503,7 @@ export default function PolarisWorkbench() {
           className="po-mode-tab"
           onClick={() => setWorkbenchMode('agentic')}
         >
-          Agentic Guard · Planned Roadmap Preview (Gemma 4 VLM)
+          Agentic Guard · Live Gemma 4 VLM
         </button>
       </div>
       {workbenchMode === 'agentic' ? (

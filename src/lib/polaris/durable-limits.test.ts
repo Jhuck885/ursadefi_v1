@@ -86,4 +86,18 @@ describe('durable rate limits', () => {
     admin.client = null;
     await expect(consumeTenantVerifyLimit('ten_acme')).resolves.toEqual({ ok: true });
   });
+
+  it('retries once on transient Supabase RPC errors in production and succeeds on recovery', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    let calls = 0;
+    admin.client = {
+      rpc: async () => {
+        calls += 1;
+        if (calls === 1) return { data: null, error: { message: 'transient timeout' } };
+        return { data: { ok: true }, error: null };
+      },
+    };
+    await expect(consumeDemoPdfAiLimit('203.0.113.12')).resolves.toEqual({ ok: true });
+    expect(calls).toBe(2);
+  });
 });

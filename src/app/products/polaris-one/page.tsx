@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import PilotRequestForm from '@/components/polaris/PilotRequestForm';
+import PolarisHeader from '@/components/polaris/PolarisHeader';
 import PolarisWorkbench from '@/components/polaris/PolarisWorkbench';
-import { POLARIS_SCHEMA_VERSION } from '@/lib/polaris/changelog';
+import { polarisLinks } from '@/lib/polaris/routes';
 import { PILOT, POLARIS_META, POLARIS_PATH, polarisLdJson } from '@/lib/products';
 
 export const dynamic = 'force-dynamic';
@@ -42,32 +44,21 @@ const TRUST_PILLARS = [
     body: 'Every verdict returns a 22-field Ed25519-signed receipt (600 s TTL, single-use jti) verifiable offline via GET /api/v1/polaris/keys/{keyId}.',
   },
   {
-    kicker: '04 · CUSTOM VLM (PLANNED ROADMAP)',
-    title: 'Gemma 4 · Apache 2.0 (Unsealed)',
-    body: 'Planned expansion for self-hosted Gemma 4 VLM scanning across SAP, Salesforce, and browser-agent screenshots with human escalation.',
+    kicker: '04 · CUSTOM VLM (LIVE · GEMMA 4)',
+    title: 'Gemma 4 E4B QLoRA · Apache 2.0',
+    body: 'Self-hosted Apache 2.0 Gemma 4 VLM scanning SAP, Salesforce, and payment screenshots with human escalation (40/40 synthetic holdout; external blind set pending).',
   },
 ] as const;
 
-export default function PolarisOnePage() {
+export default async function PolarisOnePage() {
+  const h = await headers();
+  const polarisHost = h.get('x-polaris-host') === '1';
+  const links = polarisLinks(polarisHost);
+
   return (
     <div className="po-root">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: polarisLdJson() }} />
-      <header className="po-top">
-        <a className="po-brand" href="/products/polaris-one" aria-label="Polaris One">
-          <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-            <rect width="24" height="24" fill="#fb8b1e" />
-            <path d="M12 3.5 14.2 9.2H20.2L15.4 12.7 17.2 18.6 12 15.2 6.8 18.6 8.6 12.7 3.8 9.2H9.8Z" fill="#000000" />
-          </svg>
-          <span className="po-word">POLARIS ONE</span>
-        </a>
-        <div className="po-pills">
-          <span className="po-pill-status">
-            <span className="po-dot" aria-hidden="true" />
-            Verification API · v1 · Schema {POLARIS_SCHEMA_VERSION}
-          </span>
-          <span className="po-pill-demo">Demo sandbox</span>
-        </div>
-      </header>
+      <PolarisHeader polarisHost={polarisHost} active="terminal" />
       <p className="po-strip" role="note">
         Demo sandbox. Scenarios use sample fixtures. Results shown here are not production verdicts.
       </p>
@@ -88,8 +79,14 @@ export default function PolarisOnePage() {
               <a className="po-cta-secondary" href="#pilot-request">
                 {PILOT.label}
               </a>
-              <a className="po-cta-secondary" href="/products/polaris-one/whitepaper">
+              <a className="po-cta-secondary" href={links.whitepaper}>
                 Whitepaper &amp; Blog
+              </a>
+              <a className="po-cta-secondary" href={links.verify}>
+                Verify Receipt
+              </a>
+              <a className="po-cta-link" href={links.compare}>
+                Compare
               </a>
               <a className="po-cta-link" href="/polaris-openapi.json">
                 OpenAPI / MCP Spec
@@ -148,7 +145,7 @@ export default function PolarisOnePage() {
             <div className="po-hero-ctas">
               <a
                 className="po-cta-secondary"
-                href="/products/polaris-one/whitepaper#4-polaris-sync-keeping-a-polaris-one-integration-current"
+                href={links.syncDoc}
               >
                 polaris-sync Architecture (Whitepaper §4) →
               </a>
@@ -176,10 +173,10 @@ export default function PolarisOnePage() {
 
       <footer className="po-foot">
         <div className="po-foot-row">
-          <strong>A product of Ursa Holdings</strong>
-          <p>Polaris One and Ursa Invoice are separate products from Ursa Holdings. Neither operates, funds, or guarantees the other.</p>
+          <strong>Polaris One · A product of Ursa Holdings</strong>
+          <p>Autonomous execution governance &amp; cryptographic receipt verification.</p>
         </div>
-        <p className="po-foot-micro">Verdicts are advice. Your own rules decide payment.</p>
+        <p className="po-foot-micro">Verdicts are advice. Your own rules decide payment. Agent Card: /.well-known/polaris-agent-card.json</p>
       </footer>
     </div>
   );

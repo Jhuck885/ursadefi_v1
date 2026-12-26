@@ -2,6 +2,20 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 const POLARIS_HOSTS = new Set(['polarisone.xyz', 'www.polarisone.xyz']);
 
+const POLARIS_PAGE_REWRITES: Record<string, string> = {
+  '/': '/products/polaris-one',
+  '/whitepaper': '/products/polaris-one/whitepaper',
+  '/blog': '/products/polaris-one/whitepaper',
+  '/verify': '/products/polaris-one/verify',
+  '/compare': '/products/polaris-one/compare',
+};
+
+const POLARIS_DISCOVERY_REWRITES: Record<string, string> = {
+  '/.well-known/polaris-agent-card.json': '/api/v1/polaris/agent-card',
+  '/llms.txt': '/api/v1/polaris/llms',
+  '/llms-full.txt': '/api/v1/polaris/llms?full=1',
+};
+
 export function proxy(request: NextRequest) {
   const rawHost = request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? '';
   const host = (rawHost.split(',')[0] ?? '').split(':')[0]?.trim().toLowerCase() ?? '';
@@ -13,19 +27,30 @@ export function proxy(request: NextRequest) {
     requestHeaders.set('x-polaris-host', '1');
   }
 
-  if (path === '/products/polaris-one' || path === '/products/polaris-one/whitepaper' || (isPolarisHost && (path === '/' || path === '/whitepaper' || path === '/blog'))) {
+  const isPolarisProductPath =
+    path === '/products/polaris-one' ||
+    path === '/products/polaris-one/whitepaper' ||
+    path === '/products/polaris-one/verify' ||
+    path === '/products/polaris-one/compare';
+
+  if (isPolarisProductPath || (isPolarisHost && path in POLARIS_PAGE_REWRITES)) {
     requestHeaders.set('x-polaris-page', '1');
   }
 
-  if (isPolarisHost && path === '/') {
+  if (isPolarisHost && path in POLARIS_PAGE_REWRITES) {
     const rewriteUrl = request.nextUrl.clone();
-    rewriteUrl.pathname = '/products/polaris-one';
+    rewriteUrl.pathname = POLARIS_PAGE_REWRITES[path];
     return NextResponse.rewrite(rewriteUrl, { request: { headers: requestHeaders } });
   }
 
-  if (isPolarisHost && (path === '/whitepaper' || path === '/blog')) {
+  if (isPolarisHost && path in POLARIS_DISCOVERY_REWRITES) {
+    const target = POLARIS_DISCOVERY_REWRITES[path];
+    const [targetPath, query] = target.split('?');
     const rewriteUrl = request.nextUrl.clone();
-    rewriteUrl.pathname = '/products/polaris-one/whitepaper';
+    rewriteUrl.pathname = targetPath;
+    if (query) {
+      rewriteUrl.search = `?${query}`;
+    }
     return NextResponse.rewrite(rewriteUrl, { request: { headers: requestHeaders } });
   }
 
@@ -33,5 +58,18 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/', '/whitepaper', '/blog', '/products/polaris-one', '/products/polaris-one/whitepaper'],
+  matcher: [
+    '/',
+    '/whitepaper',
+    '/blog',
+    '/verify',
+    '/compare',
+    '/llms.txt',
+    '/llms-full.txt',
+    '/.well-known/polaris-agent-card.json',
+    '/products/polaris-one',
+    '/products/polaris-one/whitepaper',
+    '/products/polaris-one/verify',
+    '/products/polaris-one/compare',
+  ],
 };

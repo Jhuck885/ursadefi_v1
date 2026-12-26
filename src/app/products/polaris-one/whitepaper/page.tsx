@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import Link from 'next/link';
 import Markdown from '@/components/blog/Markdown';
+import PolarisHeader from '@/components/polaris/PolarisHeader';
 import { POLARIS_SCHEMA_VERSION } from '@/lib/polaris/changelog';
+import { polarisLinks } from '@/lib/polaris/routes';
 import { getPolarisWhitepaper, POLARIS_WHITEPAPER_PATH } from '@/lib/polaris/whitepaper';
 
 export const dynamic = 'force-dynamic';
@@ -27,29 +30,19 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function PolarisWhitepaperPage() {
+export default async function PolarisWhitepaperPage() {
+  const h = await headers();
+  const polarisHost = h.get('x-polaris-host') === '1';
+  const links = polarisLinks(polarisHost);
   const paper = getPolarisWhitepaper();
 
   return (
     <div className="po-root">
-      <header className="po-top">
-        <Link className="po-brand" href="/products/polaris-one" aria-label="Polaris One">
-          <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-            <rect width="24" height="24" fill="#fb8b1e" />
-            <path d="M12 3.5 14.2 9.2H20.2L15.4 12.7 17.2 18.6 12 15.2 6.8 18.6 8.6 12.7 3.8 9.2H9.8Z" fill="#000000" />
-          </svg>
-          <span className="po-word">POLARIS ONE</span>
-        </Link>
-        <div className="po-pills">
-          <span className="po-pill-status">
-            <span className="po-dot" aria-hidden="true" />
-            WHITEPAPER &amp; BLOG · SCHEMA {POLARIS_SCHEMA_VERSION}
-          </span>
-          <Link className="po-pill-demo po-pill-link" href="/products/polaris-one">
-            LIVE TERMINAL
-          </Link>
-        </div>
-      </header>
+      <PolarisHeader
+        polarisHost={polarisHost}
+        active="whitepaper"
+        statusLabel={`WHITEPAPER & BLOG · SCHEMA ${POLARIS_SCHEMA_VERSION}`}
+      />
 
       <p className="po-strip" role="note">
         RESEARCH &amp; ARCHITECTURE BRIEF · REV 2 · THREE SEPARATE LAYERS: URSA INVOICE · POLARIS ONE · POLARIS-SYNC
@@ -68,10 +61,13 @@ export default function PolarisWhitepaperPage() {
             </ul>
           </nav>
           <div className="po-wp-aside-cta">
-            <Link className="po-cta-primary" href="/products/polaris-one#workbench">
+            <Link className="po-cta-primary" href={`${links.home}#workbench`}>
               Try Live Sandbox
             </Link>
-            <Link className="po-cta-secondary" href="/products/polaris-one#pilot-request">
+            <Link className="po-cta-secondary" href={links.verify}>
+              Verify Receipt
+            </Link>
+            <Link className="po-cta-secondary" href={links.pilot}>
               Request Pilot
             </Link>
           </div>
