@@ -1,6 +1,6 @@
 {
   "name": "Polaris One",
-  "description": "Invoice verification gate for enterprise accounts payable. PASS requires server-bound policy checks and a 3-of-3 document screen. Otherwise the verdict is FAIL or ESCALATE.",
+  "description": "Multimodal verification & execution guardrail for enterprise AI agents (SAP, Salesforce, AP, and payment rails). Combines deterministic L1 policy checks, self-hosted Apache 2.0 Google Gemma 4 E4B QLoRA VLM + 3-of-3 document consensus, human escalation resume, and Ed25519 signed receipts.",
   "version": "1.1.0",
   "provider": {
     "organization": "Ursa Holdings",
@@ -36,7 +36,7 @@
     "bearer": {
       "type": "http",
       "scheme": "bearer",
-      "description": "Polaris One tenant API key. The public demo key is limited to sample fixtures on MCP."
+      "description": "Polaris One tenant API key. Public sandbox key `polaris_demo_sandbox` works for zero-signup testing with X-Polaris-Demo-Session scoping."
     }
   },
   "securityRequirements": [{ "bearer": [] }],
@@ -61,9 +61,9 @@
     },
     {
       "id": "scan-transaction",
-      "name": "Scan agentic transaction (Roadmap / Sandbox)",
-      "description": "Experimental scan endpoint for SAP, Salesforce, AP, payment, and browser-agent transactions with optional external VLM integration (Gemma 4 roadmap; unsealed).",
-      "tags": ["vlm", "roadmap", "erp", "crm", "guardrail"]
+      "name": "Scan agentic transaction (Live Gemma 4 VLM)",
+      "description": "Universal multimodal verification gate for SAP, Salesforce, AP, payment, and browser-agent transactions powered by self-hosted Apache 2.0 Google Gemma 4 E4B QLoRA with fail-closed human escalation.",
+      "tags": ["vlm", "gemma-4", "erp", "crm", "guardrail"]
     },
     {
       "id": "escalation-status",
