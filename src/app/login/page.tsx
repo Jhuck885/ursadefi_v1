@@ -64,7 +64,7 @@ export default function LoginPage() {
 
         <div className="bg-[var(--bg-secondary)]/90 backdrop-blur-md border border-[var(--border-color)] rounded-2xl p-8 border border-[var(--border-color)]">
           <div className="text-center mb-8">
-            <h2 className="text-2xl font-semibold mb-1">Welcome back</h2>
+            <h1 className="text-2xl font-semibold mb-1">Welcome back</h1>
             <p className="text-[var(--text-secondary)]">Login with your Xaman wallet</p>
           </div>
 

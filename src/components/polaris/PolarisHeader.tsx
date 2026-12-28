@@ -26,6 +26,11 @@ export default function PolarisHeader({ polarisHost, active, statusLabel }: Prop
       </Link>
 
       <nav className="po-nav" aria-label="Polaris One Navigation">
+        {!polarisHost ? (
+          <Link className="po-nav-link po-nav-parent" href="/products">
+            ← All Products
+          </Link>
+        ) : null}
         <Link className={`po-nav-link${active === 'terminal' ? ' is-active' : ''}`} href={links.home}>
           Terminal
         </Link>
