@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "xyz.polarisone/polaris-one",
+  "title": "Polaris One",
+  "description": "Multimodal AI transaction & AP invoice guardrail with Gemma 4 VLM and Ed25519 receipts.",
+  "version": "1.1.0",
+  "websiteUrl": "https://polarisone.xyz/",
+  "repository": {
+    "url": "https://github.com/Jhuck885/ursadefi_v1",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://polarisone.xyz/api/v1/polaris/mcp"
+    }
+  ]
+}
