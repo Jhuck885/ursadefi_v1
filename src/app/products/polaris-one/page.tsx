@@ -8,24 +8,29 @@ import { PILOT, POLARIS_META, POLARIS_PATH, polarisLdJson } from '@/lib/products
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = {
-  title: { absolute: POLARIS_META.title },
-  description: POLARIS_META.description,
-  applicationName: 'Polaris One',
-  alternates: { canonical: POLARIS_PATH },
-  openGraph: {
-    title: POLARIS_META.title,
+export async function generateMetadata(): Promise<Metadata> {
+  const h = await headers();
+  const polarisHost = h.get('x-polaris-host') === '1';
+  const canonicalUrl = polarisHost ? 'https://polarisone.xyz/' : POLARIS_PATH;
+  return {
+    title: { absolute: POLARIS_META.title },
     description: POLARIS_META.description,
-    url: POLARIS_PATH,
-    siteName: 'Polaris One',
-    type: 'website',
-  },
-  twitter: {
-    card: 'summary',
-    title: POLARIS_META.title,
-    description: POLARIS_META.description,
-  },
-};
+    applicationName: 'Polaris One',
+    alternates: { canonical: canonicalUrl },
+    openGraph: {
+      title: POLARIS_META.title,
+      description: POLARIS_META.description,
+      url: canonicalUrl,
+      siteName: 'Polaris One',
+      type: 'website',
+    },
+    twitter: {
+      card: 'summary',
+      title: POLARIS_META.title,
+      description: POLARIS_META.description,
+    },
+  };
+}
 
 const TRUST_PILLARS = [
   {
