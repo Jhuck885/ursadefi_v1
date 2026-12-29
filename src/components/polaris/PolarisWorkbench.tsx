@@ -435,10 +435,6 @@ export default function PolarisWorkbench() {
     return () => window.removeEventListener('keydown', onKey);
   }, [run]);
 
-  useEffect(() => {
-    void fetch('/api/v1/polaris/vlm-health').catch(() => null);
-  }, []);
-
   const onScenarioKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const ids = SCENARIOS.map((item) => item.id);
     const index = Math.max(0, ids.indexOf(selected ?? 'clean'));

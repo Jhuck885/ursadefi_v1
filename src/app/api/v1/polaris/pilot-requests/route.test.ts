@@ -17,6 +17,7 @@ vi.mock('@supabase/supabase-js', () => ({
     db.urls.push(url);
     db.keys.push(key);
     return {
+      rpc: async () => ({ data: { ok: true, retry_after_sec: 0 }, error: null }),
       from: (table: string) => ({
         insert: (row: unknown) => ({
           select: () => ({
@@ -33,6 +34,7 @@ vi.mock('@supabase/supabase-js', () => ({
 }));
 
 import { POST } from './route';
+import { resetDurableLimits } from '@/lib/polaris/durable-limits';
 import { resetPilotRateLimit } from '@/lib/polaris/pilot-rate-limit';
 
 const ENV_KEYS = [
@@ -75,6 +77,7 @@ function post(body: unknown, headers: Record<string, string> = {}) {
 
 beforeEach(() => {
   resetPilotRateLimit();
+  resetDurableLimits();
   db.inserts.length = 0;
   db.clients = 0;
   db.keys.length = 0;
@@ -113,9 +116,9 @@ describe('POST /api/v1/polaris/pilot-requests', () => {
     expect(response.status).toBe(201);
     expect(response.headers.get('cache-control')).toBe('no-store');
     await expect(response.json()).resolves.toEqual({ ok: true, requestId: db.id });
-    expect(db.clients).toBe(1);
-    expect(db.urls).toEqual(['https://project.supabase.co']);
-    expect(db.keys).toEqual(['test-secret-key']);
+    expect(db.clients).toBe(2);
+    expect(db.urls).toEqual(['https://project.supabase.co', 'https://project.supabase.co']);
+    expect(db.keys).toEqual(['test-secret-key', 'test-secret-key']);
     expect(db.inserts).toEqual([
       {
         work_email: 'ap@example.com',
@@ -134,7 +137,7 @@ describe('POST /api/v1/polaris/pilot-requests', () => {
     process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role';
     const response = await post({ ...valid, monthly_invoice_volume: '<500', notes: '' });
     expect(response.status).toBe(201);
-    expect(db.keys).toEqual(['test-service-role']);
+    expect(db.keys).toEqual(['test-service-role', 'test-service-role']);
     expect((db.inserts[0] as { notes: string | null }).notes).toBeNull();
     expect(vi.mocked(fetch).mock.calls).toHaveLength(0);
   });

@@ -1,8 +1,10 @@
 import { randomUUID } from 'crypto';
+import { clientIp } from '@/lib/auth-store';
 import { buildPolarisAgentCard } from '@/lib/polaris/agent-card';
 import { scanAgentTransaction } from '@/lib/polaris/agent-scan';
 import type { AgentDomain, AgentScenarioId } from '@/lib/polaris/agent-scenarios';
 import { DEMO_POLICY_ID, DEMO_TENANT_ID } from '@/lib/polaris/demo-public';
+import { consumeA2aRateLimit } from '@/lib/polaris/durable-limits';
 import { scenarioRequest } from '@/lib/polaris/fixtures';
 import { polarisJson } from '@/lib/polaris/http';
 import { DEMO_POLICY } from '@/lib/polaris/policy';
@@ -271,10 +273,25 @@ async function executeA2aInspection(input: { text: string; data: Record<string, 
   };
 }
 
+const MAX_A2A_BODY = 64_000;
+
 export async function POST(request: Request) {
+  const limit = await consumeA2aRateLimit(clientIp(request));
+  if (!limit.ok) {
+    return polarisJson(
+      rpcError(null, -32000, 'Too many requests. Try again later.'),
+      limit.unavailable ? 503 : 429,
+      { 'Retry-After': String(limit.retryAfterSec) },
+    );
+  }
+
   let payload: unknown;
   try {
-    payload = JSON.parse(await request.text()) as unknown;
+    const raw = await request.text();
+    if (raw.length > MAX_A2A_BODY) {
+      return polarisJson(rpcError(null, -32600, 'Request body exceeds 64 KB limit.'), 413);
+    }
+    payload = JSON.parse(raw) as unknown;
   } catch {
     return polarisJson(rpcError(null, -32700, 'Parse error'), 400);
   }

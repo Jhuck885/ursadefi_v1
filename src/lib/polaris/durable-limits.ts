@@ -3,6 +3,9 @@ import { consumePdfAiRateLimit, PDF_AI_RATE_LIMIT } from './rate-limit';
 
 export const TENANT_VERIFY_RATE_LIMIT = { max: 60, windowMs: 15 * 60 * 1000 };
 export const LEAD_RATE_LIMIT = { max: 5, windowMs: 10 * 60 * 1000 };
+export const PILOT_DURABLE_RATE_LIMIT = { max: 5, windowMs: 10 * 60 * 1000 };
+export const A2A_RATE_LIMIT = { max: 30, windowMs: 15 * 60 * 1000 };
+export const VLM_HEALTH_PROBE_RATE_LIMIT = { max: 3, windowMs: 15 * 60 * 1000 };
 export const DEMO_AI_DAILY_CAP = 200;
 export const SYNC_CHECK_RATE_LIMIT = { max: 60, windowMs: 15 * 60 * 1000 };
 export const SYNC_WEBHOOK_RATE_LIMIT = { max: 30, windowMs: 15 * 60 * 1000 };
@@ -78,6 +81,27 @@ export async function consumeLeadRateLimit(ip: string, now = Date.now()): Promis
   const durable = await postgresConsume(`lead:${ip.slice(0, 128) || 'unknown'}`, LEAD_RATE_LIMIT.max, LEAD_RATE_LIMIT.windowMs);
   if (durable) return durable;
   return memoryConsume(`lead:${ip}`, LEAD_RATE_LIMIT.max, LEAD_RATE_LIMIT.windowMs, now);
+}
+
+export async function consumePilotDurableRateLimit(ip: string, now = Date.now()): Promise<LimitResult> {
+  const bucket = `pilot:${ip.slice(0, 128) || 'unknown'}`;
+  const durable = await postgresConsume(bucket, PILOT_DURABLE_RATE_LIMIT.max, PILOT_DURABLE_RATE_LIMIT.windowMs);
+  if (durable) return durable;
+  return memoryConsume(bucket, PILOT_DURABLE_RATE_LIMIT.max, PILOT_DURABLE_RATE_LIMIT.windowMs, now);
+}
+
+export async function consumeA2aRateLimit(ip: string, now = Date.now()): Promise<LimitResult> {
+  const bucket = `a2a:${ip.slice(0, 128) || 'unknown'}`;
+  const durable = await postgresConsume(bucket, A2A_RATE_LIMIT.max, A2A_RATE_LIMIT.windowMs);
+  if (durable) return durable;
+  return memoryConsume(bucket, A2A_RATE_LIMIT.max, A2A_RATE_LIMIT.windowMs, now);
+}
+
+export async function consumeVlmHealthProbeLimit(ip: string, now = Date.now()): Promise<LimitResult> {
+  const bucket = `vlm-health:${ip.slice(0, 128) || 'unknown'}`;
+  const durable = await postgresConsume(bucket, VLM_HEALTH_PROBE_RATE_LIMIT.max, VLM_HEALTH_PROBE_RATE_LIMIT.windowMs);
+  if (durable) return durable;
+  return memoryConsume(bucket, VLM_HEALTH_PROBE_RATE_LIMIT.max, VLM_HEALTH_PROBE_RATE_LIMIT.windowMs, now);
 }
 
 export async function consumeTenantVerifyLimit(tenantId: string, now = Date.now()): Promise<LimitResult> {
