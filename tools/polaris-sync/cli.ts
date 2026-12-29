@@ -2,6 +2,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { runAdapt } from './lib/adapt.ts';
+import { runAdvise } from './lib/advise.ts';
 import { runCheck, formatCheckSummary } from './lib/check.ts';
 import { classifyExitCode, runClassify } from './lib/classify.ts';
 import { PolarisSyncError } from './lib/errors.ts';
@@ -29,7 +30,7 @@ type CliArgs = {
 
 function usage(): string {
   return [
-    'Usage: polaris-sync <check|scan|sync|adapt|webhook-verify|receive> [options]',
+    'Usage: polaris-sync <check|scan|sync|adapt|advise|webhook-verify|receive> [options]',
     '  --repo <path>           Repository root (default: cwd)',
     '  --base-url <https-url>  Polaris origin (default: https://www.ursadefi.com)',
     '  --json                  Write structured JSON to stdout',
@@ -199,6 +200,17 @@ async function main(argv: string[]): Promise<number> {
       if (args.out) writeRepoFile(args.repo, args.out, payload, 'Adapt output');
       process.stdout.write(args.json ? payload : `${result.drift}\n`);
       return result.exitCode;
+    }
+    case 'advise': {
+      const result = await runAdvise({
+        repoRoot: args.repo,
+        baseUrl: args.baseUrl,
+        adviceFile: args.md,
+      });
+      const payload = `${JSON.stringify(result, null, 2)}\n`;
+      if (args.out) writeRepoFile(args.repo, args.out, payload, 'Advise output');
+      process.stdout.write(args.json ? payload : `${result.summary ?? `Wrote ${result.advice_file}`}\n`);
+      return 0;
     }
     case 'webhook-verify': {
       const secret = process.env.POLARIS_SYNC_WEBHOOK_SECRET?.trim();

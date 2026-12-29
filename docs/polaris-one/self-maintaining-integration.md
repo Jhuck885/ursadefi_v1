@@ -130,3 +130,9 @@ Create and rotate responses return `signing_secret` once. Secrets use the form `
 The default processed-id cache is in memory and resets on restart, so a retry after restart can re-trigger `adapt` or `repository_dispatch`. Both are idempotent: `adapt` is a no-op once the pin matches live, and the workflow re-verifies live. Set `POLARIS_SYNC_RECEIVER_STATE_PATH` to persist processed ids as JSON lines (file mode `0600`, pruned to 7 days). The receiver refuses to start if that path is set but unwritable.
 
 `adapt`, `check --classify`, the runtime adapter, webhook drift computation, and the GitHub workflow call `/sync/check` without `uses`, so automation never downgrades `breaking` to `additive`. Changelog-derived PR text is sanitized and capped.
+
+### Advisory drift analysis (`advise`)
+
+`POST /api/v1/polaris/sync/advise` and `node tools/polaris-sync/cli.mjs advise` combine deterministic drift classification and structural OpenAPI diffing with an optional free-tier Gemini migration advisor (`gemini-3.5-flash-lite` + `gemini-decision-2`) when `GEMINI_API_KEY` is configured on the server. Customer source code is never uploaded; only public schema metadata is inspected, and Gemini output is strictly advisory (it never downgrades a `breaking` classification).
+
+The runtime adapter (`createPolarisAdapter`) fails closed when `X-Polaris-Schema-Version` or `X-Polaris-OpenAPI-Hash` headers are missing and pre-flights mutating requests so `breaking` drift aborts before execution.

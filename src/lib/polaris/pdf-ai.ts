@@ -1,6 +1,7 @@
 import { metric } from '@vercel/functions';
 import { generateText, Output } from 'ai';
 import { z } from 'zod';
+import { GEMINI_REASONING_MODEL, isGeminiConfigured, runGeminiJsonInteraction } from '@/lib/gemini';
 import {
   normalizeInvoiceNumber,
   normalizeName,
@@ -80,6 +81,39 @@ const EXTRACTION_PROMPT = [
   '6. Vote CLEAN only if this is a complete, legible commercial invoice with consistent line math and zero anomalies. Vote FAIL if it is not an invoice, has tampered payment instructions, or line math fails. Vote ESCALATE if incomplete, ambiguous, unreadable, or missing payout destination.',
 ].join('\n');
 
+async function callDirectGeminiModel({
+  bytes,
+  signal,
+}: {
+  bytes: Uint8Array;
+  signal: AbortSignal;
+}): Promise<AiExtraction> {
+  if (signal.aborted) {
+    throw new DOMException('Aborted', 'AbortError');
+  }
+  const pdfBase64 = Buffer.from(bytes).toString('base64');
+  return runGeminiJsonInteraction({
+    model: GEMINI_REASONING_MODEL,
+    schema: AiExtractionSchema,
+    timeoutMs: MODEL_TIMEOUT_MS,
+    input: [
+      { type: 'text', text: EXTRACTION_PROMPT },
+      {
+        type: 'document',
+        mime_type: 'application/pdf',
+        data: pdfBase64,
+        resolution: 'medium',
+      },
+    ],
+  });
+}
+
+function shouldUseDirectGemini(model: string): boolean {
+  if (!model.startsWith('google/') || !isGeminiConfigured()) return false;
+  if (process.env.POLARIS_USE_DIRECT_GEMINI === 'true') return true;
+  return !process.env.AI_GATEWAY_API_KEY?.trim() && !process.env.VERCEL_OIDC_TOKEN?.trim();
+}
+
 async function callGatewayModel({
   model,
   bytes,
@@ -90,6 +124,9 @@ async function callGatewayModel({
   filename?: string;
   signal: AbortSignal;
 }): Promise<AiExtraction> {
+  if (shouldUseDirectGemini(model)) {
+    return callDirectGeminiModel({ bytes, signal });
+  }
   const result = await generateText({
     model,
     abortSignal: signal,
@@ -110,6 +147,28 @@ async function callGatewayModel({
     ],
   });
   return result.output;
+}
+
+/**
+ * Free-tier local/preview single-model extraction using `@google/genai` (`gemini-helium`).
+ * Used for free developer testing when Vercel AI Gateway credits are not configured.
+ */
+export async function verifyPdfWithFreeGemini(args: {
+  bytes: Uint8Array;
+  policy: Policy;
+}): Promise<{ extracted: ExtractedInvoice | null; vote: ModelVoteName; reason: string; anomalies: string[] }> {
+  const output = await callDirectGeminiModel({
+    bytes: args.bytes,
+    signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+  });
+  const extracted = toExtractedInvoice(output, args.policy);
+  const vote = evaluateVote(output, extracted);
+  return {
+    extracted,
+    vote,
+    reason: output.reason,
+    anomalies: output.anomalies,
+  };
 }
 
 function isTimeoutError(error: unknown): boolean {

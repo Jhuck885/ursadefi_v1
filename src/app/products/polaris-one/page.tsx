@@ -53,6 +53,16 @@ const TRUST_PILLARS = [
     title: 'Gemma 4 E4B QLoRA · Apache 2.0',
     body: 'Self-hosted Apache 2.0 Gemma 4 VLM scanning SAP, Salesforce, and payment screenshots with human escalation (40/40 synthetic holdout, 0 false approvals; 24/24 external blind invoices: 8/8 clean, 8/8 injection, 8/8 spoof).',
   },
+  {
+    kicker: '05 · SELF-MAINTAINING API (LIVE · POLARIS-SYNC)',
+    title: 'Zero-Drift Contract Sync & Advise',
+    body: 'Fail-closed schema-header checks, structural OpenAPI diffing (polaris-sync advise), signed drift webhooks, and customer-hosted draft PRs—without Polaris One ever receiving your source code.',
+  },
+  {
+    kicker: '06 · AUTONOMOUS LIFECYCLE (LIVE)',
+    title: 'Self-Maintaining VLM & Flywheel',
+    body: 'Scheduled daily health watchdog, encrypted split-KEK snapshot rotation, and human-escalation flywheel tracking behind a zero-false-approval release gate.',
+  },
 ] as const;
 
 export default async function PolarisOnePage() {
@@ -71,11 +81,13 @@ export default async function PolarisOnePage() {
       <section className="po-hero" aria-labelledby="polaris-hero-title">
         <div className="po-hero-inner">
           <div className="po-hero-copy">
-            <p className="po-micro po-amber">POLARIS ONE · VERIFICATION API · V1</p>
-            <h1 id="polaris-hero-title">Polaris One checks an invoice against the buyer&apos;s policy before an AI agent pays it.</h1>
+            <p className="po-micro po-amber">POLARIS ONE · VERIFICATION + SELF-MAINTAINING API · V1</p>
+            <h1 id="polaris-hero-title">Polaris One verifies every payout fail-closed—and keeps your API integration self-maintaining.</h1>
             <p className="po-hero-lead">
-              PASS requires the policy checks and a 3-of-3 document screen to agree. Otherwise the verdict is FAIL or
-              ESCALATE. Verdicts are advice. Your own rules decide payment.
+              Two production engines in one platform: pre-payout multimodal verification (deterministic policy + 3-of-3
+              PDF consensus + Apache 2.0 Gemma 4 VLM → signed Ed25519 receipt) paired with polaris-sync contract drift
+              detection, structural OpenAPI diffing, and automated draft-PR maintenance. Verdicts are advice; your own
+              rules decide payment.
             </p>
             <div className="po-hero-ctas">
               <a className="po-cta-primary" href="#workbench">
@@ -83,6 +95,9 @@ export default async function PolarisOnePage() {
               </a>
               <a className="po-cta-secondary" href="#pilot-request">
                 {PILOT.label}
+              </a>
+              <a className="po-cta-secondary" href="#self-maintaining-integration">
+                Self-Maintaining Sync
               </a>
               <a className="po-cta-secondary" href={links.whitepaper}>
                 Whitepaper &amp; Blog
@@ -121,30 +136,35 @@ export default async function PolarisOnePage() {
 
       <section id="self-maintaining-integration" className="po-sync" aria-labelledby="polaris-sync-title">
         <div className="po-sync-inner">
-          <p className="po-micro po-amber">Self-maintaining integration</p>
+          <p className="po-micro po-amber">Engine 02 · Self-maintaining API &amp; model lifecycle</p>
           <h2 id="polaris-sync-title" className="po-title">
             polaris-sync
           </h2>
           <p className="po-sync-lead">
-            Polaris One publishes a versioned OpenAPI document and MCP changelog. Customer repositories can pin that
-            schema and review a draft pull request when the pin changes.
+            Most security APIs silently break customer integrations when contracts evolve. Polaris One ships with a
+            built-in self-maintaining integration engine: pinned OpenAPI SHA-256 verification, structural drift
+            classification, migration advice, and customer-hosted draft PRs.
           </p>
           <div className="po-sync-card">
             <ul className="po-sync-list">
               <li>
-                Changelog: <span className="po-mono">GET /api/v1/polaris/changelog</span>. Responses include{' '}
+                <strong>Fail-closed contract headers:</strong> Every response emits{' '}
                 <span className="po-mono">X-Polaris-Schema-Version</span> and{' '}
-                <span className="po-mono">X-Polaris-OpenAPI-Hash</span>.
+                <span className="po-mono">X-Polaris-OpenAPI-Hash</span> backed by{' '}
+                <span className="po-mono">GET /api/v1/polaris/changelog</span>. The adapter pre-flights mutating calls
+                and halts before execution on breaking drift.
               </li>
               <li>
-                polaris-sync Stage 2 adds a live contract check that classifies drift as none, additive, or breaking,
-                and signed schema-change webhooks that tenants manage themselves. A webhook is a hint only:
-                polaris-sync re-verifies the live hashes before acting.
+                <strong>Structural diff &amp; Drift Advisor:</strong>{' '}
+                <span className="po-mono">POST /api/v1/polaris/sync/advise</span> and{' '}
+                <span className="po-mono">polaris-sync advise</span> run deterministic OpenAPI diffs to classify drift
+                as none, additive, or breaking alongside signed, SSRF-protected webhooks that re-verify live hashes
+                before acting.
               </li>
               <li>
-                Customer-hosted <span className="po-mono">polaris-sync</span> CLI and GitHub Action detect schema drift,
-                scan Polaris call sites in the customer repository, regenerate contract types, and open a draft pull
-                request. Polaris One does not receive customer source code. The Action does not merge the pull request.
+                <strong>Zero customer source code shared:</strong> Customer-hosted{' '}
+                <span className="po-mono">polaris-sync</span> CLI and GitHub Action scan call sites locally, regenerate
+                contract types, and open a reviewable draft pull request (never auto-merged).
               </li>
             </ul>
             <div className="po-hero-ctas">

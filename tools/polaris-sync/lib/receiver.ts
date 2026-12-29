@@ -1,7 +1,8 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { dirname, join } from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { PolarisSyncError } from './errors.ts';
 import { verifyWebhookSignature } from './webhook-verify.ts';
 
@@ -18,15 +19,17 @@ function prune(entries: StoredId[], now: number): StoredId[] {
   return entries.filter((entry) => now - entry.at <= SEVEN_DAYS_MS);
 }
 
-export function createMemoryStore(now = Date.now()): ProcessedStore & { snapshot(): StoredId[] } {
+export function createMemoryStore(nowProvider: number | (() => number) = () => Date.now()): ProcessedStore & { snapshot(): StoredId[] } {
+  const getNow = typeof nowProvider === 'function' ? nowProvider : () => nowProvider;
   let entries: StoredId[] = [];
   return {
     has(id: string) {
-      entries = prune(entries, Date.now());
+      entries = prune(entries, getNow());
       return entries.some((entry) => entry.id === id);
     },
     add(id: string) {
-      entries = prune(entries, Date.now());
+      const now = getNow();
+      entries = prune(entries, now);
       if (!entries.some((entry) => entry.id === id)) entries.push({ id, at: now });
     },
     snapshot() {
@@ -101,16 +104,23 @@ async function readBody(req: IncomingMessage, cap = 64 * 1024): Promise<string> 
 
 export type ReceiveHandler = (payload: { deliveryId: string; rawBody: string }) => Promise<void> | void;
 
-export function defaultAdaptHandler(): ReceiveHandler {
-  return () => {
-    const result = spawnSync(process.execPath, ['--experimental-strip-types', 'tools/polaris-sync/cli.ts', 'adapt'], {
-      stdio: 'inherit',
-      shell: false,
+export function defaultAdaptHandler(options?: { repoRoot?: string; baseUrl?: string }): ReceiveHandler {
+  const cliPath = join(dirname(fileURLToPath(import.meta.url)), '..', 'cli.ts');
+  return () =>
+    new Promise<void>((resolve, reject) => {
+      const args = ['--experimental-strip-types', cliPath, 'adapt'];
+      if (options?.repoRoot) args.push('--repo', options.repoRoot);
+      if (options?.baseUrl) args.push('--base-url', options.baseUrl);
+      const child = spawn(process.execPath, args, {
+        stdio: 'inherit',
+        shell: false,
+      });
+      child.on('error', () => reject(new PolarisSyncError('adapt failed to start.')));
+      child.on('close', (code) => {
+        if (code === 0 || code === 3) resolve();
+        else reject(new PolarisSyncError('adapt failed.'));
+      });
     });
-    if (result.status !== 0 && result.status !== 3) {
-      throw new PolarisSyncError('adapt failed.');
-    }
-  };
 }
 
 export async function handleReceiveRequest(args: {
@@ -126,10 +136,12 @@ export async function handleReceiveRequest(args: {
   try {
     verified = verifyWebhookSignature({
       rawBody,
-      headers: { get: (name: string) => {
-        const value = args.req.headers[name.toLowerCase()];
-        return Array.isArray(value) ? value[0] ?? null : value ?? null;
-      } },
+      headers: {
+        get: (name: string) => {
+          const value = args.req.headers[name.toLowerCase()];
+          return Array.isArray(value) ? value[0] ?? null : value ?? null;
+        },
+      },
       secret: args.secret,
       previousSecret: args.previousSecret,
     });
@@ -160,6 +172,8 @@ export async function handleReceiveRequest(args: {
 
 export function startReceiver(options?: {
   port?: number;
+  repoRoot?: string;
+  baseUrl?: string;
   store?: ProcessedStore;
   onVerified?: ReceiveHandler;
 }): ReturnType<typeof createServer> {
@@ -167,7 +181,7 @@ export function startReceiver(options?: {
   if (!secret) throw new PolarisSyncError('POLARIS_SYNC_WEBHOOK_SECRET is required.');
   const previousSecret = process.env.POLARIS_SYNC_WEBHOOK_PREVIOUS_SECRET?.trim() || null;
   const store = options?.store ?? defaultReceiverStore();
-  const onVerified = options?.onVerified ?? defaultAdaptHandler();
+  const onVerified = options?.onVerified ?? defaultAdaptHandler({ repoRoot: options?.repoRoot, baseUrl: options?.baseUrl });
   const port = options?.port ?? Number(process.env.PORT || '8787');
 
   const server = createServer((req, res) => {

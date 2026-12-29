@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useWallet } from '@/context/WalletContext';
 import Link from 'next/link';
 import LeftSidebar from '@/components/layout/LeftSidebar';
+import DocumentScannerButton, { type ScannedExpenseData } from '@/components/ai/DocumentScannerButton';
 import { Plus, Trash2, Receipt } from 'lucide-react';
 import { isDemoWallet } from '@/lib/demo';
 import { getOfficialPreset, type MileageRegion, type DistanceUnit } from '@/lib/mileage-rates';
@@ -170,6 +171,19 @@ export default function ExpensesPage() {
     setExpenses(next);
   };
 
+  const applyScannedExpense = (scanned: ScannedExpenseData) => {
+    if (scanned.date) setDate(scanned.date);
+    setCategory(scanned.category);
+    setDescription(scanned.description || '');
+    if (Number.isFinite(scanned.amount) && scanned.amount > 0) {
+      setAmount(scanned.amount.toFixed(2));
+    }
+    if (scanned.distance !== null && Number.isFinite(scanned.distance)) {
+      setDistance(String(scanned.distance));
+    }
+    setShowForm(true);
+  };
+
   if (!isConnected) {
     return (
       <div className="min-h-screen flex items-center justify-center text-[var(--text-primary)]">
@@ -198,13 +212,16 @@ export default function ExpensesPage() {
                 Travel · Food · Entertainment — official rates where published (US · Europe · Japan)
               </p>
             </div>
-            <button
-              onClick={() => setShowForm(!showForm)}
-              className="flex items-center gap-2 px-5 py-2.5 btn-primary rounded-full text-sm font-medium transition"
-            >
-              <Plus className="w-4 h-4" />
-              Add expense
-            </button>
+            <div className="flex items-center gap-2 flex-wrap">
+              <DocumentScannerButton mode="expense" onScanned={applyScannedExpense} />
+              <button
+                onClick={() => setShowForm(!showForm)}
+                className="flex items-center gap-2 px-5 py-2.5 btn-primary rounded-full text-sm font-medium transition"
+              >
+                <Plus className="w-4 h-4" />
+                Add expense
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-8">
