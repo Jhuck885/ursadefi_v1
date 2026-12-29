@@ -6,11 +6,22 @@ build-backend = "setuptools.build_meta"
 name = "polaris-guard"
 version = "1.1.0"
 description = "Drop-in multimodal transaction verification and Ed25519 receipt guardrail SDK for AI agents (LangChain, OpenAI Agents, CrewAI)."
-readme = "../README.md"
+readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Polaris One (Ursa Holdings)" }]
 keywords = ["polaris-one", "ai-agents", "guardrail", "langchain", "openai-agents", "crewai", "mcp", "a2a"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Security",
+  "Topic :: Software Development :: Libraries :: Python Modules",
+]
 dependencies = []
 
 [project.optional-dependencies]
@@ -26,6 +37,8 @@ all = [
 
 [project.urls]
 Homepage = "https://polarisone.xyz/"
+Documentation = "https://polarisone.xyz/whitepaper"
+Trust = "https://polarisone.xyz/trust"
 Repository = "https://github.com/Jhuck885/ursadefi_v1"
 
 [tool.setuptools]

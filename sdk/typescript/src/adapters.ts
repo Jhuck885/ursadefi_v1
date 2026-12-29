@@ -1,5 +1,5 @@
-import type { PolarisGuard } from './client.ts';
-import type { AgentDomain, AgentScanInput, AgentScanResponse, EnforcementMode } from './types.ts';
+import type { PolarisGuard } from './client.js';
+import type { AgentDomain, AgentScanInput, AgentScanResponse, EnforcementMode } from './types.js';
 
 export const POLARIS_SCAN_PARAMETERS_JSON_SCHEMA = {
   type: 'object',

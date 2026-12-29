@@ -5,13 +5,13 @@ export {
   PolarisGuard,
   PolarisGuardError,
   type PolarisGuardConfig,
-} from './client.ts';
+} from './client.js';
 export {
   createPolarisScanToolDefinition,
   POLARIS_SCAN_PARAMETERS_JSON_SCHEMA,
   wrapToolWithPolarisGuard,
   type ScanToolArgs,
-} from './adapters.ts';
+} from './adapters.js';
 export type {
   AgentDomain,
   AgentScanInput,
@@ -27,4 +27,4 @@ export type {
   VerifyInvoiceInput,
   VerifyReceiptResponse,
   VlmVerdict,
-} from './types.ts';
+} from './types.js';

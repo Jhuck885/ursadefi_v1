@@ -6,7 +6,7 @@ import type {
   SandboxSessionResponse,
   VerifyInvoiceInput,
   VerifyReceiptResponse,
-} from './types.ts';
+} from './types.js';
 
 const DEFAULT_BASE_URL = 'https://polarisone.xyz';
 const FORBIDDEN_URL_FIELD_RE = /(^|_)(url|uri|href|link)$/i;
