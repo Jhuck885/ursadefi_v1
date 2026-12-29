@@ -8,6 +8,7 @@ export function buildPolarisAgentCard(origin = 'https://www.ursadefi.com', stand
     description:
       'Multimodal verification & execution guardrail for enterprise AI agents (SAP, Salesforce, AP, and payment rails). Combines deterministic L1 policy checks, self-hosted Apache 2.0 Google Gemma 4 E4B QLoRA VLM + 3-of-3 document consensus, human escalation resume, and Ed25519 signed receipts.',
     version: '1.1.0',
+    url: `${base}/api/v1/polaris/a2a`,
     provider: {
       organization: standalone ? 'Polaris One (Ursa Holdings)' : 'Ursa Holdings',
       url: providerUrl,
@@ -16,6 +17,16 @@ export function buildPolarisAgentCard(origin = 'https://www.ursadefi.com', stand
     changelogUrl: `${base}/api/v1/polaris/changelog`,
     schemaVersion: '2026-12-23.2',
     supportedInterfaces: [
+      {
+        url: `${base}/api/v1/polaris/a2a`,
+        protocolBinding: 'JSONRPC',
+        protocolVersion: '1.0',
+      },
+      {
+        url: `${base}/api/v1/polaris/a2a`,
+        protocolBinding: 'JSONRPC',
+        protocolVersion: '0.3',
+      },
       {
         url: `${base}/api/v1/polaris/scan`,
         protocolBinding: 'HTTP+JSON',

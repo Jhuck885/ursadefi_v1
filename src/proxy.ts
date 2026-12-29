@@ -15,6 +15,11 @@ const POLARIS_PAGE_REWRITES: Record<string, string> = {
 
 const POLARIS_DISCOVERY_REWRITES: Record<string, string> = {
   '/.well-known/polaris-agent-card.json': '/api/v1/polaris/agent-card',
+  '/.well-known/agent-card.json': '/api/v1/polaris/agent-card',
+  '/.well-known/agent.json': '/api/v1/polaris/agent-card',
+  '/.well-known/mcp-registry-auth': '/api/v1/polaris/mcp-registry-auth',
+  '/.well-known/glama.json': '/api/v1/polaris/glama-claim',
+  '/api/v1/polaris/mcp/.well-known/glama.json': '/api/v1/polaris/glama-claim',
   '/llms.txt': '/api/v1/polaris/llms',
   '/llms-full.txt': '/api/v1/polaris/llms?full=1',
 };
@@ -74,6 +79,11 @@ export const config = {
     '/llms.txt',
     '/llms-full.txt',
     '/.well-known/polaris-agent-card.json',
+    '/.well-known/agent-card.json',
+    '/.well-known/agent.json',
+    '/.well-known/mcp-registry-auth',
+    '/.well-known/glama.json',
+    '/api/v1/polaris/mcp/.well-known/glama.json',
     '/products/polaris-one',
     '/products/polaris-one/whitepaper',
     '/products/polaris-one/verify',

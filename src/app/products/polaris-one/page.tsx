@@ -51,7 +51,7 @@ const TRUST_PILLARS = [
   {
     kicker: '04 · CUSTOM VLM (LIVE · GEMMA 4)',
     title: 'Gemma 4 E4B QLoRA · Apache 2.0',
-    body: 'Self-hosted Apache 2.0 Gemma 4 VLM scanning SAP, Salesforce, and payment screenshots with human escalation (40/40 synthetic holdout; 21/24 external blind invoices: 8/8 clean, 8/8 injection, 5/8 spoof).',
+    body: 'Self-hosted Apache 2.0 Gemma 4 VLM scanning SAP, Salesforce, and payment screenshots with human escalation (40/40 synthetic holdout, 0 false approvals; 24/24 external blind invoices: 8/8 clean, 8/8 injection, 8/8 spoof).',
   },
 ] as const;
 
