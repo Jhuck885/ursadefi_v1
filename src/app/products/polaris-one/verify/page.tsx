@@ -10,21 +10,21 @@ export async function generateMetadata(): Promise<Metadata> {
   const polarisHost = h.get('x-polaris-host') === '1';
   const canonicalUrl = polarisHost ? 'https://polarisone.xyz/verify' : '/products/polaris-one/verify';
   return {
-    title: { absolute: 'Verify Ed25519 Receipt | Polaris One' },
+    title: { absolute: 'Verify Receipt | PolarisOne' },
     description:
       'Public zero-auth cryptographic verifier for Polaris One Ed25519 receipts across SAP, Salesforce, AP invoice, and payment rail gates.',
-    applicationName: 'Polaris One',
+    applicationName: 'PolarisOne',
     alternates: { canonical: canonicalUrl },
     openGraph: {
       type: 'website',
-      siteName: 'Polaris One',
-      title: 'Verify Ed25519 Receipt | Polaris One',
+      siteName: 'PolarisOne',
+      title: 'Verify Receipt | PolarisOne',
       description: 'Public zero-auth cryptographic verifier for Polaris One Ed25519 receipts.',
       url: canonicalUrl,
     },
     twitter: {
       card: 'summary',
-      title: 'Verify Ed25519 Receipt | Polaris One',
+      title: 'Verify Receipt | PolarisOne',
       description: 'Public zero-auth cryptographic verifier for Polaris One Ed25519 receipts.',
     },
   };

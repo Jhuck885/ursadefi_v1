@@ -11,22 +11,22 @@ export async function generateMetadata(): Promise<Metadata> {
   const polarisHost = h.get('x-polaris-host') === '1';
   const canonicalUrl = polarisHost ? 'https://polarisone.xyz/trust' : '/products/polaris-one/trust';
   return {
-    title: { absolute: 'Trust, Security & Data Handling | Polaris One' },
+    title: { absolute: 'Trust & Security | PolarisOne' },
     description:
       'How Polaris One handles uploaded invoices and screenshots, subprocessors, Ed25519 cryptographic receipts, fail-closed security controls, and enterprise deployment options.',
-    applicationName: 'Polaris One',
+    applicationName: 'PolarisOne',
     alternates: { canonical: canonicalUrl },
     openGraph: {
       type: 'website',
-      siteName: 'Polaris One',
-      title: 'Trust, Security & Data Handling | Polaris One',
+      siteName: 'PolarisOne',
+      title: 'Trust & Security | PolarisOne',
       description:
         'Factual data-handling, subprocessor, cryptographic verification, and security posture for Polaris One.',
       url: canonicalUrl,
     },
     twitter: {
       card: 'summary',
-      title: 'Trust, Security & Data Handling | Polaris One',
+      title: 'Trust & Security | PolarisOne',
       description:
         'Factual data-handling, subprocessor, cryptographic verification, and security posture for Polaris One.',
     },
