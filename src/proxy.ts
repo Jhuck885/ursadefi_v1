@@ -22,6 +22,8 @@ const POLARIS_DISCOVERY_REWRITES: Record<string, string> = {
   '/api/v1/polaris/mcp/.well-known/glama.json': '/api/v1/polaris/glama-claim',
   '/llms.txt': '/api/v1/polaris/llms',
   '/llms-full.txt': '/api/v1/polaris/llms?full=1',
+  '/favicon.ico': '/polaris-favicon.ico',
+  '/apple-touch-icon.png': '/polaris-apple-touch-icon.png',
 };
 
 export function proxy(request: NextRequest) {
@@ -69,6 +71,8 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     '/',
+    '/favicon.ico',
+    '/apple-touch-icon.png',
     '/whitepaper',
     '/blog',
     '/verify',
