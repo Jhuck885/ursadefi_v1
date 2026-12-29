@@ -5,6 +5,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useForm, SubmitHandler } from 'react-hook-form';
 import { useWallet } from '@/context/WalletContext';
 import BrowserInvoicePDF from './BrowserInvoicePDF';
+import DocumentScannerButton, { type ScannedInvoiceData } from '@/components/ai/DocumentScannerButton';
 import { Invoice } from '@/types';
 import { api } from '@/lib/data-client';
 import { useToast } from '@/components/ui/Toast';
@@ -470,8 +471,25 @@ export default function InvoiceForm({ onSuccess }: Props = {}) {
   const belowInvoiceMin = subtotal > 0 && subtotal < MIN_INVOICE_USD;
   const belowMintMin = subtotal > 0 && subtotal < MIN_MINT_USD;
 
+  const applyScannedInvoice = (scanned: ScannedInvoiceData) => {
+    if (scanned.invoiceName) setValue('invoiceName', scanned.invoiceName);
+    if (scanned.to) setValue('to', scanned.to);
+    if (scanned.description) setValue('description', scanned.description);
+    if (Number.isFinite(scanned.amount) && scanned.amount > 0) {
+      setValue('amount', Number(scanned.amount.toFixed(2)));
+    }
+    if (scanned.dueDate) setValue('dueDate', scanned.dueDate);
+    info('Draft pre-filled by Gemini — review before saving.');
+  };
+
   return (
     <div className="space-y-5">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <span className="text-xs text-[var(--text-muted)]">
+          Upload a quote or vendor invoice to pre-fill fields.
+        </span>
+        <DocumentScannerButton mode="invoice" onScanned={applyScannedInvoice} />
+      </div>
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div>
           <label className="block text-xs text-[var(--text-secondary)] mb-1">INVOICE NAME</label>

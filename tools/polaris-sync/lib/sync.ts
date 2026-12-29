@@ -18,6 +18,7 @@ export type SyncOptions = RemoteOptions & {
   testArgs?: string[];
   prTitleFile?: string;
   prBodyFile?: string;
+  applyRenames?: boolean;
 };
 
 export type SyncResult = {
@@ -153,7 +154,7 @@ export async function runSync(options: SyncOptions): Promise<SyncResult> {
 
   const typesOut = options.typesOut ?? '.polaris-types.d.ts';
   const typesPath = writeContained(root, typesOut, generatePolarisTypes(remote.openapiRaw), 'Types output');
-  const replacements = applySafeReplacements(root, scan, changes);
+  const replacements = options.applyRenames ? applySafeReplacements(root, scan, changes) : 0;
 
   if (options.testExec) {
     runCustomerTests(options.testExec, options.testArgs ?? []);

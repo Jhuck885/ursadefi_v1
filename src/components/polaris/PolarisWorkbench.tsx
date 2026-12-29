@@ -256,6 +256,16 @@ export default function PolarisWorkbench() {
   const [now, setNow] = useState(() => Date.now());
   const [tab, setTab] = useState<'json' | 'curl'>('json');
   const [copied, setCopied] = useState<'json' | 'curl' | null>(null);
+  const [geminiAudit, setGeminiAudit] = useState<{
+    loading: boolean;
+    error: string | null;
+    result: {
+      model: string;
+      is_complete_invoice: { probability: number; confidence: number } | null;
+      has_tamper_signals: { probability: number; confidence: number } | null;
+      risk_tier: { score: number; confidence: number; label: string } | null;
+    } | null;
+  }>({ loading: false, error: null, result: null });
   const verdictRef = useRef<HTMLElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const sessionRef = useRef<string>('');
@@ -654,8 +664,71 @@ export default function PolarisWorkbench() {
               Test replay
             </button>
           ) : null}
+          {file ? (
+            <button
+              type="button"
+              className="po-secondary"
+              disabled={geminiAudit.loading}
+              onClick={async () => {
+                setGeminiAudit({ loading: true, error: null, result: null });
+                try {
+                  const res = await fetch('/api/v1/polaris/gemini-audit', {
+                    method: 'POST',
+                    headers: {
+                      Authorization: `Bearer ${DEMO_SANDBOX_KEY}`,
+                      'Content-Type': 'application/json',
+                      ...(demoSession ? { 'X-Polaris-Demo-Session': demoSession } : {}),
+                    },
+                    body: JSON.stringify({
+                      document: { media_type: 'application/pdf', content_base64: file.base64 },
+                    }),
+                  });
+                  const json = (await res.json()) as { audit?: NonNullable<typeof geminiAudit.result>; message?: string; error?: string };
+                  if (!res.ok || !json.audit) {
+                    setGeminiAudit({ loading: false, error: json.message || json.error || 'Gemini audit unavailable.', result: null });
+                    return;
+                  }
+                  setGeminiAudit({ loading: false, error: null, result: json.audit });
+                } catch {
+                  setGeminiAudit({ loading: false, error: 'Failed to run Gemini Decision 2 audit.', result: null });
+                }
+              }}
+            >
+              {geminiAudit.loading ? 'Auditing…' : 'Gemini Decision 2 audit'}
+            </button>
+          ) : null}
           <span className="po-kbd po-mono">⌘/Ctrl + Enter</span>
         </div>
+        {geminiAudit.error ? <p className="po-help">{geminiAudit.error}</p> : null}
+        {geminiAudit.result ? (
+          <section className="po-card" aria-label="Gemini Decision 2 Audit">
+            <h2 className="po-title">Gemini Decision 2 Audit ({geminiAudit.result.model})</h2>
+            <Field
+              label="Complete invoice"
+              value={
+                geminiAudit.result.is_complete_invoice
+                  ? `P=${(geminiAudit.result.is_complete_invoice.probability * 100).toFixed(1)}% (conf ${(geminiAudit.result.is_complete_invoice.confidence * 100).toFixed(0)}%)`
+                  : '—'
+              }
+            />
+            <Field
+              label="Tamper / injection"
+              value={
+                geminiAudit.result.has_tamper_signals
+                  ? `P=${(geminiAudit.result.has_tamper_signals.probability * 100).toFixed(1)}% (conf ${(geminiAudit.result.has_tamper_signals.confidence * 100).toFixed(0)}%)`
+                  : '—'
+              }
+            />
+            <Field
+              label="Calibrated risk tier"
+              value={
+                geminiAudit.result.risk_tier
+                  ? `${geminiAudit.result.risk_tier.label.toUpperCase()} (score ${geminiAudit.result.risk_tier.score.toFixed(2)})`
+                  : '—'
+              }
+            />
+          </section>
+        ) : null}
         {disabled && phase !== 'running' && !policy ? <p className="po-help">Loading the server policy.</p> : null}
         {disabled && phase !== 'running' && policy && !selected && !file ? <p className="po-help">Choose a scenario or upload a PDF.</p> : null}
       </div>
