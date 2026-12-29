@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import PilotRequestForm from '@/components/polaris/PilotRequestForm';
 import PolarisHeader from '@/components/polaris/PolarisHeader';
 import PolarisWorkbench from '@/components/polaris/PolarisWorkbench';
+import SdkInstallStrip from '@/components/polaris/SdkInstallStrip';
 import { polarisLinks } from '@/lib/polaris/routes';
 import { PILOT, POLARIS_META, POLARIS_PATH, polarisLdJson } from '@/lib/products';
 
@@ -34,16 +35,82 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const CORE_ENGINES = [
   {
-    kicker: 'ENGINE 01 · FAIL-CLOSED VERIFICATION (LIVE)',
+    index: '01',
+    kicker: 'FAIL-CLOSED VERIFICATION · LIVE',
     title: 'Multimodal Payout Guardrail + Ed25519 Receipts',
-    body: 'Server-bound L1 policy caps, 3-of-3 PDF consensus, and a self-hosted Apache 2.0 Gemma 4 VLM (40/40 holdout; 24/24 unseen blind invoices, 0 false approvals) returning a 22-field Ed25519-signed receipt.',
-    meta: 'L1 Policy · 3-of-3 PDF · Gemma 4 VLM · Ed25519',
+    body: 'Server-bound L1 policy caps, 3-of-3 PDF consensus, and a self-hosted Apache 2.0 Gemma 4 VLM inspecting pixels directly—returning a canonical 22-field Ed25519-signed receipt.',
+    meta: 'L1 Policy · 3-of-3 PDF · Gemma 4 E4B QLoRA · Ed25519',
   },
   {
-    kicker: 'ENGINE 02 · SELF-MAINTAINING API (LIVE)',
+    index: '02',
+    kicker: 'SELF-MAINTAINING API · LIVE',
     title: 'polaris-sync Contract Drift & VLM Lifecycle',
-    body: 'Fail-closed OpenAPI SHA-256 headers, structural diffing (polaris-sync advise), signed webhooks, and customer-hosted draft PRs without sharing source code—plus daily VLM health & flywheel maintenance.',
+    body: 'Fail-closed OpenAPI SHA-256 headers, structural diffing (polaris-sync advise), signed webhooks, and customer-hosted draft PRs without sharing source code—plus daily VLM health maintenance.',
     meta: 'OpenAPI SHA-256 · Drift Advisor · Draft PRs · Daily Watchdog',
+  },
+] as const;
+
+const BENCHMARKS = [
+  {
+    value: '40 / 40',
+    accent: false,
+    label: 'Synthetic holdout',
+    sub: 'Exact vote match on polaris-eval-v1 (p50 13.6s)',
+  },
+  {
+    value: '24 / 24',
+    accent: false,
+    label: 'Unseen blind invoices',
+    sub: '8 clean · 8 visual injection · 8 spoofed claim',
+  },
+  {
+    value: '0',
+    accent: true,
+    label: 'False approvals',
+    sub: 'Fail-closed across L1 policy, 3-of-3 PDF & VLM',
+  },
+  {
+    value: '22-field',
+    accent: false,
+    label: 'Ed25519 receipts',
+    sub: '600s TTL · single-use jti · offline verifiable',
+  },
+] as const;
+
+const SYNC_COLUMNS = [
+  {
+    index: '01',
+    title: 'Fail-closed contract headers',
+    body: (
+      <>
+        Every response emits <span className="po-mono">X-Polaris-Schema-Version</span> and{' '}
+        <span className="po-mono">X-Polaris-OpenAPI-Hash</span> backed by{' '}
+        <span className="po-mono">GET /api/v1/polaris/changelog</span>. The adapter pre-flights mutating calls and halts
+        before execution on breaking drift.
+      </>
+    ),
+  },
+  {
+    index: '02',
+    title: 'Structural diff & Drift Advisor',
+    body: (
+      <>
+        <span className="po-mono">POST /api/v1/polaris/sync/advise</span> and{' '}
+        <span className="po-mono">polaris-sync advise</span> run deterministic OpenAPI diffs to classify drift as none,
+        additive, or breaking alongside signed, SSRF-protected webhooks that re-verify live hashes.
+      </>
+    ),
+  },
+  {
+    index: '03',
+    title: 'Zero customer source code shared',
+    body: (
+      <>
+        Customer-hosted <span className="po-mono">polaris-sync</span> CLI and GitHub Action scan call sites locally,
+        regenerate contract types, and open a reviewable draft pull request—never auto-merged and never exfiltrating
+        your repo.
+      </>
+    ),
   },
 ] as const;
 
@@ -57,151 +124,235 @@ export default async function PolarisOnePage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: polarisLdJson() }} />
       <PolarisHeader polarisHost={polarisHost} active="terminal" />
       <p className="po-strip" role="note">
-        Demo sandbox. Scenarios use sample fixtures. Results shown here are not production verdicts.
+        Demo sandbox — scenarios use sample fixtures. Results shown here are not production verdicts.
       </p>
 
-      <section className="po-hero" aria-labelledby="polaris-hero-title">
-        <div className="po-hero-inner">
-          <div className="po-hero-copy">
-            <p className="po-micro po-amber">POLARIS ONE · TWO ENGINES IN ONE PLATFORM</p>
-            <h1 id="polaris-hero-title">Verify every payout fail-closed—and keep your API self-maintaining.</h1>
-            <p className="po-hero-lead">
-              Pre-payout multimodal verification (deterministic policy + 3-of-3 PDF consensus + Apache 2.0 Gemma 4 VLM
-              → signed Ed25519 receipt) paired with polaris-sync zero-drift contract checks. Verdicts are advice; your
-              own rules decide payment.
-            </p>
-            <div className="po-hero-ctas">
-              <a className="po-cta-primary" href="#workbench">
-                Launch Live Sandbox
-              </a>
-              <a className="po-cta-secondary" href="#pilot-request">
-                {PILOT.label}
-              </a>
+      <div className="po-shell">
+        <section className="po-hero" aria-labelledby="polaris-hero-title">
+          <div className="po-hero-top">
+            <div className="po-hero-copy">
+              <p className="po-kicker">
+                <span className="po-kicker-idx">01</span>
+                <span>POLARIS ONE · TWO ENGINES IN ONE PLATFORM</span>
+              </p>
+              <h1 id="polaris-hero-title">Verify every payout fail-closed. Keep every API self-maintaining.</h1>
             </div>
-            <p className="po-sdk-strip po-mono">
-              <span>pip install polaris-guard</span>
-              <span aria-hidden="true">·</span>
-              <span>npm install @polarisone/guard</span>
-              <span aria-hidden="true">·</span>
-              <a className="po-cta-link" href="/polaris-openapi.json">
-                OpenAPI / MCP Spec
-              </a>
-            </p>
+
+            <div className="po-hero-aside">
+              <p className="po-hero-lead">
+                Pre-payout multimodal verification (deterministic L1 policy + 3-of-3 PDF consensus + Apache 2.0 Gemma 4
+                VLM → Ed25519 signed receipt) paired with polaris-sync zero-drift contract checks. Verdicts are advice;
+                your own rules decide payment.
+              </p>
+              <div className="po-hero-ctas">
+                <a className="po-cta-primary" href="#workbench">
+                  Launch Live Sandbox
+                </a>
+                <a className="po-cta-secondary" href="#pilot-request">
+                  {PILOT.label}
+                </a>
+              </div>
+            </div>
           </div>
-          <div className="po-pillars po-pillars-engines" aria-label="Platform architecture">
+
+          <div className="po-sdk-bar">
+            <SdkInstallStrip />
+          </div>
+
+          <div className="po-col-grid-2" aria-label="Platform architecture">
             {CORE_ENGINES.map((engine) => (
-              <div key={engine.kicker} className="po-pillar">
-                <p className="po-micro po-amber">{engine.kicker}</p>
-                <h2 className="po-pillar-title">{engine.title}</h2>
-                <p className="po-pillar-body">{engine.body}</p>
+              <div key={engine.index} className="po-col-cell">
+                <div>
+                  <p className="po-kicker">
+                    <span className="po-kicker-idx">{engine.index}</span>
+                    <span>{engine.kicker}</span>
+                  </p>
+                  <h2 className="po-pillar-title">{engine.title}</h2>
+                  <p className="po-pillar-body">{engine.body}</p>
+                </div>
                 <p className="po-pillar-meta po-mono">{engine.meta}</p>
               </div>
             ))}
           </div>
+
+          <div className="po-metrics-grid" aria-label="Verified evaluation benchmarks">
+            {BENCHMARKS.map((item) => (
+              <div key={item.label} className="po-metric-cell">
+                <span className={`po-metric-val${item.accent ? ' po-metric-val-accent' : ''}`}>{item.value}</span>
+                <span className="po-metric-label">{item.label}</span>
+                <span className="po-metric-sub">{item.sub}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <div id="workbench" className="po-frame">
+          <span className="po-kicker">
+            <span className="po-kicker-idx">02</span>
+            <span>LIVE SANDBOX</span>
+          </span>
+          <p className="po-frame-meta po-mono">Input → Verify → Signed Ed25519 verdict</p>
         </div>
-      </section>
 
-      <div id="workbench" className="po-frame">
-        <span className="po-micro po-amber">LIVE SANDBOX</span>
-        <p className="po-frame-meta po-mono">Input → Verify → Signed verdict</p>
-      </div>
+        <main className="po-sandbox-wrap">
+          <PolarisWorkbench />
+        </main>
 
-      <main>
-        <PolarisWorkbench />
-      </main>
+        <section id="self-maintaining-integration" className="po-sync" aria-labelledby="polaris-sync-title">
+          <div className="po-sync-head">
+            <div>
+              <p className="po-kicker">
+                <span className="po-kicker-idx">03</span>
+                <span>SELF-MAINTAINING API &amp; MODEL LIFECYCLE</span>
+              </p>
+              <h2 id="polaris-sync-title" className="po-section-h2">
+                polaris-sync
+              </h2>
+            </div>
+            <p className="po-sync-lead">
+              Most security APIs silently break customer integrations when contracts evolve. Polaris One ships with a
+              built-in self-maintaining integration engine: pinned OpenAPI SHA-256 verification, structural drift
+              classification, migration advice, and customer-hosted draft PRs.
+            </p>
+          </div>
 
-      <section id="self-maintaining-integration" className="po-sync" aria-labelledby="polaris-sync-title">
-        <div className="po-sync-inner">
-          <p className="po-micro po-amber">Engine 02 · Self-maintaining API &amp; model lifecycle</p>
-          <h2 id="polaris-sync-title" className="po-title">
-            polaris-sync
-          </h2>
-          <p className="po-sync-lead">
-            Most security APIs silently break customer integrations when contracts evolve. Polaris One ships with a
-            built-in self-maintaining integration engine: pinned OpenAPI SHA-256 verification, structural drift
-            classification, migration advice, and customer-hosted draft PRs.
-          </p>
-          <div className="po-sync-card">
-            <ul className="po-sync-list">
-              <li>
-                <strong>Fail-closed contract headers:</strong> Every response emits{' '}
-                <span className="po-mono">X-Polaris-Schema-Version</span> and{' '}
-                <span className="po-mono">X-Polaris-OpenAPI-Hash</span> backed by{' '}
-                <span className="po-mono">GET /api/v1/polaris/changelog</span>. The adapter pre-flights mutating calls
-                and halts before execution on breaking drift.
-              </li>
-              <li>
-                <strong>Structural diff &amp; Drift Advisor:</strong>{' '}
-                <span className="po-mono">POST /api/v1/polaris/sync/advise</span> and{' '}
-                <span className="po-mono">polaris-sync advise</span> run deterministic OpenAPI diffs to classify drift
-                as none, additive, or breaking alongside signed, SSRF-protected webhooks that re-verify live hashes
-                before acting.
-              </li>
-              <li>
-                <strong>Zero customer source code shared:</strong> Customer-hosted{' '}
-                <span className="po-mono">polaris-sync</span> CLI and GitHub Action scan call sites locally, regenerate
-                contract types, and open a reviewable draft pull request (never auto-merged).
-              </li>
-            </ul>
-            <div className="po-hero-ctas">
-              <a
-                className="po-cta-secondary"
-                href={links.syncDoc}
-              >
-                Whitepaper §4: polaris-sync →
-              </a>
-              <a className="po-cta-link" href="/polaris-openapi.json">
-                OpenAPI Spec
-              </a>
-              <a className="po-cta-link" href="/api/v1/polaris/sync/check">
-                GET /api/v1/polaris/sync/check
-              </a>
-              <a className="po-cta-link" href="/api/v1/polaris/changelog">
-                GET /api/v1/polaris/changelog
-              </a>
+          <div className="po-col-grid-3">
+            {SYNC_COLUMNS.map((col) => (
+              <div key={col.index} className="po-sync-col">
+                <span className="po-kicker-idx po-mono" style={{ fontSize: 11 }}>
+                  {col.index}
+                </span>
+                <h3>{col.title}</h3>
+                <p>{col.body}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="po-sync-bar">
+            <a className="po-cta-secondary" href={links.syncDoc}>
+              Whitepaper §4: polaris-sync →
+            </a>
+            <a className="po-cta-link" href="/polaris-openapi.json">
+              OpenAPI Spec
+            </a>
+            <a className="po-cta-link" href="/api/v1/polaris/sync/check">
+              GET /api/v1/polaris/sync/check
+            </a>
+            <a className="po-cta-link" href="/api/v1/polaris/changelog">
+              GET /api/v1/polaris/changelog
+            </a>
+          </div>
+        </section>
+
+        <section id="pilot-request" className="po-pilot" aria-labelledby="pilot-request-title">
+          <div className="po-pilot-split">
+            <div className="po-pilot-copy">
+              <p className="po-kicker">
+                <span className="po-kicker-idx">04</span>
+                <span>SHADOW-MODE PILOT</span>
+              </p>
+              <h2 id="pilot-request-title" className="po-section-h2">
+                {PILOT.label}
+              </h2>
+              <p className="po-pilot-lead">{PILOT.body}</p>
+              <ul className="po-pilot-points">
+                <li>Zero payment-rail write access or funds custody—runs purely read-only beside your stack.</li>
+                <li>Test on historical invoices or 30 days of live traffic with signed Ed25519 receipts.</li>
+                <li>
+                  Direct engineering onboarding via{' '}
+                  <a className="po-link" href="mailto:pilots@polarisone.xyz">
+                    pilots@polarisone.xyz
+                  </a>
+                  .
+                </li>
+              </ul>
+            </div>
+
+            <div className="po-pilot-panel">
+              <PilotRequestForm />
             </div>
           </div>
-        </div>
-      </section>
-
-      <section id="pilot-request" className="po-pilot" aria-labelledby="pilot-request-title">
-        <div className="po-pilot-inner">
-          <p className="po-micro po-amber">Shadow-mode pilot</p>
-          <h2 id="pilot-request-title" className="po-title">
-            {PILOT.label}
-          </h2>
-          <p className="po-pilot-lead">{PILOT.body}</p>
-          <PilotRequestForm />
-        </div>
-      </section>
+        </section>
+      </div>
 
       <footer className="po-foot">
-        <div className="po-foot-row">
-          <strong>Polaris One · A product of Ursa Holdings</strong>
-          <p>Autonomous execution governance &amp; cryptographic receipt verification.</p>
+        <div className="po-foot-grid">
+          <div className="po-foot-col">
+            <strong>Polaris One</strong>
+            <p>
+              Fail-closed multimodal payout verification and self-maintaining API integration. A product of Ursa
+              Holdings.
+            </p>
+          </div>
+
+          <div className="po-foot-col">
+            <span className="po-foot-heading">Platform</span>
+            <ul className="po-foot-links">
+              <li>
+                <a href="#workbench">Live Sandbox</a>
+              </li>
+              <li>
+                <a href={links.verify}>Verify Receipt</a>
+              </li>
+              <li>
+                <a href={links.compare}>Compare</a>
+              </li>
+              <li>
+                <a href={links.trust}>Trust &amp; Security</a>
+              </li>
+            </ul>
+          </div>
+
+          <div className="po-foot-col">
+            <span className="po-foot-heading">Developers</span>
+            <ul className="po-foot-links">
+              <li>
+                <a href={links.whitepaper}>Whitepaper</a>
+              </li>
+              <li>
+                <a href={links.syncDoc}>polaris-sync Spec</a>
+              </li>
+              <li>
+                <a href="/polaris-openapi.json">OpenAPI / MCP Spec</a>
+              </li>
+              <li>
+                <a href="/.well-known/polaris-agent-card.json">Agent Card</a>
+              </li>
+            </ul>
+          </div>
+
+          <div className="po-foot-col">
+            <span className="po-foot-heading">SDKs &amp; Pilots</span>
+            <ul className="po-foot-links">
+              <li>
+                <a href="https://pypi.org/project/polaris-guard/" target="_blank" rel="noreferrer">
+                  PyPI · polaris-guard
+                </a>
+              </li>
+              <li>
+                <a href="https://www.npmjs.com/package/@polarisone/guard" target="_blank" rel="noreferrer">
+                  npm · @polarisone/guard
+                </a>
+              </li>
+              <li>
+                <a href="#pilot-request">Request Pilot</a>
+              </li>
+              <li>
+                <a href="mailto:pilots@polarisone.xyz">pilots@polarisone.xyz</a>
+              </li>
+              {!polarisHost ? (
+                <li>
+                  <a href="/products">All Ursa Holdings Products</a>
+                </li>
+              ) : null}
+            </ul>
+          </div>
         </div>
-        <p className="po-foot-micro">
-          Verdicts are advice. Your own rules decide payment.{' '}
-          <a className="po-link" href={links.trust}>
-            Trust &amp; Security
-          </a>
-          {' · '}
-          <a className="po-link" href="/.well-known/polaris-agent-card.json">
-            Agent Card
-          </a>
-          {' · '}
-          <a className="po-link" href="/polaris-openapi.json">
-            OpenAPI
-          </a>
-          {!polarisHost ? (
-            <>
-              {' · '}
-              <a className="po-link" href="/products">
-                All Ursa Holdings Products
-              </a>
-            </>
-          ) : null}
-        </p>
+
+        <div className="po-foot-bottom">
+          <span>Verdicts are advice. Your own rules decide payment.</span>
+          <span className="po-mono">polarisone.xyz</span>
+        </div>
       </footer>
     </div>
   );
