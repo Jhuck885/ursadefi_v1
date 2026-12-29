@@ -31,6 +31,7 @@ function buildSummary(): string {
     `- [Ed25519 Public Keys](${BASE}/api/v1/polaris/keys/ed25519_polaris_demo_v1)`,
     `- [Zero-Signup Sandbox Credentials](${BASE}/api/v1/polaris/sandbox)`,
     `- [OpenAPI 3.1 Spec](${BASE}/polaris-openapi.json)`,
+    `- [Python & TypeScript Guardrail SDKs (LangChain, OpenAI Agents, CrewAI)](https://github.com/Jhuck885/ursadefi_v1/tree/main/sdk)`,
     `- [Self-Maintaining Changelog (polaris-sync)](${BASE}/api/v1/polaris/changelog)`,
     `- [Drift Check (polaris-sync)](${BASE}/api/v1/polaris/sync/check)`,
     '',

@@ -72,8 +72,10 @@ Template `server.json`:
 - [Polaris One](https://polarisone.xyz/) - Remote MCP & VLM execution guardrail for enterprise AI agents (`PASS` / `FAIL` / `ESCALATE` with Ed25519 receipts). Endpoint: https://polarisone.xyz/api/v1/polaris/mcp
 ```
 
-## 7. LangChain / CrewAI / OpenAI Agents Integration Snippet
+## 7. LangChain / CrewAI / OpenAI Agents Integration & SDKs
 
-- Get scoped sandbox credentials without signup: `GET https://polarisone.xyz/api/v1/polaris/sandbox`
-- Scan ERP/CRM/payment actions via `POST https://polarisone.xyz/api/v1/polaris/scan` (or MCP tool `polaris_scan_transaction`) before payout execution.
+- Official SDKs & Adapters (`polaris-guard` for Python, `@polarisone/guard` for TypeScript): `https://github.com/Jhuck885/ursadefi_v1/tree/main/sdk`
+- Install Python SDK: `pip install "git+https://github.com/Jhuck885/ursadefi_v1.git#subdirectory=sdk/python"`
+- Get scoped sandbox credentials without signup: `POST https://polarisone.xyz/api/v1/polaris/sandbox` (or `PolarisGuard.sandbox()`).
+- Scan ERP/CRM/payment actions via `POST https://polarisone.xyz/api/v1/polaris/scan` (or adapters `as_langchain_tool`, `as_openai_agent_tool`, `as_crewai_tool`) before payout execution.
 - Verify any returned Ed25519 receipt without auth: `POST https://polarisone.xyz/api/v1/polaris/receipts/verify`.

@@ -1,0 +1,31 @@
+{
+  "name": "@polarisone/guard",
+  "version": "1.1.0",
+  "description": "Drop-in multimodal transaction verification and Ed25519 receipt guardrail SDK for AI agents (TypeScript / JavaScript).",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://polarisone.xyz/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Jhuck885/ursadefi_v1.git",
+    "directory": "sdk/typescript"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./adapters": "./src/adapters.ts"
+  },
+  "keywords": [
+    "polaris-one",
+    "ai-agents",
+    "guardrail",
+    "mcp",
+    "a2a",
+    "vlm",
+    "ed25519",
+    "langchain",
+    "openai-agents"
+  ],
+  "engines": {
+    "node": ">=18"
+  }
+}
