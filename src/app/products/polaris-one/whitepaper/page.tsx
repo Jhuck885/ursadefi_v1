@@ -49,7 +49,7 @@ export default async function PolarisWhitepaperPage() {
       />
 
       <p className="po-strip" role="note">
-        RESEARCH &amp; ARCHITECTURE BRIEF · REV 2 · THREE SEPARATE LAYERS: URSA INVOICE · POLARIS ONE · POLARIS-SYNC
+        RESEARCH &amp; ARCHITECTURE BRIEF · REV 3 · TWO CORE ENGINES: POLARIS ONE VERIFICATION + POLARIS-SYNC
       </p>
 
       <main className="po-wp-shell">

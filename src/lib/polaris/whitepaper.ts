@@ -3,8 +3,8 @@ import path from 'node:path';
 import { headingId, inlineText, parseMarkdown, type Block } from '@/lib/blog/markdown';
 
 export const POLARIS_WHITEPAPER_PATH = '/products/polaris-one/whitepaper';
-export const POLARIS_WHITEPAPER_DATE = '2026-12-23';
-export const POLARIS_WHITEPAPER_AUTHOR = 'VERT (@UrsaDeFi)';
+export const POLARIS_WHITEPAPER_DATE = '2026-12-29';
+export const POLARIS_WHITEPAPER_AUTHOR = 'Polaris One Engineering';
 
 export type PolarisTocItem = {
   id: string;
