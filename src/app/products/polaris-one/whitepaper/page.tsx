@@ -15,12 +15,12 @@ export async function generateMetadata(): Promise<Metadata> {
   const canonicalUrl = polarisHost ? 'https://polarisone.xyz/whitepaper' : POLARIS_WHITEPAPER_PATH;
   const paper = getPolarisWhitepaper();
   return {
-    title: { absolute: `${paper.title} | Polaris One` },
+    title: { absolute: 'Whitepaper | PolarisOne' },
     description: paper.subtitle,
     alternates: { canonical: canonicalUrl },
     openGraph: {
       type: 'article',
-      siteName: 'Polaris One',
+      siteName: 'PolarisOne',
       title: paper.title,
       description: paper.subtitle,
       url: canonicalUrl,

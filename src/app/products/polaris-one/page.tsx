@@ -16,21 +16,30 @@ export async function generateMetadata(): Promise<Metadata> {
   const canonicalUrl = polarisHost ? 'https://polarisone.xyz/' : POLARIS_PATH;
   const iconUrl = polarisHost ? 'https://polarisone.xyz/polaris-icon-512.png' : '/polaris-icon-512.png';
   return {
-    title: { absolute: POLARIS_META.title },
+    title: { absolute: 'PolarisOne' },
     description: POLARIS_META.description,
-    applicationName: 'Polaris One',
+    applicationName: 'PolarisOne',
     alternates: { canonical: canonicalUrl },
+    icons: {
+      icon: [
+        { url: '/polaris-icon.svg?v=2', type: 'image/svg+xml' },
+        { url: '/polaris-icon-32.png?v=2', type: 'image/png', sizes: '32x32' },
+        { url: '/polaris-favicon.ico?v=2', sizes: 'any' },
+      ],
+      shortcut: '/polaris-favicon.ico?v=2',
+      apple: '/polaris-apple-touch-icon.png?v=2',
+    },
     openGraph: {
-      title: POLARIS_META.title,
+      title: 'PolarisOne',
       description: POLARIS_META.description,
       url: canonicalUrl,
-      siteName: 'Polaris One',
+      siteName: 'PolarisOne',
       type: 'website',
-      images: [{ url: iconUrl, width: 512, height: 512, alt: 'Polaris One logo' }],
+      images: [{ url: iconUrl, width: 512, height: 512, alt: 'PolarisOne logo' }],
     },
     twitter: {
       card: 'summary',
-      title: POLARIS_META.title,
+      title: 'PolarisOne',
       description: POLARIS_META.description,
       images: [iconUrl],
     },
