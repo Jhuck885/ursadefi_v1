@@ -186,6 +186,10 @@ export default async function PolarisOnePage() {
         </div>
         <p className="po-foot-micro">
           Verdicts are advice. Your own rules decide payment.{' '}
+          <a className="po-link" href={links.trust}>
+            Trust &amp; Security
+          </a>
+          {' · '}
           <a className="po-link" href="/.well-known/polaris-agent-card.json">
             Agent Card
           </a>

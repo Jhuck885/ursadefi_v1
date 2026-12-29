@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: { absolute: 'Compare AI Agent Guardrails | Polaris One' },
     description:
-      'Architectural comparison of Polaris One (Apache 2.0 Gemma 4 VLM, 3-of-3 consensus, human escalation flywheel, split-plane KMS) vs text-only agent payment guards.',
+      'Architectural comparison of Polaris One (Apache 2.0 Gemma 4 VLM, 3-of-3 consensus, human escalation flywheel, Ed25519 receipts) vs text-only agent payment guards.',
     applicationName: 'Polaris One',
     alternates: { canonical: canonicalUrl },
     openGraph: {
@@ -52,7 +52,8 @@ const COMPARISON_ROWS = [
   },
   {
     capability: 'Data Custody & Breach Resilience',
-    polaris: 'Split-plane zero-knowledge storage (redacted metadata ledger + split-KEK encrypted blobs)',
+    polaris:
+      'Raw PDFs/images are not persisted in Postgres (SHA-256 hashes + signed receipts only); split-KEK VPC envelope storage on enterprise roadmap',
     screwtape: 'In-memory evaluation + salted duplicate hashes on single-cloud Workers/D1',
     others: 'Hosted SaaS logs / tenant telemetry retention',
   },
