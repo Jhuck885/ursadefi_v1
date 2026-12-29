@@ -92,12 +92,11 @@ export async function runAdapt(
     case 'breaking': {
       const remote = await fetchVerifiedRemote(options);
       const scan = scanRepo(root);
-      const body = `${buildAdaptPrBody(classified)}\nCall sites were left unchanged except for mapped rename_field replacements already handled by sync.\n`;
+      const body = `${buildAdaptPrBody(classified)}\nCall sites were left unchanged for human review (${scan.hits.length} Polaris call sites scanned).\n`;
       const titleFile = options.prTitleFile ?? '.polaris-sync/pr-title.txt';
       const bodyFile = options.prBodyFile ?? '.polaris-sync/pr-body.md';
       writeContained(root, titleFile, `${buildPrTitle(remote.changelog.schema_version)}\n`, 'PR title file');
       writeContained(root, bodyFile, body, 'PR body file');
-      void scan;
       return { drift: 'breaking', changed: [titleFile, bodyFile], exitCode: 3 };
     }
     default: {

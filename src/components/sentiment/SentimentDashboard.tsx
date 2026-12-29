@@ -934,6 +934,37 @@ export default function SentimentDashboard({
   const [data, setData] = useState<SentimentApiResponse>(initialData);
   const [loadingRange, setLoadingRange] = useState<SentimentRange | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [briefState, setBriefState] = useState<{
+    loading: boolean;
+    error: string | null;
+    data: {
+      configured: boolean;
+      model: string;
+      cached: boolean;
+      brief: { headline: string; summary: string; drivers: string[]; watch_item: string } | null;
+    } | null;
+  }>({ loading: false, error: null, data: null });
+
+  const loadGeminiBrief = async () => {
+    setBriefState((prev) => ({ ...prev, loading: true, error: null }));
+    try {
+      const res = await fetch('/api/btc-sentiment/brief');
+      const json = (await res.json()) as {
+        configured: boolean;
+        model: string;
+        cached: boolean;
+        brief: { headline: string; summary: string; drivers: string[]; watch_item: string } | null;
+        error?: string;
+      };
+      if (!res.ok) {
+        setBriefState({ loading: false, error: json.error || 'Could not load brief.', data: null });
+        return;
+      }
+      setBriefState({ loading: false, error: json.error ?? null, data: json });
+    } catch {
+      setBriefState({ loading: false, error: 'Failed to reach brief endpoint.', data: null });
+    }
+  };
 
   const latest = data.latest;
   const pillars: Record<PillarKey, PillarReading> | null = latest
@@ -1119,6 +1150,51 @@ export default function SentimentDashboard({
             </p>
           </div>
         </div>
+      </section>
+
+      {/* AI Market Brief (Gemini Free Tier) */}
+      <section className="card rounded-2xl p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold">AI Pillar Brief (Gemini)</h2>
+            <p className="text-xs text-[var(--text-muted)]">
+              Cached 15-minute telemetry summary of the four pillars above. Informational only, not financial advice.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={briefState.loading || !latest}
+            onClick={() => void loadGeminiBrief()}
+            className="px-3.5 py-1.5 rounded-full border border-[var(--border-color)] text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] transition disabled:opacity-50"
+          >
+            {briefState.loading ? 'Summarizing…' : briefState.data?.brief ? 'Refresh brief' : 'Generate AI brief'}
+          </button>
+        </div>
+        {briefState.error && <p className="text-xs text-[var(--danger)]">{briefState.error}</p>}
+        {briefState.data && !briefState.data.configured && (
+          <p className="text-xs text-[var(--text-muted)]">
+            Set <code className="font-mono">GEMINI_API_KEY</code> (free Google AI Studio key) to enable cached Gemini market briefs.
+          </p>
+        )}
+        {briefState.data?.brief && (
+          <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-4 space-y-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong className="text-sm text-[var(--text-primary)]">{briefState.data.brief.headline}</strong>
+              <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                {briefState.data.model} {briefState.data.cached ? '· cached' : '· live'}
+              </span>
+            </div>
+            <p className="text-[var(--text-secondary)] leading-relaxed">{briefState.data.brief.summary}</p>
+            <ul className="list-disc pl-5 space-y-1 text-[var(--text-secondary)]">
+              {briefState.data.brief.drivers.map((d) => (
+                <li key={d}>{d}</li>
+              ))}
+            </ul>
+            <p className="text-[var(--text-muted)] pt-1 border-t border-[var(--border-color)]">
+              <strong>Watch:</strong> {briefState.data.brief.watch_item}
+            </p>
+          </div>
+        )}
       </section>
 
       {/* Trend Chart */}
