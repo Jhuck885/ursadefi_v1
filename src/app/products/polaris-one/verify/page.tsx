@@ -5,23 +5,30 @@ import ReceiptVerifierClient from '@/components/polaris/ReceiptVerifierClient';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = {
-  title: { absolute: 'Verify Ed25519 Receipt | Polaris One' },
-  description:
-    'Public zero-auth cryptographic verifier for Polaris One Ed25519 receipts across SAP, Salesforce, AP invoice, and payment rail gates.',
-  applicationName: 'Polaris One',
-  openGraph: {
-    type: 'website',
-    siteName: 'Polaris One',
-    title: 'Verify Ed25519 Receipt | Polaris One',
-    description: 'Public zero-auth cryptographic verifier for Polaris One Ed25519 receipts.',
-  },
-  twitter: {
-    card: 'summary',
-    title: 'Verify Ed25519 Receipt | Polaris One',
-    description: 'Public zero-auth cryptographic verifier for Polaris One Ed25519 receipts.',
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const h = await headers();
+  const polarisHost = h.get('x-polaris-host') === '1';
+  const canonicalUrl = polarisHost ? 'https://polarisone.xyz/verify' : '/products/polaris-one/verify';
+  return {
+    title: { absolute: 'Verify Ed25519 Receipt | Polaris One' },
+    description:
+      'Public zero-auth cryptographic verifier for Polaris One Ed25519 receipts across SAP, Salesforce, AP invoice, and payment rail gates.',
+    applicationName: 'Polaris One',
+    alternates: { canonical: canonicalUrl },
+    openGraph: {
+      type: 'website',
+      siteName: 'Polaris One',
+      title: 'Verify Ed25519 Receipt | Polaris One',
+      description: 'Public zero-auth cryptographic verifier for Polaris One Ed25519 receipts.',
+      url: canonicalUrl,
+    },
+    twitter: {
+      card: 'summary',
+      title: 'Verify Ed25519 Receipt | Polaris One',
+      description: 'Public zero-auth cryptographic verifier for Polaris One Ed25519 receipts.',
+    },
+  };
+}
 
 export default async function PolarisVerifyPage() {
   const h = await headers();

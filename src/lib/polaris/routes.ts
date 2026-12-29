@@ -3,6 +3,7 @@ export type PolarisLinks = {
   whitepaper: string;
   verify: string;
   compare: string;
+  trust: string;
   pilot: string;
   syncDoc: string;
 };
@@ -17,6 +18,7 @@ export function polarisLinks(polarisHost: boolean): PolarisLinks {
     whitepaper,
     verify: `${prefix}/verify`,
     compare: `${prefix}/compare`,
+    trust: `${prefix}/trust`,
     pilot: `${home}#pilot-request`,
     syncDoc: `${whitepaper}#4-polaris-sync-keeping-a-polaris-one-integration-current`,
   };

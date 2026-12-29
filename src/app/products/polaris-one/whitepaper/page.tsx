@@ -10,16 +10,20 @@ import { getPolarisWhitepaper, POLARIS_WHITEPAPER_PATH } from '@/lib/polaris/whi
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
+  const h = await headers();
+  const polarisHost = h.get('x-polaris-host') === '1';
+  const canonicalUrl = polarisHost ? 'https://polarisone.xyz/whitepaper' : POLARIS_WHITEPAPER_PATH;
   const paper = getPolarisWhitepaper();
   return {
     title: { absolute: `${paper.title} | Polaris One` },
     description: paper.subtitle,
-    alternates: { canonical: POLARIS_WHITEPAPER_PATH },
+    alternates: { canonical: canonicalUrl },
     openGraph: {
       type: 'article',
+      siteName: 'Polaris One',
       title: paper.title,
       description: paper.subtitle,
-      url: POLARIS_WHITEPAPER_PATH,
+      url: canonicalUrl,
       publishedTime: paper.date,
     },
     twitter: {

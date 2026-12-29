@@ -112,7 +112,7 @@ function presentation(verdict: Verdict): { headline: string; action: string; wor
     case 'PASS':
       return {
         headline: 'Invoice matches the buyer policy.',
-        action: 'Agent action: Cleared for autonomous payout',
+        action: 'Agent action: Policy checks passed — signed receipt ready for payment rail',
         wordClass: 'po-pass-word',
         banner: 'po-banner-pass',
         badge: 'po-badge-pass',
@@ -591,7 +591,11 @@ export default function PolarisWorkbench() {
             }}
           />
         </div>
-        {file ? <p className="po-help">Raw PDF bytes hashed with SHA-256. Sample fixtures use deterministic checks; uploaded PDFs run live 3-model verification against the buyer policy.</p> : null}
+        <p className="po-help">
+          {file
+            ? 'Raw PDF bytes are hashed with SHA-256 and screened across 3 model families via Vercel AI Gateway. Raw PDF bytes are not stored in our database.'
+            : 'Sample fixtures run deterministic zero-cost checks. Uploaded demo PDFs are hashed with SHA-256 and screened across 3 model families (Claude, GPT, Gemini) via Vercel AI Gateway—raw PDF bytes are not stored in our database. For confidential production invoices, request a Shadow-Mode Pilot below.'}
+        </p>
 
         {invoice ? (
           <InvoiceRows invoice={invoice} marks={marks} fixtureId={fixtureId} />

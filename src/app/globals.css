@@ -160,6 +160,11 @@ html, body {
 }
 .btn-secondary:hover:not(:disabled),
 .btn-outline:hover:not(:disabled) { background-color: var(--btn-outline-hover-bg); }
+.dark .btn-secondary,
+.dark .btn-outline {
+  border-color: var(--brand-ink);
+  color: #5EEAD4;
+}
 
 .btn-primary:focus-visible,
 .btn-secondary:focus-visible,

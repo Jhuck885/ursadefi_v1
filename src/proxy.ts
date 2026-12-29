@@ -8,6 +8,9 @@ const POLARIS_PAGE_REWRITES: Record<string, string> = {
   '/blog': '/products/polaris-one/whitepaper',
   '/verify': '/products/polaris-one/verify',
   '/compare': '/products/polaris-one/compare',
+  '/trust': '/products/polaris-one/trust',
+  '/security': '/products/polaris-one/trust',
+  '/privacy': '/products/polaris-one/trust',
 };
 
 const POLARIS_DISCOVERY_REWRITES: Record<string, string> = {
@@ -36,7 +39,8 @@ export function proxy(request: NextRequest) {
     path === '/products/polaris-one' ||
     path === '/products/polaris-one/whitepaper' ||
     path === '/products/polaris-one/verify' ||
-    path === '/products/polaris-one/compare';
+    path === '/products/polaris-one/compare' ||
+    path === '/products/polaris-one/trust';
 
   if (isPolarisProductPath || (isPolarisHost && path in POLARIS_PAGE_REWRITES)) {
     requestHeaders.set('x-polaris-page', '1');
@@ -69,6 +73,9 @@ export const config = {
     '/blog',
     '/verify',
     '/compare',
+    '/trust',
+    '/security',
+    '/privacy',
     '/llms.txt',
     '/llms-full.txt',
     '/.well-known/polaris-agent-card.json',
@@ -81,5 +88,6 @@ export const config = {
     '/products/polaris-one/whitepaper',
     '/products/polaris-one/verify',
     '/products/polaris-one/compare',
+    '/products/polaris-one/trust',
   ],
 };

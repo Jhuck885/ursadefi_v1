@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { POLARIS_SCHEMA_VERSION } from '@/lib/polaris/changelog';
 import { polarisLinks } from '@/lib/polaris/routes';
 
-type NavKey = 'terminal' | 'whitepaper' | 'verify' | 'compare';
+type NavKey = 'terminal' | 'whitepaper' | 'verify' | 'compare' | 'trust';
 
 type Props = {
   polarisHost: boolean;
@@ -26,6 +26,11 @@ export default function PolarisHeader({ polarisHost, active, statusLabel }: Prop
       </Link>
 
       <nav className="po-nav" aria-label="Polaris One Navigation">
+        {!polarisHost ? (
+          <Link className="po-nav-link po-nav-parent" href="/products">
+            ← All Products
+          </Link>
+        ) : null}
         <Link className={`po-nav-link${active === 'terminal' ? ' is-active' : ''}`} href={links.home}>
           Terminal
         </Link>
@@ -34,6 +39,9 @@ export default function PolarisHeader({ polarisHost, active, statusLabel }: Prop
         </Link>
         <Link className={`po-nav-link${active === 'compare' ? ' is-active' : ''}`} href={links.compare}>
           Compare
+        </Link>
+        <Link className={`po-nav-link${active === 'trust' ? ' is-active' : ''}`} href={links.trust}>
+          Trust
         </Link>
         <Link className={`po-nav-link${active === 'whitepaper' ? ' is-active' : ''}`} href={links.whitepaper}>
           Whitepaper
