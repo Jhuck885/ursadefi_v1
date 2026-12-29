@@ -1,6 +1,7 @@
 import { metric } from '@vercel/functions';
 import { clientIp } from '@/lib/auth-store';
 import { MissingEnvError } from '@/lib/env.server';
+import { consumePilotDurableRateLimit } from '@/lib/polaris/durable-limits';
 import { polarisJson } from '@/lib/polaris/http';
 import { consumePilotRateLimit } from '@/lib/polaris/pilot-rate-limit';
 import { validatePilotRequest } from '@/lib/polaris/pilot-request';
@@ -45,7 +46,8 @@ export async function POST(request: Request): Promise<Response> {
     return json({ error: 'Pilot requests are temporarily unavailable.' }, 503);
   }
 
-  const limit = consumePilotRateLimit(clientIp(request));
+  const ip = clientIp(request);
+  const limit = consumePilotRateLimit(ip);
   if (!limit.ok) {
     return json(
       { error: 'Too many pilot requests. Try again later.' },
@@ -75,6 +77,19 @@ export async function POST(request: Request): Promise<Response> {
       const neverKind: never = checked;
       return neverKind;
     }
+  }
+
+  const durableLimit = await consumePilotDurableRateLimit(ip);
+  if (!durableLimit.ok) {
+    return json(
+      {
+        error: durableLimit.unavailable
+          ? 'Pilot requests are temporarily unavailable.'
+          : 'Too many pilot requests. Try again later.',
+      },
+      durableLimit.unavailable ? 503 : 429,
+      { 'Retry-After': String(durableLimit.retryAfterSec) },
+    );
   }
 
   let saved: { id: string };
