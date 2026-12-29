@@ -18,7 +18,7 @@ function buildSummary(): string {
     '',
     '## Core Surfaces',
     `- [Live Terminal & Workbench](${BASE}/)`,
-    `- [Whitepaper & Architecture (Rev 2)](${BASE}/whitepaper)`,
+    `- [Whitepaper & Architecture (Rev 3)](${BASE}/whitepaper)`,
     `- [Public Ed25519 Receipt Verifier](${BASE}/verify)`,
     `- [Guardrail Comparison Matrix](${BASE}/compare)`,
     '',

@@ -32,36 +32,18 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-const TRUST_PILLARS = [
+const CORE_ENGINES = [
   {
-    kicker: '01 · SERVER-BOUND POLICY (LIVE)',
-    title: 'L1 Deterministic Gate',
-    body: 'Vendor & Payout Match, PO & Line-Item Math, Duplicate Check, and Spend Cap enforced server-side. Inline overrides are rejected.',
+    kicker: 'ENGINE 01 · FAIL-CLOSED VERIFICATION (LIVE)',
+    title: 'Multimodal Payout Guardrail + Ed25519 Receipts',
+    body: 'Server-bound L1 policy caps, 3-of-3 PDF consensus, and a self-hosted Apache 2.0 Gemma 4 VLM (40/40 holdout; 24/24 unseen blind invoices, 0 false approvals) returning a 22-field Ed25519-signed receipt.',
+    meta: 'L1 Policy · 3-of-3 PDF · Gemma 4 VLM · Ed25519',
   },
   {
-    kicker: '02 · 3-OF-3 AI CONSENSUS (LIVE)',
-    title: 'Three Distinct Model Families',
-    body: 'Uploaded PDFs screen across anthropic/claude-haiku-5.5, openai/gpt-5-mini, and google/gemini-3-flash. Disagreement fails closed.',
-  },
-  {
-    kicker: '03 · CRYPTOGRAPHIC PROOF (LIVE)',
-    title: 'Ed25519 Signed Receipts',
-    body: 'Every verdict returns a 22-field Ed25519-signed receipt (600 s TTL, single-use jti) verifiable offline via GET /api/v1/polaris/keys/{keyId}.',
-  },
-  {
-    kicker: '04 · CUSTOM VLM (LIVE · GEMMA 4)',
-    title: 'Gemma 4 E4B QLoRA · Apache 2.0',
-    body: 'Self-hosted Apache 2.0 Gemma 4 VLM scanning SAP, Salesforce, and payment screenshots with human escalation (40/40 synthetic holdout, 0 false approvals; 24/24 external blind invoices: 8/8 clean, 8/8 injection, 8/8 spoof).',
-  },
-  {
-    kicker: '05 · SELF-MAINTAINING API (LIVE · POLARIS-SYNC)',
-    title: 'Zero-Drift Contract Sync & Advise',
-    body: 'Fail-closed schema-header checks, structural OpenAPI diffing (polaris-sync advise), signed drift webhooks, and customer-hosted draft PRs—without Polaris One ever receiving your source code.',
-  },
-  {
-    kicker: '06 · AUTONOMOUS LIFECYCLE (LIVE)',
-    title: 'Self-Maintaining VLM & Flywheel',
-    body: 'Scheduled daily health watchdog, encrypted split-KEK snapshot rotation, and human-escalation flywheel tracking behind a zero-false-approval release gate.',
+    kicker: 'ENGINE 02 · SELF-MAINTAINING API (LIVE)',
+    title: 'polaris-sync Contract Drift & VLM Lifecycle',
+    body: 'Fail-closed OpenAPI SHA-256 headers, structural diffing (polaris-sync advise), signed webhooks, and customer-hosted draft PRs without sharing source code—plus daily VLM health & flywheel maintenance.',
+    meta: 'OpenAPI SHA-256 · Drift Advisor · Draft PRs · Daily Watchdog',
   },
 ] as const;
 
@@ -81,13 +63,12 @@ export default async function PolarisOnePage() {
       <section className="po-hero" aria-labelledby="polaris-hero-title">
         <div className="po-hero-inner">
           <div className="po-hero-copy">
-            <p className="po-micro po-amber">POLARIS ONE · VERIFICATION + SELF-MAINTAINING API · V1</p>
-            <h1 id="polaris-hero-title">Polaris One verifies every payout fail-closed—and keeps your API integration self-maintaining.</h1>
+            <p className="po-micro po-amber">POLARIS ONE · TWO ENGINES IN ONE PLATFORM</p>
+            <h1 id="polaris-hero-title">Verify every payout fail-closed—and keep your API self-maintaining.</h1>
             <p className="po-hero-lead">
-              Two production engines in one platform: pre-payout multimodal verification (deterministic policy + 3-of-3
-              PDF consensus + Apache 2.0 Gemma 4 VLM → signed Ed25519 receipt) paired with polaris-sync contract drift
-              detection, structural OpenAPI diffing, and automated draft-PR maintenance. Verdicts are advice; your own
-              rules decide payment.
+              Pre-payout multimodal verification (deterministic policy + 3-of-3 PDF consensus + Apache 2.0 Gemma 4 VLM
+              → signed Ed25519 receipt) paired with polaris-sync zero-drift contract checks. Verdicts are advice; your
+              own rules decide payment.
             </p>
             <div className="po-hero-ctas">
               <a className="po-cta-primary" href="#workbench">
@@ -96,29 +77,24 @@ export default async function PolarisOnePage() {
               <a className="po-cta-secondary" href="#pilot-request">
                 {PILOT.label}
               </a>
-              <a className="po-cta-secondary" href="#self-maintaining-integration">
-                Self-Maintaining Sync
-              </a>
-              <a className="po-cta-secondary" href={links.whitepaper}>
-                Whitepaper &amp; Blog
-              </a>
-              <a className="po-cta-secondary" href={links.verify}>
-                Verify Receipt
-              </a>
-              <a className="po-cta-link" href={links.compare}>
-                Compare
-              </a>
+            </div>
+            <p className="po-sdk-strip po-mono">
+              <span>pip install polaris-guard</span>
+              <span aria-hidden="true">·</span>
+              <span>npm install @polarisone/guard</span>
+              <span aria-hidden="true">·</span>
               <a className="po-cta-link" href="/polaris-openapi.json">
                 OpenAPI / MCP Spec
               </a>
-            </div>
+            </p>
           </div>
-          <div className="po-pillars" aria-label="Platform architecture">
-            {TRUST_PILLARS.map((pillar) => (
-              <div key={pillar.kicker} className="po-pillar">
-                <p className="po-micro po-amber">{pillar.kicker}</p>
-                <h2 className="po-pillar-title">{pillar.title}</h2>
-                <p className="po-pillar-body">{pillar.body}</p>
+          <div className="po-pillars po-pillars-engines" aria-label="Platform architecture">
+            {CORE_ENGINES.map((engine) => (
+              <div key={engine.kicker} className="po-pillar">
+                <p className="po-micro po-amber">{engine.kicker}</p>
+                <h2 className="po-pillar-title">{engine.title}</h2>
+                <p className="po-pillar-body">{engine.body}</p>
+                <p className="po-pillar-meta po-mono">{engine.meta}</p>
               </div>
             ))}
           </div>
@@ -172,7 +148,7 @@ export default async function PolarisOnePage() {
                 className="po-cta-secondary"
                 href={links.syncDoc}
               >
-                polaris-sync Architecture (Whitepaper §4) →
+                Whitepaper §4: polaris-sync →
               </a>
               <a className="po-cta-link" href="/polaris-openapi.json">
                 OpenAPI Spec
