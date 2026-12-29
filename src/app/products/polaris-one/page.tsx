@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import PilotRequestForm from '@/components/polaris/PilotRequestForm';
 import PolarisHeader from '@/components/polaris/PolarisHeader';
+import PolarisLogo from '@/components/polaris/PolarisLogo';
 import PolarisWorkbench from '@/components/polaris/PolarisWorkbench';
 import SdkInstallStrip from '@/components/polaris/SdkInstallStrip';
 import { polarisLinks } from '@/lib/polaris/routes';
@@ -13,6 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const h = await headers();
   const polarisHost = h.get('x-polaris-host') === '1';
   const canonicalUrl = polarisHost ? 'https://polarisone.xyz/' : POLARIS_PATH;
+  const iconUrl = polarisHost ? 'https://polarisone.xyz/polaris-icon-512.png' : '/polaris-icon-512.png';
   return {
     title: { absolute: POLARIS_META.title },
     description: POLARIS_META.description,
@@ -24,11 +26,13 @@ export async function generateMetadata(): Promise<Metadata> {
       url: canonicalUrl,
       siteName: 'Polaris One',
       type: 'website',
+      images: [{ url: iconUrl, width: 512, height: 512, alt: 'Polaris One logo' }],
     },
     twitter: {
       card: 'summary',
       title: POLARIS_META.title,
       description: POLARIS_META.description,
+      images: [iconUrl],
     },
   };
 }
@@ -278,7 +282,10 @@ export default async function PolarisOnePage() {
       <footer className="po-foot">
         <div className="po-foot-grid">
           <div className="po-foot-col">
-            <strong>Polaris One</strong>
+            <span className="po-brand">
+              <PolarisLogo size={20} />
+              <strong>Polaris One</strong>
+            </span>
             <p>
               Fail-closed multimodal payout verification and self-maintaining API integration. A product of Ursa
               Holdings.

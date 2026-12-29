@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import PolarisLogo from '@/components/polaris/PolarisLogo';
 import { POLARIS_SCHEMA_VERSION } from '@/lib/polaris/changelog';
 import { polarisLinks } from '@/lib/polaris/routes';
 
@@ -19,14 +20,7 @@ export default function PolarisHeader({ polarisHost, active, statusLabel }: Prop
     <header className="po-top">
       <div className="po-top-inner">
         <Link className="po-brand" href={links.home} aria-label="Polaris One">
-          <span className="po-brand-mark" aria-hidden="true">
-            <svg width="14" height="14" viewBox="0 0 24 24">
-              <path
-                d="M12 2.5 14.5 9.1H21.2L15.8 13.1 17.8 19.7 12 15.8 6.2 19.7 8.2 13.1 2.8 9.1H9.5Z"
-                fill="#f97316"
-              />
-            </svg>
-          </span>
+          <PolarisLogo size={26} />
           <span className="po-word">Polaris One</span>
         </Link>
 
