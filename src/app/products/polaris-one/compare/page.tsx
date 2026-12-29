@@ -53,7 +53,7 @@ const COMPARISON_ROWS = [
   {
     capability: 'Data Custody & Breach Resilience',
     polaris:
-      'Raw PDFs/images are not persisted in Postgres (SHA-256 hashes + signed receipts only); split-KEK VPC envelope storage on enterprise roadmap',
+      'AP Gate stores SHA-256 hashes + signed receipts only (no raw PDFs in Postgres); VLM service implements split-plane hash-chained ledger + AES-256-GCM split-KEK evidence envelopes (optional Azure Postgres/Blob)',
     screwtape: 'In-memory evaluation + salted duplicate hashes on single-cloud Workers/D1',
     others: 'Hosted SaaS logs / tenant telemetry retention',
   },
