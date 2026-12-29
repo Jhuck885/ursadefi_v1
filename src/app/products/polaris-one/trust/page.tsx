@@ -42,15 +42,21 @@ const SUBPROCESSORS = [
   },
   {
     name: 'Self-Hosted GPU Inference (Modal / VPC)',
-    role: 'Runs Apache 2.0 Google Gemma 4 E4B QLoRA (polaris-vlm-gemma4-e4b-lora)',
-    data: 'Transient screenshot bytes & agent claim payload for visual verification; fails closed to ESCALATE if unreachable',
+    role: 'Runs Apache 2.0 Google Gemma 4 E4B QLoRA (polaris-vlm-gemma4-e4b-lora) with split-plane ledger & AES-256-GCM evidence envelopes',
+    data: 'Screenshot bytes & agent claim payload for visual verification (min_containers=0, 120s idle scaledown); fails closed to ESCALATE if unreachable',
     scope: 'Live (Agentic Vision Guard)',
   },
   {
     name: 'Supabase (Postgres)',
-    role: 'Tenant policy store, signed receipt ledger, duplicate fingerprints, escalation metadata, pilot leads',
+    role: 'Web API tenant policy store, signed receipt ledger, duplicate fingerprints, escalation metadata, pilot leads',
     data: 'Structured metadata, SHA-256 hashes, signed receipt JSON, and contact submissions (no raw PDF or raw screenshot blobs)',
-    scope: 'Live (Persistence)',
+    scope: 'Live (API Persistence)',
+  },
+  {
+    name: 'Microsoft Azure (Optional Enterprise Adapters)',
+    role: 'Optional Plane 1 PostgreSQL Flexible Server ledger & Plane 2 AES-256-GCM encrypted Blob Storage for isolated VLM deployments',
+    data: 'Hash-chained metadata ledger and split-KEK encrypted evidence envelopes when configured via AZURE_POSTGRES_URL / AZURE_STORAGE_CONNECTION_STRING',
+    scope: 'Implemented (Optional / Enterprise)',
   },
   {
     name: 'Resend (Optional)',
@@ -99,16 +105,24 @@ export default async function PolarisTrustPage() {
             </div>
             <dl className="po-kv-list" style={{ marginTop: 10 }}>
               <div>
-                <dt>Raw PDFs &amp; images</dt>
+                <dt>AP PDF gate</dt>
                 <dd>
-                  Processed transiently in memory to compute SHA-256 hashes and run verification.{' '}
+                  Uploaded PDFs are processed transiently in memory to compute SHA-256 hashes and run 3-of-3 consensus.{' '}
                   <strong style={{ color: '#ffffff' }}>
-                    Raw PDF bytes and raw screenshot image blobs are not stored in our Postgres database.
+                    Raw PDF bytes are not stored in our Postgres database.
                   </strong>
                 </dd>
               </div>
               <div>
-                <dt>Stored ledger fields</dt>
+                <dt>VLM split-plane custody</dt>
+                <dd>
+                  The self-hosted Gemma 4 VLM service separates Plane 1 (hash-chained metadata ledger, zero plaintext
+                  blobs) from Plane 2 (AES-256-GCM envelope-encrypted evidence under split-KEK shares), with optional
+                  Azure Postgres &amp; Azure Blob adapters for enterprise tenants.
+                </dd>
+              </div>
+              <div>
+                <dt>Stored API ledger fields</dt>
                 <dd>
                   Signed receipt JSON, document/evidence SHA-256 hashes (<span className="po-mono">invoice_hash</span>,{' '}
                   <span className="po-mono">evidence_sha256</span>), salted duplicate fingerprints, single-use{' '}
@@ -117,19 +131,11 @@ export default async function PolarisTrustPage() {
                 </dd>
               </div>
               <div>
-                <dt>Public sandbox scope</dt>
+                <dt>Public sandbox &amp; forms</dt>
                 <dd>
-                  Demo sessions are isolated by ephemeral <span className="po-mono">X-Polaris-Demo-Session</span>{' '}
-                  scopes. Do not upload confidential production vendor invoices to the public web sandbox—request an
-                  isolated Shadow-Mode Pilot instead.
-                </dd>
-              </div>
-              <div>
-                <dt>Pilot &amp; lead forms</dt>
-                <dd>
-                  Work email, company, volume range, and notes submitted via{' '}
-                  <span className="po-mono">POST /api/v1/polaris/pilot-requests</span> or the follow-up strip are used
-                  solely to follow up on Polaris One evaluations and are never sold or shared with third-party brokers.
+                  Demo sessions are scoped by ephemeral <span className="po-mono">X-Polaris-Demo-Session</span> IDs.
+                  Do not upload confidential production invoices to the public sandbox—use a Shadow-Mode Pilot instead.
+                  Pilot/lead contact details are used solely for Polaris One follow-up and never sold.
                 </dd>
               </div>
             </dl>
@@ -237,13 +243,15 @@ export default async function PolarisTrustPage() {
                 <dt>Available today</dt>
                 <dd>
                   Read-only Shadow-Mode Pilots (zero payment-rail write access), historical batch invoice audits,
-                  self-hosted Apache 2.0 Gemma 4 weights, and offline Ed25519 receipt auditing.
+                  self-hosted Apache 2.0 Gemma 4 weights (<span className="po-mono">24/24</span> external blind eval,{' '}
+                  <span className="po-mono">0</span> false approvals), split-plane AES-256-GCM VLM evidence envelopes,
+                  and offline Ed25519 receipt auditing.
                 </dd>
               </div>
               <div>
                 <dt>Enterprise roadmap</dt>
                 <dd>
-                  Formal SOC 2 Type II audit, customer-managed KMS / split-KEK encrypted blob storage plane, dedicated
+                  Formal SOC 2 Type II audit, customer-managed cloud HSM/KMS (AWS/GCP KMS) key custody, dedicated
                   single-tenant VPC deployment, and signed DPA agreements for production contracts.
                 </dd>
               </div>
