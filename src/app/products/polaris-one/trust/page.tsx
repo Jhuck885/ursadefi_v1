@@ -93,6 +93,31 @@ export default async function PolarisTrustPage() {
             roadmap. Polaris One never holds funds, never holds payment-rail private keys, and never executes payments
             on your behalf. Verdicts are signed advice; your own systems decide whether to pay.
           </p>
+          <div className="po-hero-ctas" style={{ marginTop: 14 }}>
+            <a
+              className="po-cta-primary"
+              href="/whitepaper/PolarisOne-Security-Diligence-Pack.pdf"
+              download="PolarisOne-Security-Diligence-Pack.pdf"
+            >
+              Download CISO Security Pack (PDF)
+            </a>
+            <a
+              className="po-cta-secondary"
+              href="/whitepaper/PolarisOne-Security-Diligence-Pack.pdf"
+              target="_blank"
+              rel="noreferrer"
+            >
+              View Security Pack
+            </a>
+            <a
+              className="po-cta-link"
+              href="/whitepaper/PolarisOne-Sample-Catch-Report.pdf"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Sample 14-Day Catch Report (PDF) →
+            </a>
+          </div>
         </div>
 
         <div className="po-sub-grid" style={{ marginBottom: 20 }}>

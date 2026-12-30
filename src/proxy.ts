@@ -25,6 +25,8 @@ const POLARIS_DISCOVERY_REWRITES: Record<string, string> = {
   '/favicon.ico': '/polaris-favicon.ico',
   '/apple-touch-icon.png': '/polaris-apple-touch-icon.png',
   '/whitepaper.pdf': '/whitepaper/PolarisOne-Whitepaper-Rev3.pdf',
+  '/sample-catch-report.pdf': '/whitepaper/PolarisOne-Sample-Catch-Report.pdf',
+  '/security-pack.pdf': '/whitepaper/PolarisOne-Security-Diligence-Pack.pdf',
 };
 
 export function proxy(request: NextRequest) {
@@ -76,6 +78,8 @@ export const config = {
     '/apple-touch-icon.png',
     '/whitepaper',
     '/whitepaper.pdf',
+    '/sample-catch-report.pdf',
+    '/security-pack.pdf',
     '/blog',
     '/verify',
     '/compare',

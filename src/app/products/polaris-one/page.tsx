@@ -270,7 +270,7 @@ export default async function PolarisOnePage() {
               <p className="po-pilot-lead">{PILOT.body}</p>
               <ul className="po-pilot-points">
                 <li>Zero payment-rail write access or funds custody—runs purely read-only beside your stack.</li>
-                <li>Test on historical invoices or 30 days of live traffic with signed Ed25519 receipts.</li>
+                <li>Test on historical invoices or 14 days of live traffic with signed Ed25519 receipts.</li>
                 <li>
                   Direct engineering onboarding via{' '}
                   <a className="po-link" href="mailto:pilots@polarisone.xyz">
@@ -279,6 +279,24 @@ export default async function PolarisOnePage() {
                   .
                 </li>
               </ul>
+              <div className="po-hero-ctas" style={{ marginTop: 14 }}>
+                <a
+                  className="po-cta-secondary"
+                  href="/whitepaper/PolarisOne-Sample-Catch-Report.pdf"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Sample Catch Report (PDF) →
+                </a>
+                <a
+                  className="po-cta-link"
+                  href="/whitepaper/PolarisOne-Security-Diligence-Pack.pdf"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  CISO Security Pack (PDF)
+                </a>
+              </div>
             </div>
 
             <div className="po-pilot-panel">
