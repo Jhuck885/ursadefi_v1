@@ -153,9 +153,11 @@ export default async function PolarisOnePage() {
 
             <div className="po-hero-aside">
               <p className="po-hero-lead">
-                Pre-payout multimodal verification (deterministic L1 policy + 3-of-3 PDF consensus + Apache 2.0 Gemma 4
-                VLM → Ed25519 signed receipt) paired with polaris-sync zero-drift contract checks. Verdicts are advice;
-                your own rules decide payment.
+                Like Cloudflare in front of websites, PolarisOne sits in front of your ERP, AP, and AI-agent payment
+                rails—blocking tampered invoices, swapped IBANs, and visual prompt injections before money moves,
+                without replacing your ERP or touching your funds. Deterministic L1 policy + 3-of-3 PDF consensus +
+                Apache 2.0 Gemma 4 VLM → Ed25519 receipts, paired with polaris-sync. Verdicts are advice; your own rules
+                decide payment.
               </p>
               <div className="po-hero-ctas">
                 <a className="po-cta-primary" href="#workbench">
