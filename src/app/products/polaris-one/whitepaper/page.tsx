@@ -5,6 +5,7 @@ import Markdown from '@/components/blog/Markdown';
 import PolarisHeader from '@/components/polaris/PolarisHeader';
 import { POLARIS_SCHEMA_VERSION } from '@/lib/polaris/changelog';
 import { polarisLinks } from '@/lib/polaris/routes';
+import { POLARIS_ROBOTS_META, polarisBreadcrumbLdJson } from '@/lib/polaris/seo';
 import {
   getPolarisWhitepaper,
   POLARIS_WHITEPAPER_PATH,
@@ -20,8 +21,9 @@ export async function generateMetadata(): Promise<Metadata> {
   const canonicalUrl = polarisHost ? 'https://polarisone.xyz/whitepaper' : POLARIS_WHITEPAPER_PATH;
   const paper = getPolarisWhitepaper();
   return {
-    title: { absolute: 'Whitepaper | PolarisOne' },
+    title: { absolute: 'Whitepaper (Rev 4) | PolarisOne' },
     description: paper.subtitle,
+    robots: POLARIS_ROBOTS_META,
     alternates: { canonical: canonicalUrl },
     openGraph: {
       type: 'article',
@@ -44,9 +46,20 @@ export default async function PolarisWhitepaperPage() {
   const polarisHost = h.get('x-polaris-host') === '1';
   const links = polarisLinks(polarisHost);
   const paper = getPolarisWhitepaper();
+  const homePath = polarisHost ? '/' : '/products/polaris-one';
+  const selfPath = polarisHost ? '/whitepaper' : POLARIS_WHITEPAPER_PATH;
 
   return (
     <div className="po-root">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: polarisBreadcrumbLdJson(polarisHost, [
+            { name: 'PolarisOne', path: homePath },
+            { name: 'Whitepaper (Rev 4)', path: selfPath },
+          ]),
+        }}
+      />
       <PolarisHeader
         polarisHost={polarisHost}
         active="whitepaper"

@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import Link from 'next/link';
 import PolarisHeader from '@/components/polaris/PolarisHeader';
 import { polarisLinks } from '@/lib/polaris/routes';
+import { POLARIS_ROBOTS_META, polarisBreadcrumbLdJson } from '@/lib/polaris/seo';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,24 +12,25 @@ export async function generateMetadata(): Promise<Metadata> {
   const polarisHost = h.get('x-polaris-host') === '1';
   const canonicalUrl = polarisHost ? 'https://polarisone.xyz/trust' : '/products/polaris-one/trust';
   return {
-    title: { absolute: 'Trust & Security | PolarisOne' },
+    title: { absolute: 'Trust, Security & Compliance Controls | PolarisOne' },
     description:
-      'How Polaris One handles uploaded invoices and screenshots, subprocessors, Ed25519 cryptographic receipts, fail-closed security controls, and enterprise deployment options.',
+      'How PolarisOne handles uploaded invoices and screenshots, subprocessors, Ed25519 cryptographic receipts, RLS isolation, and enterprise security controls.',
     applicationName: 'PolarisOne',
+    robots: POLARIS_ROBOTS_META,
     alternates: { canonical: canonicalUrl },
     openGraph: {
       type: 'website',
       siteName: 'PolarisOne',
-      title: 'Trust & Security | PolarisOne',
+      title: 'Trust, Security & Compliance Controls | PolarisOne',
       description:
-        'Factual data-handling, subprocessor, cryptographic verification, and security posture for Polaris One.',
+        'Factual data-handling, subprocessor, cryptographic verification, and security posture for PolarisOne.',
       url: canonicalUrl,
     },
     twitter: {
       card: 'summary',
-      title: 'Trust & Security | PolarisOne',
+      title: 'Trust, Security & Compliance Controls | PolarisOne',
       description:
-        'Factual data-handling, subprocessor, cryptographic verification, and security posture for Polaris One.',
+        'Factual data-handling, subprocessor, cryptographic verification, and security posture for PolarisOne.',
     },
   };
 }
@@ -42,7 +44,7 @@ const SUBPROCESSORS = [
   },
   {
     name: 'Self-Hosted GPU Inference (Modal / VPC)',
-    role: 'Runs Apache 2.0 Google Gemma 4 E4B QLoRA (polaris-vlm-gemma4-e4b-lora) with split-plane ledger & AES-256-GCM evidence envelopes',
+    role: 'Runs Apache 2.0 Google Gemma 4 E4B native BF16 merged-LoRA (polaris-vlm-gemma4-e4b-bf16-lora) with split-plane ledger & AES-256-GCM evidence envelopes',
     data: 'Screenshot bytes & agent claim payload for visual verification (min_containers=0, 120s idle scaledown); fails closed to ESCALATE if unreachable',
     scope: 'Live (Agentic Vision Guard)',
   },
@@ -70,9 +72,20 @@ export default async function PolarisTrustPage() {
   const h = await headers();
   const polarisHost = h.get('x-polaris-host') === '1';
   const links = polarisLinks(polarisHost);
+  const homePath = polarisHost ? '/' : '/products/polaris-one';
+  const selfPath = polarisHost ? '/trust' : '/products/polaris-one/trust';
 
   return (
     <div className="po-root">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: polarisBreadcrumbLdJson(polarisHost, [
+            { name: 'PolarisOne', path: homePath },
+            { name: 'Trust & Security', path: selfPath },
+          ]),
+        }}
+      />
       <PolarisHeader
         polarisHost={polarisHost}
         active="trust"

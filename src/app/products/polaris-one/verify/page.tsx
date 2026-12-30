@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import PolarisHeader from '@/components/polaris/PolarisHeader';
 import ReceiptVerifierClient from '@/components/polaris/ReceiptVerifierClient';
+import { POLARIS_ROBOTS_META, polarisBreadcrumbLdJson, polarisVerifyToolLdJson } from '@/lib/polaris/seo';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,22 +11,23 @@ export async function generateMetadata(): Promise<Metadata> {
   const polarisHost = h.get('x-polaris-host') === '1';
   const canonicalUrl = polarisHost ? 'https://polarisone.xyz/verify' : '/products/polaris-one/verify';
   return {
-    title: { absolute: 'Verify Receipt | PolarisOne' },
+    title: { absolute: 'Verify Ed25519 Receipt | PolarisOne' },
     description:
-      'Public zero-auth cryptographic verifier for Polaris One Ed25519 receipts across SAP, Salesforce, AP invoice, and payment rail gates.',
+      'Public zero-auth cryptographic verifier for PolarisOne 22-field Ed25519 payout receipts across SAP, NetSuite, Salesforce, AP invoice, and payment rail gates.',
     applicationName: 'PolarisOne',
+    robots: POLARIS_ROBOTS_META,
     alternates: { canonical: canonicalUrl },
     openGraph: {
       type: 'website',
       siteName: 'PolarisOne',
-      title: 'Verify Receipt | PolarisOne',
-      description: 'Public zero-auth cryptographic verifier for Polaris One Ed25519 receipts.',
+      title: 'Verify Ed25519 Receipt | PolarisOne',
+      description: 'Public zero-auth cryptographic verifier for PolarisOne Ed25519 receipts.',
       url: canonicalUrl,
     },
     twitter: {
       card: 'summary',
-      title: 'Verify Receipt | PolarisOne',
-      description: 'Public zero-auth cryptographic verifier for Polaris One Ed25519 receipts.',
+      title: 'Verify Ed25519 Receipt | PolarisOne',
+      description: 'Public zero-auth cryptographic verifier for PolarisOne Ed25519 receipts.',
     },
   };
 }
@@ -33,9 +35,21 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function PolarisVerifyPage() {
   const h = await headers();
   const polarisHost = h.get('x-polaris-host') === '1';
+  const homePath = polarisHost ? '/' : '/products/polaris-one';
+  const selfPath = polarisHost ? '/verify' : '/products/polaris-one/verify';
 
   return (
     <div className="po-root">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: polarisBreadcrumbLdJson(polarisHost, [
+            { name: 'PolarisOne', path: homePath },
+            { name: 'Verify Receipt', path: selfPath },
+          ]),
+        }}
+      />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: polarisVerifyToolLdJson(polarisHost) }} />
       <PolarisHeader polarisHost={polarisHost} active="verify" statusLabel="PUBLIC RECEIPT VERIFIER · ED25519" />
       <p className="po-strip" role="note">
         CRYPTOGRAPHIC AUDIT · VERIFY ANY POLARIS ONE RECEIPT SIGNATURE WITHOUT AN ACCOUNT OR FUNDS CUSTODY
