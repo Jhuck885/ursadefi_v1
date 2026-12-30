@@ -3,8 +3,8 @@ import path from 'node:path';
 import { headingId, inlineText, parseMarkdown, type Block } from '@/lib/blog/markdown';
 
 export const POLARIS_WHITEPAPER_PATH = '/products/polaris-one/whitepaper';
-export const POLARIS_WHITEPAPER_DATE = '2026-12-29';
-export const POLARIS_WHITEPAPER_AUTHOR = 'Polaris One Engineering';
+export const POLARIS_WHITEPAPER_DATE = '2026-12-30';
+export const POLARIS_WHITEPAPER_AUTHOR = 'PolarisOne Engineering';
 export const POLARIS_WHITEPAPER_PDF_FILE = 'PolarisOne-Whitepaper-Rev3.pdf';
 export const POLARIS_WHITEPAPER_PDF_HREF = `/whitepaper/${POLARIS_WHITEPAPER_PDF_FILE}`;
 
