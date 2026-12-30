@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import Link from 'next/link';
 import PolarisHeader from '@/components/polaris/PolarisHeader';
 import { polarisLinks } from '@/lib/polaris/routes';
+import { POLARIS_ROBOTS_META, polarisBreadcrumbLdJson } from '@/lib/polaris/seo';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,21 +12,22 @@ export async function generateMetadata(): Promise<Metadata> {
   const polarisHost = h.get('x-polaris-host') === '1';
   const canonicalUrl = polarisHost ? 'https://polarisone.xyz/compare' : '/products/polaris-one/compare';
   return {
-    title: { absolute: 'Compare | PolarisOne' },
+    title: { absolute: 'Compare Multimodal vs Text-Only Guardrails | PolarisOne' },
     description:
-      'Architectural comparison of Polaris One (Apache 2.0 Gemma 4 VLM, 3-of-3 consensus, human escalation flywheel, Ed25519 receipts) vs text-only agent payment guards.',
+      'Architectural comparison of PolarisOne (Apache 2.0 Gemma 4 BF16 VLM, 3-of-3 PDF consensus, Vendor Bank-Change Lock, Ed25519 receipts) vs text-only agent payment guards.',
     applicationName: 'PolarisOne',
+    robots: POLARIS_ROBOTS_META,
     alternates: { canonical: canonicalUrl },
     openGraph: {
       type: 'website',
       siteName: 'PolarisOne',
-      title: 'Compare | PolarisOne',
+      title: 'Compare Multimodal vs Text-Only Guardrails | PolarisOne',
       description: 'Multimodal visual & policy guardrails vs text-only AI agent evaluators.',
       url: canonicalUrl,
     },
     twitter: {
       card: 'summary',
-      title: 'Compare | PolarisOne',
+      title: 'Compare Multimodal vs Text-Only Guardrails | PolarisOne',
       description: 'Multimodal visual & policy guardrails vs text-only AI agent evaluators.',
     },
   };
@@ -34,7 +36,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const COMPARISON_ROWS = [
   {
     capability: 'Multimodal Pixel / UI Verification',
-    polaris: 'Self-hosted Google Gemma 4 E4B QLoRA VLM inspecting live ERP/CRM/payment screenshots + PDFs',
+    polaris: 'Self-hosted Google Gemma 4 E4B native BF16 merged-LoRA VLM inspecting live ERP/CRM/payment screenshots + PDFs (p50 4.68s)',
     screwtape: 'Text/JSON judge over caller-supplied strings (Workers AI / Groq)',
     others: 'Text / JSON evaluation only (CrossCheck, Toll402, LangSmith)',
   },
@@ -82,9 +84,20 @@ export default async function PolarisComparePage() {
   const polarisHost = h.get('x-polaris-host') === '1';
   const links = polarisLinks(polarisHost);
   const canonicalOrigin = polarisHost ? 'https://polarisone.xyz' : 'https://www.ursadefi.com';
+  const homePath = polarisHost ? '/' : '/products/polaris-one';
+  const selfPath = polarisHost ? '/compare' : '/products/polaris-one/compare';
 
   return (
     <div className="po-root">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: polarisBreadcrumbLdJson(polarisHost, [
+            { name: 'PolarisOne', path: homePath },
+            { name: 'Compare', path: selfPath },
+          ]),
+        }}
+      />
       <PolarisHeader polarisHost={polarisHost} active="compare" statusLabel="ARCHITECTURE MATRIX · 2026" />
       <p className="po-strip" role="note">
         FACTUAL ARCHITECTURE COMPARISON · ENTERPRISE MULTIMODAL ENFORCEMENT VS TEXT-ONLY GUARDRAILS

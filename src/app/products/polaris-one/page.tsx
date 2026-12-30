@@ -6,7 +6,14 @@ import PolarisLogo from '@/components/polaris/PolarisLogo';
 import PolarisWorkbench from '@/components/polaris/PolarisWorkbench';
 import SdkInstallStrip from '@/components/polaris/SdkInstallStrip';
 import { polarisLinks } from '@/lib/polaris/routes';
-import { PILOT, POLARIS_META, POLARIS_PATH, polarisLdJson } from '@/lib/products';
+import {
+  POLARIS_FAQS,
+  POLARIS_ROBOTS_META,
+  POLARIS_SEO_DESCRIPTION,
+  POLARIS_SEO_TITLE,
+  polarisHomeLdJson,
+} from '@/lib/polaris/seo';
+import { PILOT, POLARIS_PATH } from '@/lib/products';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,9 +23,10 @@ export async function generateMetadata(): Promise<Metadata> {
   const canonicalUrl = polarisHost ? 'https://polarisone.xyz/' : POLARIS_PATH;
   const iconUrl = polarisHost ? 'https://polarisone.xyz/polaris-icon-512.png' : '/polaris-icon-512.png';
   return {
-    title: { absolute: 'PolarisOne' },
-    description: POLARIS_META.description,
+    title: { absolute: POLARIS_SEO_TITLE },
+    description: POLARIS_SEO_DESCRIPTION,
     applicationName: 'PolarisOne',
+    robots: POLARIS_ROBOTS_META,
     alternates: { canonical: canonicalUrl },
     icons: {
       icon: [
@@ -30,8 +38,8 @@ export async function generateMetadata(): Promise<Metadata> {
       apple: '/polaris-apple-touch-icon.png?v=2',
     },
     openGraph: {
-      title: 'PolarisOne',
-      description: POLARIS_META.description,
+      title: POLARIS_SEO_TITLE,
+      description: POLARIS_SEO_DESCRIPTION,
       url: canonicalUrl,
       siteName: 'PolarisOne',
       type: 'website',
@@ -39,8 +47,8 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     twitter: {
       card: 'summary',
-      title: 'PolarisOne',
-      description: POLARIS_META.description,
+      title: POLARIS_SEO_TITLE,
+      description: POLARIS_SEO_DESCRIPTION,
       images: [iconUrl],
     },
   };
@@ -155,7 +163,7 @@ export default async function PolarisOnePage() {
 
   return (
     <div className="po-root">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: polarisLdJson() }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: polarisHomeLdJson(polarisHost) }} />
       <PolarisHeader polarisHost={polarisHost} active="terminal" />
       <p className="po-strip" role="note">
         Demo sandbox — scenarios use sample fixtures. Results shown here are not production verdicts.
@@ -309,11 +317,51 @@ export default async function PolarisOnePage() {
           </div>
         </section>
 
+        <section id="faq" className="po-sync" aria-labelledby="polaris-faq-title">
+          <div className="po-sync-head">
+            <div>
+              <p className="po-kicker">
+                <span className="po-kicker-idx">05</span>
+                <span>FREQUENTLY ASKED QUESTIONS</span>
+              </p>
+              <h2 id="polaris-faq-title" className="po-section-h2">
+                Architecture, custody &amp; enterprise rollout
+              </h2>
+            </div>
+            <p className="po-sync-lead">
+              Direct answers for CFOs, controllers, CISOs, and agent engineers evaluating PolarisOne before a read-only
+              14-day Shadow-Mode Pilot.
+            </p>
+          </div>
+
+          <div className="po-faq-list">
+            {POLARIS_FAQS.map((item) => (
+              <details key={item.q} className="po-faq-item">
+                <summary className="po-faq-q">
+                  <span>{item.q}</span>
+                  <span className="po-faq-plus po-mono" aria-hidden="true">
+                    +
+                  </span>
+                </summary>
+                <div className="po-faq-a">
+                  <p>{item.a}</p>
+                  <a
+                    className="po-link po-mono"
+                    href={item.ctaHref === '/whitepaper' ? links.whitepaper : item.ctaHref}
+                  >
+                    {item.ctaLabel}
+                  </a>
+                </div>
+              </details>
+            ))}
+          </div>
+        </section>
+
         <section id="pilot-request" className="po-pilot" aria-labelledby="pilot-request-title">
           <div className="po-pilot-split">
             <div className="po-pilot-copy">
               <p className="po-kicker">
-                <span className="po-kicker-idx">05</span>
+                <span className="po-kicker-idx">06</span>
                 <span>SHADOW-MODE PILOT</span>
               </p>
               <h2 id="pilot-request-title" className="po-section-h2">
@@ -363,7 +411,7 @@ export default async function PolarisOnePage() {
           <div className="po-foot-col">
             <span className="po-brand">
               <PolarisLogo size={20} />
-              <strong>Polaris One</strong>
+              <strong>PolarisOne</strong>
             </span>
             <p>
               Fail-closed multimodal payout verification and self-maintaining API integration. A product of Ursa
@@ -386,6 +434,9 @@ export default async function PolarisOnePage() {
               <li>
                 <a href={links.trust}>Trust &amp; Security</a>
               </li>
+              <li>
+                <a href="#faq">FAQ</a>
+              </li>
             </ul>
           </div>
 
@@ -393,7 +444,7 @@ export default async function PolarisOnePage() {
             <span className="po-foot-heading">Developers</span>
             <ul className="po-foot-links">
               <li>
-                <a href={links.whitepaper}>Whitepaper</a>
+                <a href={links.whitepaper}>Whitepaper (Rev 4)</a>
               </li>
               <li>
                 <a href={links.syncDoc}>Contract Guard Spec</a>
@@ -403,6 +454,9 @@ export default async function PolarisOnePage() {
               </li>
               <li>
                 <a href="/.well-known/polaris-agent-card.json">Agent Card</a>
+              </li>
+              <li>
+                <a href="/llms.txt">LLMs Index (/llms.txt)</a>
               </li>
             </ul>
           </div>
