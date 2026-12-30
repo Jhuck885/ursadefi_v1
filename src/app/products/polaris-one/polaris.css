@@ -1382,12 +1382,33 @@
   color: var(--po-text-secondary);
   font-style: normal;
 }
-.po-wp-meta {
+.po-wp-meta-bar {
   margin-top: 14px;
   padding-bottom: 20px;
   border-bottom: 1px solid var(--po-border);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.po-wp-meta {
+  margin: 0;
   font-size: 12px;
   color: var(--po-text-muted);
+}
+.po-wp-pdf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.po-wp-pdf-btn {
+  padding: 8px 14px;
+  font-size: 12.5px;
+}
+.po-wp-pdf-note {
+  font-size: 11px;
+  color: var(--po-text-muted);
+  margin-left: 4px;
 }
 .po-wp-body {
   color: #c7ccd4;
@@ -1614,4 +1635,67 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .po-root *, .po-spin { animation: none !important; transition: none !important; }
+}
+@media print {
+  html, body, .po-root {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+  .po-top,
+  .po-strip,
+  .po-wp-toc,
+  .po-wp-pdf-actions,
+  .po-foot {
+    display: none !important;
+  }
+  .po-wp-shell {
+    display: block !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .po-wp-article {
+    background: #ffffff !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    --text-primary: #111827;
+    --text-secondary: #374151;
+    --brand-primary: #c2410c;
+    --border-color: #d1d5db;
+    --bg-secondary: #f8fafc;
+  }
+  .po-wp-title,
+  .po-wp-body h2,
+  .po-wp-body h3,
+  .po-wp-body strong {
+    color: #0f172a !important;
+  }
+  .po-wp-dek,
+  .po-wp-body,
+  .po-wp-body td {
+    color: #1f2937 !important;
+  }
+  .po-wp-meta,
+  .po-micro.po-amber {
+    color: #4b5563 !important;
+  }
+  .po-wp-body code {
+    background: #f1f5f9 !important;
+    border-color: #e2e8f0 !important;
+    color: #0f172a !important;
+  }
+  .po-wp-body table {
+    background: #ffffff !important;
+    border-color: #cbd5e1 !important;
+  }
+  .po-wp-body th {
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+  }
+  .po-wp-body blockquote {
+    background: #fff7ed !important;
+    border-left-color: #ea580c !important;
+    color: #374151 !important;
+  }
 }

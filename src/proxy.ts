@@ -24,6 +24,7 @@ const POLARIS_DISCOVERY_REWRITES: Record<string, string> = {
   '/llms-full.txt': '/api/v1/polaris/llms?full=1',
   '/favicon.ico': '/polaris-favicon.ico',
   '/apple-touch-icon.png': '/polaris-apple-touch-icon.png',
+  '/whitepaper.pdf': '/whitepaper/PolarisOne-Whitepaper-Rev3.pdf',
 };
 
 export function proxy(request: NextRequest) {
@@ -74,6 +75,7 @@ export const config = {
     '/favicon.ico',
     '/apple-touch-icon.png',
     '/whitepaper',
+    '/whitepaper.pdf',
     '/blog',
     '/verify',
     '/compare',
