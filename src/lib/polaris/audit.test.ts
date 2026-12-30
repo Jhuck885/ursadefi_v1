@@ -464,7 +464,7 @@ describe('audit blockers', () => {
     expect(publicText).not.toMatch(/\b\d{2,3}%\s+accuracy\b/i);
 
     const polarisPage = readFileSync('src/app/products/polaris-one/page.tsx', 'utf8');
-    expect(polarisPage).toContain("siteName: 'Polaris One'");
+    expect(polarisPage).toContain("siteName: 'PolarisOne'");
     expect(polarisPage).not.toContain('Ursa Invoice');
   });
 

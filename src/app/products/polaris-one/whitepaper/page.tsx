@@ -5,7 +5,12 @@ import Markdown from '@/components/blog/Markdown';
 import PolarisHeader from '@/components/polaris/PolarisHeader';
 import { POLARIS_SCHEMA_VERSION } from '@/lib/polaris/changelog';
 import { polarisLinks } from '@/lib/polaris/routes';
-import { getPolarisWhitepaper, POLARIS_WHITEPAPER_PATH } from '@/lib/polaris/whitepaper';
+import {
+  getPolarisWhitepaper,
+  POLARIS_WHITEPAPER_PATH,
+  POLARIS_WHITEPAPER_PDF_FILE,
+  POLARIS_WHITEPAPER_PDF_HREF,
+} from '@/lib/polaris/whitepaper';
 
 export const dynamic = 'force-dynamic';
 
@@ -65,7 +70,14 @@ export default async function PolarisWhitepaperPage() {
             </ul>
           </nav>
           <div className="po-wp-aside-cta">
-            <Link className="po-cta-primary" href={`${links.home}#workbench`}>
+            <a
+              className="po-cta-primary"
+              href={POLARIS_WHITEPAPER_PDF_HREF}
+              download={POLARIS_WHITEPAPER_PDF_FILE}
+            >
+              Download PDF
+            </a>
+            <Link className="po-cta-secondary" href={`${links.home}#workbench`}>
               Try Live Sandbox
             </Link>
             <Link className="po-cta-secondary" href={links.verify}>
@@ -81,7 +93,27 @@ export default async function PolarisWhitepaperPage() {
           <p className="po-micro po-amber">WHITEPAPER · RESEARCH POST · {paper.date}</p>
           <h1 className="po-wp-title">{paper.title}</h1>
           <p className="po-wp-dek">{paper.subtitle}</p>
-          <p className="po-wp-meta po-mono">{paper.byline}</p>
+          <div className="po-wp-meta-bar">
+            <p className="po-wp-meta po-mono">{paper.byline}</p>
+            <div className="po-wp-pdf-actions">
+              <a
+                className="po-cta-primary po-wp-pdf-btn"
+                href={POLARIS_WHITEPAPER_PDF_HREF}
+                download={POLARIS_WHITEPAPER_PDF_FILE}
+              >
+                Download PDF
+              </a>
+              <a
+                className="po-cta-secondary po-wp-pdf-btn"
+                href={POLARIS_WHITEPAPER_PDF_HREF}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                View PDF
+              </a>
+              <span className="po-wp-pdf-note po-mono">White paper · 6 pages · Print-ready</span>
+            </div>
+          </div>
           <div className="po-wp-body">
             <Markdown blocks={paper.body} />
           </div>
