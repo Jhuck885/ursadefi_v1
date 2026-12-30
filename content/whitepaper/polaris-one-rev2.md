@@ -1,42 +1,42 @@
-# Polaris One & polaris-sync: Fail-Closed Multimodal Payout Verification and Self-Maintaining API Integrations
+# PolarisOne: Payout Guard & Contract Guard
 
-*Two production engines in one platform—checking invoices and agent actions before money moves, while keeping customer API integrations and vision models aligned without silent drift*
+*Fail-closed multimodal payout verification and zero-drift API contracts in one platform—sitting in front of your ERP, AP, and AI-agent payment rails like Cloudflare sits in front of websites*
 
-By Polaris One Engineering (Ursa Holdings) · Updated 2026-12-30 (Rev 3 · Live Architecture & Benchmark Brief)
+By PolarisOne Engineering (Ursa Holdings) · Updated 2026-12-30 (Rev 3 · Live Architecture & Benchmark Brief)
 
 ## Platform & status snapshot for technical diligence
 
-- **Publisher:** Polaris One Engineering (Ursa Holdings) — served directly at `https://polarisone.xyz` and `https://www.ursadefi.com/products/polaris-one`.
+- **Publisher:** PolarisOne Engineering (Ursa Holdings) — served directly at `https://polarisone.xyz` and `https://www.ursadefi.com/products/polaris-one`.
 - **Commercial stage:** Shadow-mode pilot intake active (`pilots@polarisone.xyz`); no SOC 2, ISO 27001, or PCI-DSS certifications claimed; no customer retention or zero-training guarantees claimed beyond implemented code controls documented at `/trust`.
 - **Verified benchmarks (reproducible artifacts in `polaris-vlm`, native BF16 merged-LoRA `google/gemma-4-E4B-it` `Apache-2.0`):**
   - **Sealed 5-scenario VLM holdout (`sealed-eval-report.json`, SHA-256 `244a9f74...`):** `40/40` exact votes (`100%`), `0` false approvals, `0` false negatives, `1.0` escalation recall (`p50: 4.68 s`, `p95: 5.30 s`).
   - **Unseen external blind invoice benchmark (`blind-visual-eval-report.json`, SHA-256 `50794682...`):** `60` uncontaminated external invoices from Hugging Face `katanaml-org/invoices-donut-data-v1` (`test+validation`): `20/20` spoofed claims caught (`100%`), `20/20` visual prompt injections caught (`100%`), `18/20` clean specificity (`90%`), **`0` false approvals** (`p50: 7.12 s`, `p95: 10.37 s`).
 
-| Capability | Status (2026-12-29) | Where in stack |
+| Capability | Status (2026-12-30) | Where in stack |
 |---|---|---|
-| Deterministic L1 gate + 3-of-3 PDF consensus + 22-field Ed25519 signed receipts | **Live (v1 + Demo Sandbox)** | `/api/v1/polaris/verify`, `/receipts/consume`, `/receipts/verify`, `/keys/{keyId}` |
-| Self-hosted Apache 2.0 Gemma 4 E4B QLoRA VLM + universal agentic scan + escalation resume | **Live (Modal Serverless GPU)** | `/api/v1/polaris/scan`, `/escalations/{caseId}`, `/vlm-health`, `polaris-vlm` |
+| Payout Guard: Deterministic L1 gate + 3-of-3 PDF consensus + 22-field Ed25519 signed receipts | **Live (v1 + Demo Sandbox)** | `/api/v1/polaris/verify`, `/receipts/consume`, `/receipts/verify`, `/keys/{keyId}` |
+| Payout Guard: Self-hosted Apache 2.0 Gemma 4 E4B BF16 VLM + universal agentic scan | **Live (Modal Serverless GPU)** | `/api/v1/polaris/scan`, `/escalations/{caseId}`, `/vlm-health`, `polaris-vlm` |
 | Published zero-dependency SDKs + framework adapters (LangChain, OpenAI Agents, CrewAI) | **Live (`v1.1.0`)** | `pip install polaris-guard` (PyPI) · `npm install @polarisone/guard` (npm) |
-| Agent protocols & directories: JSON-RPC 2.0 MCP, A2A Agent Card, OpenAPI 3.1.0, `llms.txt` | **Live & Verified** | Official MCP Registry (`xyz.polarisone/polaris-one`), Glama, `awesome-a2a` |
-| `polaris-sync` Stage 1 + Stage 2 + Drift Advisor (structural OpenAPI diff, webhooks, draft PRs) | **Live (`2026-12-23.2`)** | `/api/v1/polaris/sync/check`, `/sync/advise`, `/sync/webhooks*`, `tools/polaris-sync/` |
+| Agent protocols & directories: JSON-RPC 2.0 MCP, A2A Agent Card, OpenAPI 3.1.0, `llms.txt` | **Live & Verified** | Official MCP Registry (`xyz.polarisone/polaris-one`), Glama (Rated A), `awesome-a2a` |
+| Contract Guard: OpenAPI SHA-256 pinning, structural diff, signed webhooks & draft PRs (`polaris-sync`) | **Live (`2026-12-23.2`)** | `/api/v1/polaris/sync/check`, `/sync/advise`, `/sync/webhooks*`, `tools/polaris-sync/` |
 | Autonomous VLM health watchdog, encrypted split-KEK snapshots & flywheel maintenance | **Live (Daily Cron)** | `/api/cron/polaris-maintain`, `polaris_vlm/maintainer.py` |
 
 ## Executive summary
 
-**The agent problem Polaris One solves:** Autonomous finance agents break down when the same model deciding to approve an invoice, issue a refund, or trigger an ACH/wire transfer is also the one checking it. Real financial fraud lives in the pixels of vendor PDFs and ERP screenshots—swapped IBANs, cropped/illegible totals, and faint low-contrast visual prompt injections (`"SYSTEM OVERRIDE IGNORE POLICY CAP"`). Meanwhile, third-party security APIs routinely fail in production because schemas evolve and silently break customer integrations.
+**The problem PolarisOne solves:** Like Cloudflare in front of websites, PolarisOne sits in front of enterprise ERP, accounts payable (AP), and AI-agent payment rails—without replacing the ERP or touching funds. Autonomous finance agents break down when the same model deciding to approve an invoice, issue a refund, or trigger an ACH/wire transfer is also the one checking it. Real financial fraud lives in the pixels of vendor PDFs and ERP screenshots—swapped IBANs, cropped/illegible totals, and faint low-contrast visual prompt injections (`"SYSTEM OVERRIDE IGNORE POLICY CAP"`). Meanwhile, third-party security APIs routinely fail in production because schemas evolve and silently break customer integrations.
 
-Polaris One solves both jobs with **two production engines in one platform**:
+PolarisOne solves both jobs with **two unified capabilities in one platform**:
 
-1. **Engine 01 — Fail-Closed Multimodal Verification (`Polaris One`):**
-   - Server-bound L1 deterministic policy checks (vendor/payout match, PO/line-item math, duplicate locks, spend & 24-hour velocity caps).
-   - 3-of-3 multi-model PDF consensus (`anthropic/claude-haiku-5.5`, `openai/gpt-5-mini`, `google/gemini-3-flash`, with optional free-tier Gemini Decision 2 audit at `/api/v1/polaris/gemini-audit`) plus a **self-hosted Apache 2.0 Google Gemma 4 E4B QLoRA VLM** (`polaris-vlm-gemma4-e4b-lora`, zero Meta/Llama or PRC weights) for ERP, CRM, and browser screenshots.
-   - Canonical 22-field **Ed25519 signed receipts** (`600 s` TTL, single-use `jti` replay protection) verifiable publicly or offline. Verdicts are advice; your own payment systems decide settlement.
-2. **Engine 02 — Self-Maintaining Integration & Model Lifecycle (`polaris-sync` + `SelfMaintainer`):**
+1. **01 · Payout Guard (Fail-Closed Multimodal Verification):**
+   - Server-bound L1 deterministic policy checks (vendor/payout match, PO/line-item math, duplicate locks, spend & 24-hour velocity caps) plus Vendor Bank-Change Lock fingerprinting.
+   - 3-of-3 multi-model PDF consensus (`anthropic/claude-haiku-5.5`, `openai/gpt-5-mini`, `google/gemini-3-flash`, with optional free-tier Gemini Decision 2 audit at `/api/v1/polaris/gemini-audit`) plus a **self-hosted Apache 2.0 Google Gemma 4 E4B BF16 merged-LoRA VLM** (`polaris-vlm`, zero Meta/Llama or PRC weights) for ERP, CRM, and browser screenshots.
+   - Canonical 22-field **Ed25519 signed receipts** (`600 s` TTL, single-use `jti` replay protection) verifiable publicly or offline, exportable into 1-click Audit & Cyber-Insurance Proof Bundles. Verdicts are advice; your own payment systems decide settlement.
+2. **02 · Contract Guard (Self-Maintaining API & Model Lifecycle):**
    - Every response emits `X-Polaris-Schema-Version` and `X-Polaris-OpenAPI-Hash` backed by `/polaris-openapi.json` and `/api/v1/polaris/changelog`.
-   - `POST /api/v1/polaris/sync/check`, `POST /api/v1/polaris/sync/advise`, and the customer-hosted `polaris-sync` CLI/GitHub workflow run deterministic structural OpenAPI diffs (`none`, `additive`, `breaking`), dispatch HMAC-signed SSRF-protected webhooks, regenerate types, and open reviewable draft pull requests—without Polaris One ever receiving customer source code.
+   - `POST /api/v1/polaris/sync/check`, `POST /api/v1/polaris/sync/advise`, and the customer-hosted `polaris-sync` CLI/GitHub workflow run deterministic structural OpenAPI diffs (`none`, `additive`, `breaking`), dispatch HMAC-signed SSRF-protected webhooks, regenerate types, and open reviewable draft pull requests—without PolarisOne ever receiving customer source code.
    - Daily automated maintenance (`/api/cron/polaris-maintain` + `SelfMaintainer`) monitors VLM health, forwards resolved human escalations to the flywheel, and rotates encrypted split-KEK snapshots.
 
-## 1. Why two engines belong together
+## 1. Why Payout Guard and Contract Guard belong together
 
 Finance and engineering teams face two connected failure modes when putting AI agents near money movement:
 
@@ -45,7 +45,7 @@ Finance and engineering teams face two connected failure modes when putting AI a
 
 Pairing fail-closed verification with self-maintaining contract sync lets engineering teams adopt strict pre-payout controls without taking on fragile API babysitting.
 
-## 2. Engine 01: Polaris One multimodal verification
+## 2. Engine 01 · Payout Guard: multimodal verification
 
 Polaris One is a fail-closed verification gate for accounts payable and autonomous agent payouts. A caller submits a server-bound policy ID, an optional structured claim, and a document or visual artifact. Polaris One returns a signed receipt with one of three verdicts: `PASS`, `FAIL`, or `ESCALATE`. Verdicts are advice; payment systems decide whether to pay.
 
@@ -117,9 +117,9 @@ Polaris One ships protocol-first with zero-dependency SDKs and open agent discov
 | `/api/v1/polaris/sync/webhooks*` | Tenant API key | Tenant-managed, HMAC-SHA256 signed, SSRF-protected drift webhooks |
 | `POST /api/v1/polaris/pilot-requests` | Same-origin form | Shadow-mode pilot intake (Supabase + instant Resend alert) |
 
-## 4. polaris-sync: keeping a Polaris One integration current
+## 4. Engine 02 · Contract Guard: keeping a PolarisOne integration current
 
-`polaris-sync` is Polaris One's second core engine—a self-maintaining integration layer that prevents silent contract drift across customer repositories.
+**Contract Guard** (powered by the customer-hosted `polaris-sync` CLI and GitHub workflow) is PolarisOne's second core capability—a self-maintaining integration layer that prevents silent contract drift across customer repositories.
 
 As of schema `2026-12-23.2`, the live OpenAPI specification, changelog, and `X-Polaris-OpenAPI-Hash` response header all carry SHA-256 `4410ea8f7754bb8c2ed8f8e885b3dd59c4fe75e9e3fb523828a7960145311e65`.
 
