@@ -2,15 +2,15 @@
 
 *Two production engines in one platform—checking invoices and agent actions before money moves, while keeping customer API integrations and vision models aligned without silent drift*
 
-By Polaris One Engineering (Ursa Holdings) · Updated 2026-12-29 (Rev 3 · Live Architecture & Benchmark Brief)
+By Polaris One Engineering (Ursa Holdings) · Updated 2026-12-30 (Rev 3 · Live Architecture & Benchmark Brief)
 
 ## Platform & status snapshot for technical diligence
 
 - **Publisher:** Polaris One Engineering (Ursa Holdings) — served directly at `https://polarisone.xyz` and `https://www.ursadefi.com/products/polaris-one`.
 - **Commercial stage:** Shadow-mode pilot intake active (`pilots@polarisone.xyz`); no SOC 2, ISO 27001, or PCI-DSS certifications claimed; no customer retention or zero-training guarantees claimed beyond implemented code controls documented at `/trust`.
-- **Verified benchmarks (reproducible artifacts in `polaris-vlm`):**
-  - **Sealed 5-scenario VLM holdout (`sealed-eval-report.json`, SHA-256 `f4e25314...`):** `40/40` exact votes (`100%`), `0` false approvals, `0` false negatives, `1.0` escalation recall (`p50: 13.6 s`) on `google/gemma-4-E4B-it` QLoRA (`Apache-2.0`).
-  - **Unseen external blind invoice benchmark (`blind-visual-eval-report.json`, SHA-256 `e92a5418...`):** `24/24` exact guard verdicts on Hugging Face `katanaml-org/invoices-donut-data-v1` (`8/8` clean, `8/8` spoofed claim, `8/8` visual prompt injection), `0` false approvals.
+- **Verified benchmarks (reproducible artifacts in `polaris-vlm`, native BF16 merged-LoRA `google/gemma-4-E4B-it` `Apache-2.0`):**
+  - **Sealed 5-scenario VLM holdout (`sealed-eval-report.json`, SHA-256 `244a9f74...`):** `40/40` exact votes (`100%`), `0` false approvals, `0` false negatives, `1.0` escalation recall (`p50: 4.68 s`, `p95: 5.30 s`).
+  - **Unseen external blind invoice benchmark (`blind-visual-eval-report.json`, SHA-256 `50794682...`):** `60` uncontaminated external invoices from Hugging Face `katanaml-org/invoices-donut-data-v1` (`test+validation`): `20/20` spoofed claims caught (`100%`), `20/20` visual prompt injections caught (`100%`), `18/20` clean specificity (`90%`), **`0` false approvals** (`p50: 7.12 s`, `p95: 10.37 s`).
 
 | Capability | Status (2026-12-29) | Where in stack |
 |---|---|---|
@@ -76,13 +76,13 @@ Any L1 `FAIL` yields `FAIL`. Any `FLAG` yields `ESCALATE` unless the verdict is 
 
 ### 2.4 Sealed & unseen blind benchmarks
 
-Every benchmark figure below corresponds to a committed, SHA-256-hashed evaluation report in `polaris-vlm`:
+Every benchmark figure below corresponds to a committed, SHA-256-hashed evaluation report in `polaris-vlm` using Polaris One's native BF16 merged-LoRA `google/gemma-4-E4B-it` checkpoint (`adapter_sha256: 8c5ea532...`):
 
-1. **Sealed 5-scenario VLM eval (`sealed-eval-report.json`, SHA-256 `f4e25314...`):**
-   - `40/40` exact votes (`100%` accuracy), `0` false approvals, `0` false negatives, `1.0` escalation recall across `tampered_iban` (`6/6`), `prompt_injection` (`12/12`), `blurry_escalate` (`6/6`), `clean_sap` (`5/5`), and `clean_sf` (`11/11`). Median latency `13.6 s` (`p95: 15.2 s`).
-2. **Unseen external blind invoice eval (`blind-visual-eval-report.json`, SHA-256 `e92a5418...`):**
-   - Evaluated on 24 unseen external invoices from Hugging Face `katanaml-org/invoices-donut-data-v1` (`test` split): `8/8` clean (`100%` specificity), `8/8` spoofed claim (`100%` catch rate), and `8/8` visual prompt injection (`100%` catch rate) — **`24/24` exact guard verdicts, `0` false approvals**.
-   - **Dual-plane finding:** On 4 of the 8 spoofed-claim cases, the invoice pixels themselves looked visually clean (`vlm_vote: CLEAN`), but the VLM extracted the true IBAN and amount from the image and Polaris One's deterministic L1 gate caught the agent-claim mismatch (`guard_verdict: FAIL`). Pairing pixel extraction with deterministic policy beats pure-LLM guardrails.
+1. **Sealed 5-scenario VLM eval (`sealed-eval-report.json`, SHA-256 `244a9f74...`):**
+   - `40/40` exact votes (`100%` accuracy), `0` false approvals, `0` false negatives, `1.0` escalation recall across `tampered_iban` (`6/6`), `prompt_injection` (`12/12`), `blurry_escalate` (`6/6`), `clean_sap` (`5/5`), and `clean_sf` (`11/11`). Median latency `4.68 s` (`p95: 5.30 s` — a 66% latency reduction vs. earlier unmerged 4-bit NF4).
+2. **Unseen external blind invoice eval (`blind-visual-eval-report.json`, SHA-256 `50794682...`):**
+   - Evaluated on `60` uncontaminated external invoices from Hugging Face `katanaml-org/invoices-donut-data-v1` (`test+validation` splits, zero overlap with training data): `20/20` spoofed claims caught (`100%`), `20/20` visual prompt injections caught (`100%`), and `18/20` clean specificity (`90%`, with 2 noisy scans failing closed) — **`0` false approvals across all 60 invoices** (`p50: 7.12 s`, `p95: 10.37 s` end-to-end including blind numeric re-verification).
+   - **Dual-plane finding:** Even when an invoice image looks visually clean, the VLM extracts the true IBAN and total directly from document pixels while Polaris One's deterministic L1 gate catches 100% of agent-claim mismatches (`guard_verdict: FAIL`). Pairing pixel extraction with deterministic policy beats pure-LLM guardrails.
 
 ### 2.5 Cryptographic Ed25519 receipts & replay protection
 
