@@ -67,20 +67,20 @@ const BENCHMARKS = [
   {
     value: '40 / 40',
     accent: false,
-    label: 'Synthetic holdout',
-    sub: 'Exact vote match on polaris-eval-v1 (p50 13.6s)',
+    label: 'Sealed 5-scenario holdout',
+    sub: '100% exact · BF16 merged · p50 4.68s',
   },
   {
-    value: '24 / 24',
+    value: '60 unseen',
     accent: false,
-    label: 'Unseen blind invoices',
-    sub: '8 clean · 8 visual injection · 8 spoofed claim',
+    label: 'External blind invoices',
+    sub: '20/20 spoof · 20/20 inject · p50 7.12s',
   },
   {
     value: '0',
     accent: true,
     label: 'False approvals',
-    sub: 'Fail-closed across L1 policy, 3-of-3 PDF & VLM',
+    sub: 'Fail-closed across all 100 eval cases',
   },
   {
     value: '22-field',
