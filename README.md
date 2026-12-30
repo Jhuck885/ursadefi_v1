@@ -1,4 +1,50 @@
-# UrsaDeFi
+# PolarisOne & Ursa Invoice (Ursa Holdings)
+
+This repository hosts two separate products from Ursa Holdings (neither operates, funds, or guarantees the other):
+
+1. **[PolarisOne](https://polarisone.xyz)** — Fail-closed multimodal payout verification (deterministic L1 policy caps + 3-of-3 PDF consensus + self-hosted Apache 2.0 Gemma 4 E4B QLoRA VLM → 22-field Ed25519 signed receipts) paired with **`polaris-sync`** self-maintaining API drift checks.
+2. **Ursa Invoice (UrsaDeFi)** — Non-custodial XRPL invoicing for freelancers and small businesses.
+
+---
+
+## PolarisOne — Remote MCP Server, SDKs & `polaris-sync`
+
+- **Live Zero-Signup Sandbox:** https://polarisone.xyz
+- **Technical Whitepaper:** https://polarisone.xyz/whitepaper
+- **Trust & Data Handling:** https://polarisone.xyz/trust
+- **Offline Ed25519 Receipt Verifier:** https://polarisone.xyz/verify
+- **Official MCP Registry:** `xyz.polarisone/polaris-one` (`v1.1.0`)
+- **Glama MCP Directory & Inspector:** https://glama.ai/mcp/connectors/xyz.polarisone/polaris-one — browse the 5 MCP tools (`polaris_verify_invoice`, `polaris_scan_transaction`, `polaris_get_escalation_status`, `polaris_consume_receipt`, `polaris_get_policy_summary`), check schema scores, or test live with MCP Inspector before integrating.
+
+### Connect via Remote MCP (Streamable HTTP — No Signup)
+
+```json
+{
+  "mcpServers": {
+    "polaris-one": {
+      "url": "https://polarisone.xyz/api/v1/polaris/mcp",
+      "headers": {
+        "Authorization": "Bearer polaris_demo_sandbox"
+      }
+    }
+  }
+}
+```
+
+### Zero-Dependency SDKs & `polaris-sync`
+
+```bash
+pip install polaris-guard          # PyPI: https://pypi.org/project/polaris-guard/
+npm install @polarisone/guard      # npm:  https://www.npmjs.com/package/@polarisone/guard
+```
+
+- **OpenAPI / MCP Spec:** https://polarisone.xyz/polaris-openapi.json
+- **A2A Agent Card:** https://polarisone.xyz/.well-known/polaris-agent-card.json
+- **Self-Maintaining API (`polaris-sync`):** Pin `X-Polaris-OpenAPI-Hash` headers, run deterministic drift checks (`POST /api/v1/polaris/sync/advise` / `polaris-sync advise`), and generate customer-hosted draft PRs without sharing customer source code. See [`docs/polaris-one/self-maintaining-integration.md`](./docs/polaris-one/self-maintaining-integration.md).
+
+---
+
+## UrsaDeFi (Ursa Invoice)
 
 XRPL invoicing for freelancers and small businesses. Client payments go wallet to wallet on the XRP Ledger; you sign in Xaman; Ursa Invoice doesn't receive your keys.
 
@@ -7,7 +53,7 @@ Bill in USD · settle in RLUSD (default), USDC or XRP · keys stay in [Xaman](ht
 **License:** [AGPL-3.0](./LICENSE)  
 **Status:** early public / pre-1.0 — usable, still hardening
 
-## What it does
+### What it does
 
 - Create invoices and clients
 - Connect with Xaman (no passwords; wallet to wallet — Ursa Invoice doesn't receive your keys)
