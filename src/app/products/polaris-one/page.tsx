@@ -49,17 +49,38 @@ export async function generateMetadata(): Promise<Metadata> {
 const CORE_ENGINES = [
   {
     index: '01',
-    kicker: 'FAIL-CLOSED VERIFICATION · LIVE',
-    title: 'Multimodal Payout Guardrail + Ed25519 Receipts',
-    body: 'Server-bound L1 policy caps, 3-of-3 PDF consensus, and a self-hosted Apache 2.0 Gemma 4 VLM inspecting pixels directly—returning a canonical 22-field Ed25519-signed receipt.',
-    meta: 'L1 Policy · 3-of-3 PDF · Gemma 4 E4B QLoRA · Ed25519',
+    kicker: 'PAYOUT GUARD · LIVE',
+    title: 'Multimodal Payout Verification + Ed25519 Receipts',
+    body: 'Server-bound L1 policy caps, 3-of-3 PDF consensus, and a self-hosted Apache 2.0 Gemma 4 BF16 VLM inspecting pixels directly—returning a canonical 22-field Ed25519-signed receipt.',
+    meta: 'L1 Policy · 3-of-3 PDF · Gemma 4 BF16 VLM · Ed25519',
   },
   {
     index: '02',
-    kicker: 'SELF-MAINTAINING API · LIVE',
-    title: 'polaris-sync Contract Drift & VLM Lifecycle',
-    body: 'Fail-closed OpenAPI SHA-256 headers, structural diffing (polaris-sync advise), signed webhooks, and customer-hosted draft PRs without sharing source code—plus daily VLM health maintenance.',
+    kicker: 'CONTRACT GUARD · LIVE',
+    title: 'Zero-Drift API Contracts & Autonomous VLM Watchdog',
+    body: 'Fail-closed OpenAPI SHA-256 headers, structural diffing, signed SSRF-safe webhooks, and customer-hosted draft PRs via the polaris-sync CLI without sharing source code—plus daily VLM health maintenance.',
     meta: 'OpenAPI SHA-256 · Drift Advisor · Draft PRs · Daily Watchdog',
+  },
+] as const;
+
+const EXPANSION_PILLARS = [
+  {
+    index: '01',
+    badge: 'CORE ENGINE LIVE',
+    title: 'Vendor Bank-Change Lock',
+    body: 'Cryptographically fingerprints every vendor’s verified ACH/IBAN coordinates and flags first-time routing changes or lookalike sender domains before disbursement.',
+  },
+  {
+    index: '02',
+    badge: 'SHADOW PILOT READY',
+    title: 'Zero-Code AP Firewall',
+    body: 'Forward vendor PDFs or connect ERP webhooks with zero SDK code—PolarisOne screens every invoice and routes FAIL/ESCALATE alerts straight to Slack, Teams, or email.',
+  },
+  {
+    index: '03',
+    badge: 'EXPORT CLI LIVE',
+    title: 'Audit & Cyber-Insurance Vault',
+    body: 'Packages signed Ed25519 receipts, policy hashes, document hashes, and human sign-offs into 1-click SHA-256 manifested proof bundles for SOX, SOC 2, and cyber insurers.',
   },
 ] as const;
 
@@ -108,8 +129,8 @@ const SYNC_COLUMNS = [
     title: 'Structural diff & Drift Advisor',
     body: (
       <>
-        <span className="po-mono">POST /api/v1/polaris/sync/advise</span> and{' '}
-        <span className="po-mono">polaris-sync advise</span> run deterministic OpenAPI diffs to classify drift as none,
+        <span className="po-mono">POST /api/v1/polaris/sync/advise</span> and the{' '}
+        <span className="po-mono">polaris-sync</span> CLI run deterministic OpenAPI diffs to classify drift as none,
         additive, or breaking alongside signed, SSRF-protected webhooks that re-verify live hashes.
       </>
     ),
@@ -146,18 +167,17 @@ export default async function PolarisOnePage() {
             <div className="po-hero-copy">
               <p className="po-kicker">
                 <span className="po-kicker-idx">01</span>
-                <span>POLARIS ONE · TWO ENGINES IN ONE PLATFORM</span>
+                <span>POLARISONE · PAYOUT GUARD + CONTRACT GUARD</span>
               </p>
-              <h1 id="polaris-hero-title">Verify every payout fail-closed. Keep every API self-maintaining.</h1>
+              <h1 id="polaris-hero-title">Verify every payout fail-closed. Lock every contract against drift.</h1>
             </div>
 
             <div className="po-hero-aside">
               <p className="po-hero-lead">
                 Like Cloudflare in front of websites, PolarisOne sits in front of your ERP, AP, and AI-agent payment
                 rails—blocking tampered invoices, swapped IBANs, and visual prompt injections before money moves,
-                without replacing your ERP or touching your funds. Deterministic L1 policy + 3-of-3 PDF consensus +
-                Apache 2.0 Gemma 4 VLM → Ed25519 receipts, paired with polaris-sync. Verdicts are advice; your own rules
-                decide payment.
+                without replacing your ERP or touching your funds. Payout Guard + Contract Guard in one fail-closed
+                platform. Verdicts are advice; your own rules decide payment.
               </p>
               <div className="po-hero-ctas">
                 <a className="po-cta-primary" href="#workbench">
@@ -213,21 +233,51 @@ export default async function PolarisOnePage() {
           <PolarisWorkbench />
         </main>
 
-        <section id="self-maintaining-integration" className="po-sync" aria-labelledby="polaris-sync-title">
+        <section id="enterprise-firewall" className="po-sync" aria-labelledby="enterprise-firewall-title">
           <div className="po-sync-head">
             <div>
               <p className="po-kicker">
                 <span className="po-kicker-idx">03</span>
-                <span>SELF-MAINTAINING API &amp; MODEL LIFECYCLE</span>
+                <span>CFO &amp; AP PROTECTION MODULES</span>
               </p>
-              <h2 id="polaris-sync-title" className="po-section-h2">
-                polaris-sync
+              <h2 id="enterprise-firewall-title" className="po-section-h2">
+                Built for finance teams, not just SDKs
               </h2>
             </div>
             <p className="po-sync-lead">
-              Most security APIs silently break customer integrations when contracts evolve. Polaris One ships with a
-              built-in self-maintaining integration engine: pinned OpenAPI SHA-256 verification, structural drift
-              classification, migration advice, and customer-hosted draft PRs.
+              Built directly on top of Payout Guard’s L1 policy engine, Gemma 4 VLM, and Ed25519 receipt ledger so
+              controllers, auditors, and cyber insurers can deploy protection without a multi-quarter ERP rewrite.
+            </p>
+          </div>
+
+          <div className="po-col-grid-3">
+            {EXPANSION_PILLARS.map((col) => (
+              <div key={col.index} className="po-sync-col">
+                <span className="po-kicker-idx po-mono" style={{ fontSize: 11 }}>
+                  {col.index} · {col.badge}
+                </span>
+                <h3>{col.title}</h3>
+                <p>{col.body}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section id="self-maintaining-integration" className="po-sync" aria-labelledby="polaris-sync-title">
+          <div className="po-sync-head">
+            <div>
+              <p className="po-kicker">
+                <span className="po-kicker-idx">04</span>
+                <span>SELF-MAINTAINING API &amp; MODEL LIFECYCLE</span>
+              </p>
+              <h2 id="polaris-sync-title" className="po-section-h2">
+                Contract Guard
+              </h2>
+            </div>
+            <p className="po-sync-lead">
+              Most security APIs silently break customer integrations when contracts evolve. Contract Guard (powered by
+              the customer-hosted <span className="po-mono">polaris-sync</span> CLI) enforces pinned OpenAPI SHA-256
+              verification, structural drift classification, signed webhooks, and reviewable draft PRs.
             </p>
           </div>
 
@@ -245,7 +295,7 @@ export default async function PolarisOnePage() {
 
           <div className="po-sync-bar">
             <a className="po-cta-secondary" href={links.syncDoc}>
-              Whitepaper §4: polaris-sync →
+              Whitepaper §4: Contract Guard →
             </a>
             <a className="po-cta-link" href="/polaris-openapi.json">
               OpenAPI Spec
@@ -263,7 +313,7 @@ export default async function PolarisOnePage() {
           <div className="po-pilot-split">
             <div className="po-pilot-copy">
               <p className="po-kicker">
-                <span className="po-kicker-idx">04</span>
+                <span className="po-kicker-idx">05</span>
                 <span>SHADOW-MODE PILOT</span>
               </p>
               <h2 id="pilot-request-title" className="po-section-h2">
@@ -346,7 +396,7 @@ export default async function PolarisOnePage() {
                 <a href={links.whitepaper}>Whitepaper</a>
               </li>
               <li>
-                <a href={links.syncDoc}>polaris-sync Spec</a>
+                <a href={links.syncDoc}>Contract Guard Spec</a>
               </li>
               <li>
                 <a href="/polaris-openapi.json">OpenAPI / MCP Spec</a>
