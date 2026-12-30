@@ -20,6 +20,6 @@ export function polarisLinks(polarisHost: boolean): PolarisLinks {
     compare: `${prefix}/compare`,
     trust: `${prefix}/trust`,
     pilot: `${home}#pilot-request`,
-    syncDoc: `${whitepaper}#4-polaris-sync-keeping-a-polaris-one-integration-current`,
+    syncDoc: `${whitepaper}#4-contract-guard-zero-drift-api-contracts-vlm-lifecycle`,
   };
 }
