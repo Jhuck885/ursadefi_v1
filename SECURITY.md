@@ -37,3 +37,19 @@ Issues that require the user to deliberately paste a seed into the browser are g
 ## Configuration
 
 Operators must set `PLATFORM_FEE_RECEIVER` themselves. A public receive address is not a spending key, but misconfiguration can send fees to the wrong account.
+
+---
+
+## PolarisOne (`polarisone.xyz`) Scope
+
+For **PolarisOne** (Payout Guard, Contract Guard, MCP endpoint, and VLM verification APIs):
+
+- **Canonical disclosure policy:** `https://polarisone.xyz/.well-known/security.txt` and `https://polarisone.xyz/trust`
+- **Private reporting:** Open a [GitHub Security Advisory](https://github.com/Jhuck885/ursadefi_v1/security/advisories/new) or email `pilots@polarisone.xyz` with `[SECURITY]` in the subject.
+- **High-priority classes:**
+  - Policy enforcement bypasses, inline rule overrides, or `scenario_id` spoofing on production tenants
+  - Ed25519 receipt forgery, canonicalization mismatches, or cross-tenant data leakage
+  - Reviewer separation-of-duties bypasses on `/api/v1/polaris/escalations/[caseId]/resolve`
+  - SSRF in webhook delivery or document/artifact ingestion
+  - Visual prompt injections or PDF parser discrepancies that force a `PASS` on a tampered payout
+

@@ -8,6 +8,8 @@
     "start": "next start",
     "lint": "next lint",
     "test": "vitest run",
+    "test:polaris": "vitest run src/lib/seo.test.ts src/lib/polaris/ src/app/api/v1/polaris/",
+    "security:fuzz": "node scripts/polaris-blackbox-fuzz.mjs",
     "typecheck": "tsc --noEmit",
     "agent-pay": "node scripts/agent-pay.mjs"
   },
