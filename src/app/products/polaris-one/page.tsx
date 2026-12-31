@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
+import HeroDemoModal from '@/components/polaris/HeroDemoModal';
 import PilotRequestForm from '@/components/polaris/PilotRequestForm';
 import PolarisHeader from '@/components/polaris/PolarisHeader';
 import PolarisLogo from '@/components/polaris/PolarisLogo';
@@ -191,6 +192,7 @@ export default async function PolarisOnePage() {
                 <a className="po-cta-primary" href="#workbench">
                   Launch Live Sandbox
                 </a>
+                <HeroDemoModal />
                 <a className="po-cta-secondary" href="#pilot-request">
                   {PILOT.label}
                 </a>
