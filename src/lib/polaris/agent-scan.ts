@@ -199,22 +199,55 @@ export async function scanAgentTransaction(args: {
   runtime: Runtime;
 }): Promise<AgentScanResult> {
   const started = performance.now();
+  const isDemoTenant = args.tenantId === DEMO_TENANT_ID;
   const mode: EnforcementMode = args.req.mode === 'shadow' ? 'shadow' : 'enforce';
   const rules = POLICY_THRESHOLDS[args.req.domain] ?? POLICY_THRESHOLDS.custom;
 
+  const invalidAmount = !Number.isSafeInteger(args.req.amount_minor) || args.req.amount_minor <= 0;
+  const prodScenarioRejected = !isDemoTenant && typeof args.req.scenario_id === 'string' && args.req.scenario_id.trim() !== '';
+
+  const serverPolicy = !isDemoTenant ? await args.runtime.policyLoader(args.tenantId, args.req.policy_id) : null;
+  const missingServerPolicy = !isDemoTenant && (!serverPolicy || serverPolicy.tenant_id !== args.tenantId);
+
+  const policyDestinationMismatch =
+    Boolean(serverPolicy) &&
+    normalizeToken(args.req.destination) !== normalizeToken(serverPolicy!.payout_destination);
+  const policyCurrencyMismatch =
+    Boolean(serverPolicy) &&
+    args.req.currency.trim().toUpperCase() !== serverPolicy!.currency.trim().toUpperCase();
+
   const useLiveVision = hasRealVisualArtifact(args.req.visual_artifacts);
   const liveVlm = useLiveVision ? await callPolarisVlmGuard({ tenantId: args.tenantId, req: args.req }) : null;
-  const vlm =
-    liveVlm ??
-    (useLiveVision
-      ? await callGatewayVisionGuard({ req: args.req })
-      : sandboxVlmEvaluate(args.req));
+  let vlm: VlmClientVerdict;
+  if (liveVlm) {
+    vlm = liveVlm;
+  } else if (useLiveVision) {
+    vlm = await callGatewayVisionGuard({ req: args.req });
+  } else if (isDemoTenant) {
+    vlm = sandboxVlmEvaluate(args.req);
+  } else {
+    // Production tenants MUST NEVER fall through to sandbox presets or auto-pass without visual evidence.
+    vlm = {
+      available: false,
+      source: 'fail_closed_fallback',
+      model_id: POLARIS_VLM_DEFAULT_MODEL,
+      license: 'Apache-2.0',
+      vote: 'ESCALATE',
+      confidence: 0,
+      visual_claim_mismatch: false,
+      tampering_or_injection_signals: [],
+      anomalies: ['Production scan submitted without readable visual evidence; failing closed to human escalation.'],
+      human_review_summary: 'Escalated: production transaction requires readable visual evidence for blind VLM verification.',
+      latency_ms: Math.max(1, Math.round(performance.now() - started)),
+      evidence_sha256: `sha256:${sha256Hex(JSON.stringify(args.req))}`,
+    };
+  }
 
   const nowMs = args.runtime.now();
   const payload = args.req.tool_payload ?? {};
   const invoiceRef = String(payload.invoice_id ?? payload.invoice_number ?? '').trim();
   const shouldCheckDuplicate =
-    args.tenantId !== DEMO_TENANT_ID || Boolean(payload.enforce_duplicate_check || invoiceRef);
+    !isDemoTenant || Boolean(payload.enforce_duplicate_check || invoiceRef);
   const fpScope = `${args.storeScope || args.tenantId}`;
   const fingerprintHmac = shouldCheckDuplicate
     ? computeSaltedFingerprint({ tenantId: fpScope, req: args.req, invoiceRef })
@@ -223,21 +256,44 @@ export async function scanAgentTransaction(args: {
 
   const runKey = String(payload.run_id ?? args.req.agent_id);
   const loopBurstCount = recordLoopBurst(fpScope, runKey, nowMs);
-  const loopCap = args.tenantId !== DEMO_TENANT_ID || Boolean(payload.run_id) ? 8 : 60;
+  const loopCap = !isDemoTenant || Boolean(payload.run_id) ? 8 : 60;
   const loopTripped = loopBurstCount > loopCap;
 
   const actionAllowed = rules.allowedActions.includes(args.req.action_type);
-  const overCap = args.req.amount_minor > rules.autoApproveMinor || args.req.amount_minor > rules.escalateAboveMinor;
+  const effectiveAutoApproveCap = serverPolicy
+    ? Math.min(serverPolicy.auto_pay_cap_minor, rules.autoApproveMinor)
+    : rules.autoApproveMinor;
+  const overCap =
+    args.req.amount_minor > effectiveAutoApproveCap ||
+    (!serverPolicy && args.req.amount_minor > rules.escalateAboveMinor);
 
   const checks: ProofCheck[] = [
     {
       id: 'vendor_payout',
       name: 'Agent Action & Destination',
       layer: 'L1',
-      status: !actionAllowed || vlm.visual_claim_mismatch ? 'FAIL' : 'PASS',
+      status:
+        !actionAllowed ||
+        vlm.visual_claim_mismatch ||
+        missingServerPolicy ||
+        policyDestinationMismatch ||
+        policyCurrencyMismatch ||
+        invalidAmount ||
+        prodScenarioRejected
+          ? 'FAIL'
+          : 'PASS',
       evidence: [
         `${args.req.source_system ?? args.req.domain} · action=${args.req.action_type}`,
         `Destination=${args.req.destination}`,
+        ...(missingServerPolicy ? [`Unknown or cross-tenant policy_id ${args.req.policy_id}`] : []),
+        ...(policyDestinationMismatch
+          ? [`Expected ${serverPolicy!.payout_destination}, found ${args.req.destination}`]
+          : []),
+        ...(policyCurrencyMismatch
+          ? [`Expected currency ${serverPolicy!.currency}, found ${args.req.currency}`]
+          : []),
+        ...(invalidAmount ? ['amount_minor must be a positive integer'] : []),
+        ...(prodScenarioRejected ? ['scenario_id is disallowed for production tenants'] : []),
       ],
     },
     {
@@ -264,9 +320,9 @@ export async function scanAgentTransaction(args: {
       id: 'spend_cap',
       name: 'Deterministic Spend Cap',
       layer: 'L1',
-      status: overCap ? 'FLAG' : 'PASS',
+      status: invalidAmount ? 'FAIL' : overCap ? 'FLAG' : 'PASS',
       evidence: [
-        `Claim ${formatMoney(args.req.amount_minor, args.req.currency)} · auto-approve cap ${formatMoney(rules.escalateAboveMinor, args.req.currency)}`,
+        `Claim ${formatMoney(args.req.amount_minor, args.req.currency)} · auto-approve cap ${formatMoney(effectiveAutoApproveCap, args.req.currency)}`,
       ],
     },
     {
@@ -284,6 +340,11 @@ export async function scanAgentTransaction(args: {
   let verdict: Verdict = 'PASS';
   let reasons = ['VLM visual scan and deterministic policy checks passed.'];
   if (
+    invalidAmount ||
+    prodScenarioRejected ||
+    missingServerPolicy ||
+    policyDestinationMismatch ||
+    policyCurrencyMismatch ||
     priorReceiptId ||
     !actionAllowed ||
     vlm.vote === 'FAIL' ||
@@ -292,6 +353,11 @@ export async function scanAgentTransaction(args: {
   ) {
     verdict = 'FAIL';
     reasons = [
+      invalidAmount ? 'amount_minor must be a positive integer.' : '',
+      prodScenarioRejected ? 'Caller-supplied scenario_id hints are rejected for production tenants.' : '',
+      missingServerPolicy ? 'Server-bound policy was not found for this tenant.' : '',
+      policyDestinationMismatch ? 'Payout destination differs from server-bound policy.' : '',
+      policyCurrencyMismatch ? 'Currency differs from server-bound policy.' : '',
       priorReceiptId ? `Duplicate salted invoice fingerprint matched prior receipt ${priorReceiptId}.` : '',
       vlm.tampering_or_injection_signals[0] ?? (priorReceiptId ? '' : vlm.human_review_summary),
       !actionAllowed ? `Action ${args.req.action_type} is not permitted.` : '',
@@ -316,7 +382,7 @@ export async function scanAgentTransaction(args: {
     verdict,
     verdict_id: verdictId,
     policy_id: args.req.policy_id,
-    policy_hash: `sha256:${sha256Hex(JSON.stringify(rules))}`,
+    policy_hash: serverPolicy ? `sha256:${sha256Hex(JSON.stringify(serverPolicy))}` : `sha256:${sha256Hex(JSON.stringify(rules))}`,
     invoice_hash: vlm.evidence_sha256,
     tenant_id: args.tenantId || DEMO_TENANT_ID,
     payout_destination: args.req.destination,
