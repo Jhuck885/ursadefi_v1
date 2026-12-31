@@ -1,0 +1,54 @@
+name: PolarisOne Live Security & OpenAPI Probe
+
+on:
+  schedule:
+    # Weekly every Monday at 08:00 UTC
+    - cron: '0 8 * * 1'
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: 'Target PolarisOne base URL'
+        required: false
+        default: 'https://polarisone.xyz'
+
+permissions:
+  contents: read
+
+jobs:
+  live-blackbox-and-openapi-fuzz:
+    name: Live Black-Box Probes & OpenAPI Fuzzing
+    runs-on: ubuntu-latest
+    env:
+      POLARIS_BASE_URL: ${{ github.event.inputs.base_url || 'https://polarisone.xyz' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run PolarisOne black-box security & adversarial probe suite
+        run: node scripts/polaris-blackbox-fuzz.mjs
+
+      - name: Setup Python 3.12 for Schemathesis OpenAPI fuzzer
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Schemathesis
+        run: pip install --quiet schemathesis
+
+      - name: Run safe non-GPU OpenAPI fuzzing against live schema
+        run: |
+          schemathesis run "${POLARIS_BASE_URL}/polaris-openapi.json" \
+            --url "${POLARIS_BASE_URL}" \
+            --include-path "/api/v1/polaris/agent-card" \
+            --include-path "/api/v1/polaris/changelog" \
+            --include-path "/api/v1/polaris/vlm-health" \
+            --include-path "/api/v1/polaris/sync/check" \
+            --phases examples,fuzzing \
+            --checks not_a_server_error \
+            --rate-limit 5/s \
+            --max-examples 10

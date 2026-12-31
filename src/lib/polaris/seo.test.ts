@@ -2,6 +2,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GET as getLlms } from '@/app/api/v1/polaris/llms/route';
 import { buildPolarisRobotsTxt } from '@/app/api/v1/polaris/robots/route';
+import {
+  buildPolarisSecurityTxt,
+  POLARIS_SECURITY_TXT_EXPIRES,
+} from '@/app/api/v1/polaris/security-txt/route';
 import { buildPolarisSitemapXml, POLARIS_SITEMAP_ENTRIES } from '@/app/api/v1/polaris/sitemap/route';
 import {
   POLARIS_FAQS,
@@ -70,6 +74,16 @@ describe('PolarisOne SEO, GEO & IndexNow discovery', () => {
     expect(text).toContain(POLARIS_FAQS[0].q);
     expect(text).not.toContain('Ursa Invoice');
     expect(text).not.toContain('undefined');
+  });
+
+  it('generates RFC 9116 compliant /.well-known/security.txt for polarisone.xyz', () => {
+    const txt = buildPolarisSecurityTxt();
+    expect(txt).toContain('Contact: https://github.com/Jhuck885/ursadefi_v1/security/advisories/new');
+    expect(txt).toContain('Contact: mailto:pilots@polarisone.xyz');
+    expect(txt).toContain('Canonical: https://polarisone.xyz/.well-known/security.txt');
+    expect(txt).toContain('Policy: https://polarisone.xyz/trust');
+    expect(txt).toContain(`Expires: ${POLARIS_SECURITY_TXT_EXPIRES}`);
+    expect(Date.parse(POLARIS_SECURITY_TXT_EXPIRES)).toBeGreaterThan(Date.now());
   });
 
   it('ships valid 32-char hex IndexNow key file in public/', () => {
