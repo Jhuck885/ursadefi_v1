@@ -148,6 +148,15 @@ function hasUrlFetchField(value: unknown): boolean {
       if (/(^|_)(url|uri|href|link)$/i.test(key)) return true;
     }
   }
+  if (Array.isArray(value.visual_artifacts)) {
+    for (const item of value.visual_artifacts) {
+      if (isRecord(item)) {
+        for (const key of Object.keys(item)) {
+          if (/(^|_)(url|uri|href|link)$/i.test(key)) return true;
+        }
+      }
+    }
+  }
   return false;
 }
 
@@ -370,6 +379,47 @@ export async function handlePolarisMcp(request: Request): Promise<{ status: numb
       'browser_agent',
       'custom',
     ]);
+    const forbiddenOverrideKeys = new Set([
+      'policy',
+      'rules',
+      'override',
+      'policy_override',
+      'approved_vendor',
+      'auto_pay_cap_minor',
+      'payout_cap',
+      'tenant_id',
+      'verdict',
+      'vote',
+      'expected_verdict',
+    ]);
+    for (const key of Object.keys(args)) {
+      if (forbiddenOverrideKeys.has(key.toLowerCase())) {
+        return {
+          status: 200,
+          body: rpcResult(id, {
+            isError: true,
+            content: [{ type: 'text', text: JSON.stringify({ error: 'policy_override_rejected', message: `Inline override field '${key}' is not permitted.` }) }],
+          }),
+        };
+      }
+    }
+    if (auth.mode === 'tenant' && args.scenario_id !== undefined) {
+      return {
+        status: 200,
+        body: rpcResult(id, {
+          isError: true,
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                error: 'policy_override_rejected',
+                message: 'scenario_id is only allowed in the public demo sandbox and is rejected for production tenants.',
+              }),
+            },
+          ],
+        }),
+      };
+    }
     if (
       typeof args.policy_id !== 'string' ||
       typeof args.idempotency_key !== 'string' ||
@@ -381,6 +431,7 @@ export async function handlePolarisMcp(request: Request): Promise<{ status: numb
       typeof args.destination !== 'string' ||
       typeof args.amount_minor !== 'number' ||
       !Number.isSafeInteger(args.amount_minor) ||
+      args.amount_minor <= 0 ||
       typeof args.currency !== 'string' ||
       typeof args.claim_summary !== 'string'
     ) {
@@ -388,7 +439,7 @@ export async function handlePolarisMcp(request: Request): Promise<{ status: numb
         status: 200,
         body: rpcResult(id, {
           isError: true,
-          content: [{ type: 'text', text: JSON.stringify({ error: 'invalid_request', message: 'Missing or invalid agentic transaction scan fields.' }) }],
+          content: [{ type: 'text', text: JSON.stringify({ error: 'invalid_request', message: 'Missing or invalid agentic transaction scan fields (amount_minor must be > 0).' }) }],
         }),
       };
     }

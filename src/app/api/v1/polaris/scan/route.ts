@@ -19,17 +19,88 @@ const VALID_DOMAINS = new Set<AgentDomain>([
   'custom',
 ]);
 
+const MAX_TENANT_SCAN_BODY = 15_000_000;
+const MAX_DEMO_SCAN_BODY = 5_000_000;
+const FORBIDDEN_OVERRIDE_KEYS = new Set([
+  'policy',
+  'rules',
+  'override',
+  'policy_override',
+  'approved_vendor',
+  'auto_pay_cap_minor',
+  'payout_cap',
+  'tenant_id',
+  'verdict',
+  'vote',
+  'expected_verdict',
+]);
+
+function hasForbiddenUrlField(record: Record<string, unknown>): boolean {
+  for (const key of Object.keys(record)) {
+    if (/(^|_)(url|uri|href|link)$/i.test(key)) return true;
+  }
+  if (Array.isArray(record.visual_artifacts)) {
+    for (const item of record.visual_artifacts) {
+      if (item && typeof item === 'object' && !Array.isArray(item)) {
+        for (const key of Object.keys(item as Record<string, unknown>)) {
+          if (/(^|_)(url|uri|href|link)$/i.test(key)) return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
 export async function POST(request: Request) {
   const auth = await authenticatePolarisRequest(request.headers.get('authorization'), request.headers);
   if (!auth) {
     return polarisJson({ error: 'unauthorized', message: 'A Polaris One API key is required.' }, 401);
   }
 
-  let body: Partial<AgentScanRequest>;
+  const maxBody = auth.mode === 'demo' ? MAX_DEMO_SCAN_BODY : MAX_TENANT_SCAN_BODY;
+  const rawText = await request.text();
+  if (rawText.length > maxBody) {
+    return polarisJson({ error: 'file_too_large', message: 'Scan request payload exceeds the allowed size limit.' }, 413);
+  }
+
+  let rawObj: unknown;
   try {
-    body = (await request.json()) as Partial<AgentScanRequest>;
+    rawObj = JSON.parse(rawText) as unknown;
   } catch {
     return polarisJson({ error: 'invalid_json', message: 'Request body must be valid JSON.' }, 400);
+  }
+
+  if (!rawObj || typeof rawObj !== 'object' || Array.isArray(rawObj)) {
+    return polarisJson({ error: 'invalid_request', message: 'Request body must be a JSON object.' }, 400);
+  }
+
+  const record = rawObj as Record<string, unknown>;
+  for (const key of Object.keys(record)) {
+    if (FORBIDDEN_OVERRIDE_KEYS.has(key.toLowerCase())) {
+      return polarisJson(
+        { error: 'policy_override_rejected', message: `Inline override field '${key}' is not permitted.` },
+        400,
+      );
+    }
+  }
+
+  if (hasForbiddenUrlField(record)) {
+    return polarisJson(
+      { error: 'invalid_request', message: 'Remote artifact URLs are not accepted. Supply inline base64 bytes only.' },
+      400,
+    );
+  }
+
+  const body = record as Partial<AgentScanRequest>;
+
+  if (auth.mode === 'tenant' && body.scenario_id !== undefined) {
+    return polarisJson(
+      {
+        error: 'policy_override_rejected',
+        message: 'scenario_id is only allowed in the public demo sandbox and is rejected for production tenants.',
+      },
+      400,
+    );
   }
 
   if (
@@ -43,11 +114,12 @@ export async function POST(request: Request) {
     !body.destination ||
     typeof body.amount_minor !== 'number' ||
     !Number.isSafeInteger(body.amount_minor) ||
+    body.amount_minor <= 0 ||
     !body.currency ||
     !body.claim_summary
   ) {
     return polarisJson(
-      { error: 'invalid_request', message: 'Missing or invalid agentic transaction scan fields.' },
+      { error: 'invalid_request', message: 'Missing or invalid agentic transaction scan fields (amount_minor must be > 0).' },
       400,
     );
   }
