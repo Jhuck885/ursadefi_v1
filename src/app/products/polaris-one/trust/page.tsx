@@ -280,17 +280,23 @@ export default async function PolarisTrustPage() {
               <div>
                 <dt>Available today</dt>
                 <dd>
-                  Read-only Shadow-Mode Pilots (zero payment-rail write access), historical batch invoice audits,
-                  self-hosted Apache 2.0 Gemma 4 weights (<span className="po-mono">24/24</span> external blind eval,{' '}
-                  <span className="po-mono">0</span> false approvals), split-plane AES-256-GCM VLM evidence envelopes,
-                  and offline Ed25519 receipt auditing.
+                  Read-only 14-day Shadow-Mode Pilots (zero payment-rail write access), historical batch invoice audits,
+                  self-hosted Apache 2.0 Gemma 4 BF16 merged-LoRA weights (controlled pre-pilot benchmark:{' '}
+                  <span className="po-mono">100</span> combined eval cases — <span className="po-mono">40/40</span>{' '}
+                  sealed holdout + <span className="po-mono">60</span> unseen external blind invoices,{' '}
+                  <span className="po-mono">0</span> false approvals; validated on each customer&apos;s own invoice
+                  distribution during shadow mode), split-plane AES-256-GCM VLM evidence envelopes, automated Security CI
+                  (CodeQL SAST, TruffleHog secret scanning, adversarial red-team tests, weekly live black-box &amp;
+                  OpenAPI fuzzing), RFC 9116 <span className="po-mono">/.well-known/security.txt</span>, and offline
+                  Ed25519 receipt auditing.
                 </dd>
               </div>
               <div>
                 <dt>Enterprise roadmap</dt>
                 <dd>
-                  Formal SOC 2 Type II audit, customer-managed cloud HSM/KMS (AWS/GCP KMS) key custody, dedicated
-                  single-tenant VPC deployment, and signed DPA agreements for production contracts.
+                  Independent third-party penetration test &amp; Letter of Attestation, formal SOC 2 Type I/II audit,
+                  customer-managed cloud HSM/KMS (AWS/GCP KMS) key custody, dedicated single-tenant VPC deployment, and
+                  signed DPA agreements for production contracts.
                 </dd>
               </div>
             </dl>
@@ -304,8 +310,9 @@ export default async function PolarisTrustPage() {
               <span className="po-tag">Direct Follow-Up</span>
             </div>
             <p className="po-help" style={{ marginTop: 8, fontSize: 13 }}>
-              Evaluating Polaris One for an enterprise AP workflow or AI-agent stack? Start with a zero-integration
-              historical invoice audit or 30-day Shadow-Mode Pilot before touching any live payment rail.
+              Evaluating PolarisOne for an enterprise AP workflow or AI-agent stack? Start with a zero-integration
+              historical invoice audit or 14-day read-only Shadow-Mode Pilot with explicit measurable exit criteria
+              before touching any live payment rail.
             </p>
             <div className="po-hero-ctas">
               <Link className="po-cta-primary" href={links.pilot}>
@@ -324,7 +331,7 @@ export default async function PolarisTrustPage() {
 
       <footer className="po-foot">
         <div className="po-foot-row">
-          <strong>Polaris One · A product of Ursa Holdings</strong>
+          <strong>PolarisOne · A product of Ursa Holdings</strong>
           <p>Factual security &amp; data-handling documentation aligned to live production code.</p>
         </div>
         <p className="po-foot-micro">
@@ -335,6 +342,10 @@ export default async function PolarisTrustPage() {
           {' · '}
           <a className="po-link" href="/polaris-openapi.json">
             OpenAPI
+          </a>
+          {' · '}
+          <a className="po-link" href="/.well-known/security.txt">
+            security.txt
           </a>
         </p>
       </footer>
