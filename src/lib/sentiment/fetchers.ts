@@ -220,7 +220,7 @@ export async function fetchDeribitFuturesBasis(
 }
 
 function parseDeribitExpiryMs(instrumentName: string): number | null {
-  // e.g. BTC-26MAR27 -> 26 Mar 2027 08:00 UTC
+  // e.g. BTC-26MAR27 -> 26 Mar, year = 2000 + YY, 08:00 UTC. The two-digit year is not pinned.
   const m = instrumentName.match(/^BTC-(\d{1,2})([A-Z]{3})(\d{2})$/i);
   if (!m) return null;
   const day = Number(m[1]);
@@ -297,6 +297,8 @@ export async function fetchPolymarketEvents(
 }
 
 export async function fetchKalshiMarkets(): Promise<FetchAttempt<KalshiRawMarket[]>> {
+  // Series families, not a pinned contract. Open events in each series roll forward
+  // with the calendar; strike selection happens later against live Coinbase spot.
   const [yr, mon] = await Promise.all([
     fetchJson<{ events?: { markets?: KalshiRawMarket[] }[] }>(
       'kalshi_yearly',

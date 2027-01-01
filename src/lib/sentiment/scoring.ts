@@ -12,6 +12,7 @@ import {
   type KalshiCrossCheck,
   type PillarKey,
   type PillarReading,
+  type SentimentRange,
   type SentimentSeriesPoint,
   type SentimentTickRow,
   type XHourlyBucket,
@@ -31,6 +32,27 @@ export function clamp0100(n: number): number {
 export function roundTo(n: number, dp = 2): number {
   const f = Math.pow(10, dp);
   return Math.round(n * f) / f;
+}
+
+/**
+ * Lower bound for a dashboard range. `all` has no year floor so history stays
+ * complete in every future calendar year.
+ */
+export function sentimentRangeSinceIso(range: SentimentRange, nowMs: number): string | null {
+  switch (range) {
+    case 'intraday':
+      return new Date(nowMs - 24 * 3600_000).toISOString();
+    case '7d':
+      return new Date(nowMs - 7 * 86400_000).toISOString();
+    case '30d':
+      return new Date(nowMs - 30 * 86400_000).toISOString();
+    case 'all':
+      return null;
+    default: {
+      const unreachable: never = range;
+      return unreachable;
+    }
+  }
 }
 
 export function floorTo15MinUtc(date: Date = new Date()): Date {
@@ -931,7 +953,7 @@ export function parsePolymarketStrikeAndDir(m: PolymarketRawMarket): { dir: 'up'
     return base * mult;
   };
 
-  // Prefer strike token in slug (e.g. "will-bitcoin-dip-to-40k-in-december-2026" or "...-47pt5k-..." or "...-52500-...")
+  // Prefer the strike token in the slug ("...-dip-to-{n}k-...", "...-{n}pt5k-...", or a raw dollar token). The year in the slug is ignored.
   const slugMatch = slug.match(/(?:to|above|below|reach|dip|hit)-(\d+(?:(?:\.|pt)\d+)?)(k|m)?(?:-|$)/i);
   let strike: number | null = null;
   if (slugMatch) {
@@ -1074,7 +1096,7 @@ const MONTH_NAME_RE =
 
 /**
  * Selects the active monthly Polymarket touch-ladder event by UTC endDate (M4).
- * Requires a calendar month name so annual events ("hit in 2026") sharing Dec 31 endDate never match.
+ * Requires a calendar month name so annual events ("hit in {year}") that share a Dec 31 endDate never match.
  * Within 72h of expiry, rolls to next month's event if it brackets both k=0.10 and k=0.20; otherwise drops cleanly.
  */
 export function selectPolymarketEvent(
@@ -1216,7 +1238,10 @@ export function scorePolymarketPillar(input: {
 export interface KalshiRawMarket {
   ticker?: string;
   strike_type?: string;
+  /** Threshold for greater/above contracts. Live "less" markets usually leave this null. */
   floor_strike?: number | null;
+  /** Threshold for less/below contracts. This is the dollar strike on live Kalshi minimum markets. */
+  cap_strike?: number | null;
   yes_bid?: number | null;
   yes_ask?: number | null;
   yes_bid_dollars?: string | number | null;
@@ -1230,24 +1255,58 @@ export interface KalshiRawMarket {
   status?: string;
 }
 
+/**
+ * Log-moneyness band for the read-only Kalshi downside cross-check.
+ * k = ln(coinbaseSpot / strike). Pillar 4 scores Polymarket touches at k = 0.10 and k = 0.20.
+ * The cross-check is unscored, but it watches that same downside region:
+ * primary band k in [0.10, 0.25] (~9.5% to ~22.1% below spot), winner closest to k = 0.15.
+ * The 0.25 cap sits just past the 20% pillar anchor so a discrete strike grid still qualifies.
+ */
+export const KALSHI_XCHECK_K_MIN = 0.10;
+export const KALSHI_XCHECK_K_MAX = 0.25;
+export const KALSHI_XCHECK_K_TARGET = 0.15;
+
+const KALSHI_TERMINAL_STATUSES = new Set([
+  'finalized',
+  'closed',
+  'determined',
+  'settled',
+  'inactive',
+]);
+
 export function parseKalshiNumber(v: string | number | null | undefined): number | null {
   if (v === null || v === undefined || v === '') return null;
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 }
 
+function positiveStrike(v: number | null | undefined): number | null {
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
+}
+
+/**
+ * Dollar strike for a Kalshi BTC minimum contract.
+ * Live "less" markets publish the threshold on cap_strike and leave floor_strike null,
+ * so cap_strike wins for those. The ticker suffix is only a fallback:
+ * a decimal suffix is dollars; an integer KXBTCMINMON suffix >= 500_000 with no decimal
+ * is cent-scaled (divide by 100). The suffix is never a pinned strike.
+ */
 export function parseKalshiStrike(m: KalshiRawMarket): number | null {
-  if (typeof m.floor_strike === 'number' && Number.isFinite(m.floor_strike) && m.floor_strike > 0) {
-    return m.floor_strike;
+  if (m.strike_type === 'less') {
+    const cap = positiveStrike(m.cap_strike);
+    if (cap !== null) return cap;
   }
+  const floor = positiveStrike(m.floor_strike);
+  if (floor !== null) return floor;
+  const cap = positiveStrike(m.cap_strike);
+  if (cap !== null) return cap;
+
   const ticker = m.ticker ?? '';
-  // Format examples: KXBTCMINY-27JAN01-40000.00 or KXBTCMINMON-BTC-26DEC31-4000000
-  const dotMatch = ticker.match(/-(\d+(?:\.\d+)?)$/);
-  if (!dotMatch) return null;
-  const raw = Number(dotMatch[1]);
+  const suffix = ticker.match(/-(\d+(?:\.\d+)?)$/);
+  if (!suffix) return null;
+  const raw = Number(suffix[1]);
   if (!Number.isFinite(raw) || raw <= 0) return null;
-  // KXBTCMINMON encodes cents-style x100 (e.g. 4000000 => 40000) when >= 1,000,000 without decimal
-  if (!dotMatch[1].includes('.') && ticker.includes('KXBTCMINMON') && raw >= 500_000) {
+  if (!suffix[1].includes('.') && ticker.includes('KXBTCMINMON') && raw >= 500_000) {
     return raw / 100;
   }
   return raw;
@@ -1256,6 +1315,19 @@ export function parseKalshiStrike(m: KalshiRawMarket): number | null {
 /**
  * Computes Kalshi read-only CFTC cross-check (0% weight, never enters Pillar 4 or composite) (K5).
  * Reads live Kalshi fixed-point fields (`open_interest_fp`, `yes_bid_dollars`, `close_time`) with numeric fallbacks.
+ *
+ * Strike selection is fully dynamic. Nothing is pinned to a ticker, dollar strike, or expiry.
+ * A contract qualifies only when all of these hold:
+ * - strike_type === 'less' (a below/downside contract)
+ * - ticker is not a race (KXBTC*VS*)
+ * - status is not finalized, closed, settled, determined, or inactive
+ * - spread <= 5 cents, open interest > 0, and close/expiration is still in the future
+ * - an open Polymarket downside contract exists at the same strike
+ * - strike < live Coinbase BTC-USD spot
+ *
+ * Primary choice: log-moneyness k = ln(spot / strike) inside [0.10, 0.25], closest to 0.15
+ * (the midpoint of Pillar 4's 10% and 20% downside anchors). If that band is empty, use the
+ * nearest qualifying strike strictly below spot. Ties go to higher open interest, then ticker.
  */
 export function computeKalshiCrossCheck(input: {
   kalshiMarkets: KalshiRawMarket[];
@@ -1264,11 +1336,9 @@ export function computeKalshiCrossCheck(input: {
   coinbaseFetchedUtc: string | null;
   kalshiFetchedUtc: string | null;
   pmFetchedUtc: string | null;
-  preferredTicker?: string;
   nowUtc?: Date;
 }): KalshiCrossCheck {
   const nowUtc = input.nowUtc ?? new Date();
-  const preferredTicker = input.preferredTicker ?? 'KXBTCMINY-27JAN01-40000.00';
 
   const makeUnavailable = (reason: string): KalshiCrossCheck => ({
     ticker: null,
@@ -1310,7 +1380,8 @@ export function computeKalshiCrossCheck(input: {
   }
 
   const qualifyKalshi = (m: KalshiRawMarket) => {
-    if (m.strike_type && m.strike_type !== 'less') return null;
+    if (m.strike_type !== 'less') return null;
+    if (m.status && KALSHI_TERMINAL_STATUSES.has(m.status.toLowerCase())) return null;
     const strike = parseKalshiStrike(m);
     if (!strike) return null;
     const bid = parseKalshiNumber(m.yes_bid_dollars) ?? (typeof m.yes_bid === 'number' ? m.yes_bid / 100 : null);
@@ -1338,21 +1409,38 @@ export function computeKalshiCrossCheck(input: {
     return makeUnavailable('Cross-check quote stale (> 30 min) or missing');
   }
 
-  // Prefer named contract if qualified; otherwise dynamic downside strike nearest below spot
-  const named = nonRace.find((m) => m.ticker === preferredTicker);
-  let chosen = named ? qualifyKalshi(named) : null;
-
-  if (!chosen) {
-    const qualified = nonRace
-      .map(qualifyKalshi)
-      .filter((x): x is NonNullable<typeof x> => x !== null)
-      .filter((x) => (input.coinbaseSpot ? x.strike < input.coinbaseSpot : true))
-      .sort((a, b) => {
-        if (b.strike !== a.strike) return b.strike - a.strike; // nearest below spot first
-        return b.oi - a.oi; // higher open interest on tie
-      });
-    chosen = qualified[0] ?? null;
+  const spot = input.coinbaseSpot;
+  if (spot === null || !Number.isFinite(spot) || spot <= 0) {
+    return makeUnavailable('Missing Coinbase BTC-USD spot; cannot place a downside strike');
   }
+
+  // Dynamic rule (no pinned ticker, strike, or expiry):
+  // 1. Keep qualifying contracts strictly below live Coinbase spot.
+  // 2. Prefer the primary band k = ln(spot/strike) in [K_MIN, K_MAX], closest to K_TARGET.
+  // 3. If that band is empty, fall back to the nearest qualifying strike below spot.
+  // Ties break to higher open interest, then ticker, so the result is deterministic.
+  const belowSpot = nonRace
+    .map(qualifyKalshi)
+    .filter((x): x is NonNullable<typeof x> => x !== null)
+    .filter((x) => x.strike < spot);
+
+  const inBand = belowSpot.filter((x) => {
+    const k = Math.log(spot / x.strike);
+    return k >= KALSHI_XCHECK_K_MIN - 1e-9 && k <= KALSHI_XCHECK_K_MAX + 1e-9;
+  });
+  const mode: 'band' | 'nearest_below_spot' = inBand.length > 0 ? 'band' : 'nearest_below_spot';
+  const pool = inBand.length > 0 ? inBand : belowSpot;
+  const chosen = [...pool].sort((a, b) => {
+    if (mode === 'band') {
+      const da = Math.abs(Math.log(spot / a.strike) - KALSHI_XCHECK_K_TARGET);
+      const db = Math.abs(Math.log(spot / b.strike) - KALSHI_XCHECK_K_TARGET);
+      if (Math.abs(da - db) > 1e-9) return da - db;
+    } else if (a.strike !== b.strike) {
+      return b.strike - a.strike;
+    }
+    if (b.oi !== a.oi) return b.oi - a.oi;
+    return (a.m.ticker ?? '').localeCompare(b.m.ticker ?? '');
+  })[0] ?? null;
 
   if (!chosen) {
     return makeUnavailable('No qualifying liquid Kalshi downside contract matching Polymarket strike');
@@ -1360,6 +1448,10 @@ export function computeKalshiCrossCheck(input: {
 
   const divergencePp = roundTo((chosen.mid - chosen.pm.mid) * 100, 1);
   const status = Math.abs(divergencePp) <= 5 ? 'aligned' : 'divergent';
+  const selectionLabel =
+    mode === 'band'
+      ? '10-25% log-below spot, closest to 15% below'
+      : 'nearest qualifying strike below spot';
 
   return {
     ticker: chosen.m.ticker ?? null,
@@ -1379,7 +1471,7 @@ export function computeKalshiCrossCheck(input: {
     coinbase_fetched_utc: input.coinbaseFetchedUtc,
     divergence_pp: divergencePp,
     status,
-    note: `Read-only 0% weight cross-check · ${status} (${divergencePp >= 0 ? '+' : ''}${divergencePp.toFixed(1)} pp)`,
+    note: `Read-only 0% weight cross-check · ${status} (${divergencePp >= 0 ? '+' : ''}${divergencePp.toFixed(1)} pp) · ${selectionLabel}`,
   };
 }
 

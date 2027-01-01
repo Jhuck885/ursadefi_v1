@@ -12,7 +12,7 @@ import {
   type SentimentTickRow,
   type XHourlyBucket,
 } from './types';
-import { downsampleTicks } from './scoring';
+import { downsampleTicks, sentimentRangeSinceIso } from './scoring';
 
 let cachedClient: SupabaseClient | null = null;
 
@@ -329,23 +329,26 @@ export async function querySentimentDashboard(range: SentimentRange = '7d'): Pro
   if (!db) return empty;
 
   const nowMs = Date.now();
-  const sinceIso =
-    range === 'intraday'
-      ? new Date(nowMs - 24 * 3600_000).toISOString()
-      : range === '7d'
-        ? new Date(nowMs - 7 * 86400_000).toISOString()
-        : range === '30d'
-          ? new Date(nowMs - 30 * 86400_000).toISOString()
-          : '2026-01-01T00:00:00Z';
+  const sinceIso = sentimentRangeSinceIso(range, nowMs);
+
+  let ticksQuery = db
+    .from('btc_sentiment_ticks')
+    .select('*')
+    .order('tick_utc', { ascending: true })
+    .limit(2000);
+  if (sinceIso) ticksQuery = ticksQuery.gte('tick_utc', sinceIso);
+
+  let altQuery = db
+    .from('btc_sentiment_daily')
+    .select('day_utc, altme_fng')
+    .not('altme_fng', 'is', null)
+    .order('day_utc', { ascending: true })
+    .limit(365);
+  if (sinceIso) altQuery = altQuery.gte('day_utc', sinceIso.slice(0, 10));
 
   const [{ data: ticks, error: tickErr }, { data: latestArr }, { data: lastGoodArr }, { data: altDaily }, { data: earliestArr }] =
     await Promise.all([
-      db
-        .from('btc_sentiment_ticks')
-        .select('*')
-        .gte('tick_utc', sinceIso)
-        .order('tick_utc', { ascending: true })
-        .limit(2000),
+      ticksQuery,
       db
         .from('btc_sentiment_ticks')
         .select('*')
@@ -357,13 +360,7 @@ export async function querySentimentDashboard(range: SentimentRange = '7d'): Pro
         .not('composite', 'is', null)
         .order('tick_utc', { ascending: false })
         .limit(1),
-      db
-        .from('btc_sentiment_daily')
-        .select('day_utc, altme_fng')
-        .not('altme_fng', 'is', null)
-        .gte('day_utc', sinceIso.slice(0, 10))
-        .order('day_utc', { ascending: true })
-        .limit(365),
+      altQuery,
       db
         .from('btc_sentiment_ticks')
         .select('tick_utc')

@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import SentimentDashboard from '@/components/sentiment/SentimentDashboard';
 import {
   annualiseExcessFundingPct,
   combineSocialIntentPillar,
@@ -13,6 +16,7 @@ import {
   interpolateBasis90d,
   normalizePolymarketLadder,
   parseFarsideHtml,
+  parseKalshiStrike,
   parsePolymarketStrikeAndDir,
   parseSerpApiGoogleTrends,
   parseSerpApiGoogleTrends7dPair,
@@ -23,10 +27,18 @@ import {
   scorePolymarketPillar,
   scoreXIntent,
   selectPolymarketEvent,
+  sentimentRangeSinceIso,
   type KalshiRawMarket,
   type PolymarketRawEvent,
+  type PolymarketRawMarket,
 } from '@/lib/sentiment/scoring';
-import { FIXED_WEIGHTS, type PillarKey, type PillarReading } from '@/lib/sentiment/types';
+import {
+  FIXED_WEIGHTS,
+  type PillarKey,
+  type PillarReading,
+  type SentimentApiResponse,
+  type SentimentTickRow,
+} from '@/lib/sentiment/types';
 import { GOOGLE_TRENDS_KEYWORDS_V1, X_QUERIES_V1 } from '@/lib/sentiment/x-queries.v1';
 
 function makePillar(score: number | null, status: 'live' | 'stale' | 'dropped' = 'live'): PillarReading {
@@ -436,7 +448,7 @@ describe('btc sentiment scoring engine (v3)', () => {
     expect(badSpread.status).toBe('unavailable');
     expect(badSpread.divergence_pp).toBeNull();
 
-    // Dynamic fallback picks nearest below spot, never race contracts KXBTC*VS*
+    // The only qualifying below-spot contract is selected. Race contracts (KXBTC*VS*) never qualify.
     const fallback = computeKalshiCrossCheck({
       kalshiMarkets: [
         {
@@ -669,5 +681,318 @@ describe('btc sentiment scoring engine (v3)', () => {
     expect(uiSrc).toContain('Experimental prototype. Not financial advice. Not calibrated.');
     expect(uiSrc).toContain('Cross-check · not scored · 0%');
     expect(uiSrc).toContain('third-party reference, separate uncalibrated scale');
+    expect(uiSrc).toContain('10-25% log-below Coinbase spot');
+    expect(uiSrc).toContain('Downside strike unavailable');
+    expect(uiSrc).not.toContain('27JAN01');
+    expect(uiSrc).not.toMatch(/const strikeK = strike \? Math\.round\(strike \/ 1000\) : 40/);
+  });
+});
+
+const XCHECK_NOW = new Date('2026-12-17T20:58:00Z');
+const XCHECK_FETCHED = '2026-12-17T20:58:00Z';
+const LEGACY_TICKER = 'KXBTCMINY-27JAN01-40000.00';
+
+function downsideBook(
+  spot: number,
+  strikes: {
+    strike: number;
+    oi?: string;
+    ticker?: string;
+    status?: string;
+    ask?: string;
+    close?: string;
+    strikeType?: string;
+    cap?: number | null;
+  }[],
+) {
+  const kalshiMarkets: KalshiRawMarket[] = strikes.map((s) => ({
+    ticker: s.ticker ?? `KXBTCMINMON-BTC-99DEC31-${Math.round(s.strike * 100)}`,
+    strike_type: s.strikeType ?? 'less',
+    cap_strike: s.cap === undefined ? s.strike : s.cap,
+    yes_bid_dollars: '0.2000',
+    yes_ask_dollars: s.ask ?? '0.2100',
+    open_interest_fp: s.oi ?? '1000',
+    close_time: s.close ?? '2099-01-01T00:00:00Z',
+    status: s.status,
+  }));
+  const pmMarkets: PolymarketRawMarket[] = strikes.map((s) => ({
+    slug: `will-bitcoin-dip-to-${s.strike}-soon`,
+    question: `Will Bitcoin dip to $${s.strike.toLocaleString('en-US')}?`,
+    bestBid: 0.19,
+    bestAsk: 0.2,
+    acceptingOrders: true,
+  }));
+  return computeKalshiCrossCheck({
+    kalshiMarkets,
+    pmMarkets,
+    coinbaseSpot: spot,
+    coinbaseFetchedUtc: XCHECK_FETCHED,
+    kalshiFetchedUtc: XCHECK_FETCHED,
+    pmFetchedUtc: XCHECK_FETCHED,
+    nowUtc: XCHECK_NOW,
+  });
+}
+
+function dashboardHtml(partial: Partial<SentimentTickRow>): string {
+  const latest: SentimentTickRow = {
+    tick_utc: '2026-12-17T20:45:00Z',
+    computed_utc: XCHECK_FETCHED,
+    method_version: 'v3.0',
+    composite: 36,
+    composite_status: 'live',
+    live_pillars: 4,
+    weights_used: FIXED_WEIGHTS,
+    dropped_reasons: {},
+    x_pillar: makePillar(46),
+    etf_pillar: makePillar(10.6),
+    deriv_pillar: makePillar(41),
+    pm_pillar: makePillar(46.4),
+    kalshi_xcheck: null,
+    kalshi_xcheck_ticker: null,
+    kalshi_xcheck_strike: null,
+    kalshi_xcheck_mid: null,
+    pm_xcheck_mid: null,
+    divergence_pp: null,
+    xcheck_status: 'unavailable',
+    xcheck_coinbase_spot: 87500,
+    btc_coinbase: 87500,
+    btc_binance: 87510,
+    altme_fng: 8,
+    altme_fng_day: '2026-12-17',
+    ...partial,
+  };
+  const data: SentimentApiResponse = {
+    range: '7d',
+    latest,
+    lastGoodComposite: null,
+    series: [],
+    altmeDaily: [],
+    historyDays: 1,
+    meta: {
+      method_version: 'v3.0',
+      weights: { ...FIXED_WEIGHTS },
+      last_updated_utc: latest.computed_utc,
+      kalshi_weight: 0,
+    },
+  };
+  return renderToStaticMarkup(createElement(SentimentDashboard, { initialData: data }));
+}
+
+describe('dynamic Kalshi downside strike', () => {
+  it('reads cap_strike for below contracts and only cent-scales integer month tickers', () => {
+    expect(
+      parseKalshiStrike({
+        ticker: 'KXBTCMINMON-BTC-99DEC31-200000',
+        strike_type: 'less',
+        cap_strike: 220000,
+      }),
+    ).toBe(220000);
+    expect(
+      parseKalshiStrike({
+        ticker: 'KXBTCMINMON-BTC-99DEC31-6500000',
+        strike_type: 'less',
+      }),
+    ).toBe(65000);
+    expect(
+      parseKalshiStrike({
+        ticker: 'KXBTCMINY-99JAN01-220000.00',
+        strike_type: 'less',
+      }),
+    ).toBe(220000);
+  });
+
+  it('picks the 10-25% log-downside band across spot regimes and ignores the legacy ticker', () => {
+    const legacy = {
+      strike: 40000,
+      oi: '99999999',
+      ticker: LEGACY_TICKER,
+    };
+
+    // ~$45k: $40k is inside the band and closer to 15% below than $37.5k. $43k is too close to spot.
+    const at45 = downsideBook(45_000, [
+      { strike: 43000, oi: '9000000' },
+      { strike: 40000, oi: '1000', ticker: 'KXBTCMINMON-BTC-99DEC31-4000000' },
+      { strike: 37500, oi: '8000000' },
+      { strike: 30000, oi: '7000000' },
+    ]);
+    expect(at45.strike).toBe(40000);
+    expect(at45.ticker).not.toBe(LEGACY_TICKER);
+    expect(at45.note).toContain('10-25% log-below spot, closest to 15% below');
+
+    // ~$75k: $65k is the band strike. Nearest-below $70k and the legacy $40k contract both lose.
+    const at75 = downsideBook(75_000, [
+      { strike: 70000, oi: '9000000' },
+      { strike: 65000, oi: '100', ticker: 'KXBTCMINMON-BTC-30JUN30-6500000' },
+      { strike: 60000, oi: '8000000' },
+      legacy,
+    ]);
+    expect(at75.strike).toBe(65000);
+    expect(at75.ticker).toBe('KXBTCMINMON-BTC-30JUN30-6500000');
+    expect(at75.note).toContain('closest to 15% below');
+
+    // ~$150k and ~$250k move with spot. Open interest on the legacy contract cannot pull selection back.
+    const at150 = downsideBook(150_000, [
+      { strike: 140000, oi: '5000000' },
+      { strike: 130000, oi: '100' },
+      { strike: 120000, oi: '4000000' },
+      legacy,
+    ]);
+    expect(at150.strike).toBe(130000);
+    expect(at150.ticker).not.toContain('27JAN01');
+
+    const at250 = downsideBook(250_000, [
+      { strike: 240000, oi: '5000000' },
+      { strike: 220000, oi: '100' },
+      { strike: 200000, oi: '4000000' },
+      legacy,
+    ]);
+    expect(at250.strike).toBe(220000);
+    expect(at250.note).toContain('10-25% log-below spot');
+  });
+
+  it('falls back to the nearest qualifying strike below spot when the band is empty', () => {
+    const fallback = downsideBook(75_000, [
+      { strike: 80000, oi: '999999' },
+      { strike: 70000, oi: '10', ticker: 'NEAR' },
+      { strike: 50000, oi: '999999', ticker: 'DEEP' },
+    ]);
+    expect(fallback.strike).toBe(70000);
+    expect(fallback.ticker).toBe('NEAR');
+    expect(fallback.note).toContain('nearest qualifying strike below spot');
+
+    const higherOi = downsideBook(75_000, [
+      { strike: 65000, oi: '10', ticker: 'THIN' },
+      { strike: 65000, oi: '50', ticker: 'LIQUID' },
+    ]);
+    expect(higherOi.ticker).toBe('LIQUID');
+
+    const alpha = downsideBook(75_000, [
+      { strike: 65000, oi: '50', ticker: 'ZZZ' },
+      { strike: 65000, oi: '50', ticker: 'AAA' },
+    ]);
+    expect(alpha.ticker).toBe('AAA');
+  });
+
+  it('drops contracts that are not a live matched downside and never invents a strike without spot', () => {
+    const rejected = downsideBook(75_000, [
+      { strike: 65000, ticker: 'KXBTC65VS90-99DEC31', oi: '999999' },
+      { strike: 65000, strikeType: 'greater', oi: '999999', ticker: 'ABOVE' },
+      { strike: 65000, status: 'finalized', oi: '999999', ticker: 'DEAD' },
+      { strike: 65000, ask: '0.3000', oi: '999999', ticker: 'WIDE' },
+      { strike: 65000, oi: '0', ticker: 'EMPTY' },
+      { strike: 65000, close: '2020-01-01T00:00:00Z', oi: '999999', ticker: 'EXPIRED' },
+      { strike: 60000, oi: '20', ticker: 'OK' },
+    ]);
+    expect(rejected.ticker).toBe('OK');
+    expect(rejected.strike).toBe(60000);
+
+    const noSpot = computeKalshiCrossCheck({
+      kalshiMarkets: [
+        {
+          ticker: 'KXBTCMINMON-BTC-99DEC31-6500000',
+          strike_type: 'less',
+          cap_strike: 65000,
+          yes_bid_dollars: '0.20',
+          yes_ask_dollars: '0.21',
+          open_interest_fp: '100',
+          close_time: '2099-01-01T00:00:00Z',
+        },
+      ],
+      pmMarkets: [
+        {
+          slug: 'will-bitcoin-dip-to-65000-soon',
+          bestBid: 0.2,
+          bestAsk: 0.21,
+          acceptingOrders: true,
+        },
+      ],
+      coinbaseSpot: null,
+      coinbaseFetchedUtc: XCHECK_FETCHED,
+      kalshiFetchedUtc: XCHECK_FETCHED,
+      pmFetchedUtc: XCHECK_FETCHED,
+      nowUtc: XCHECK_NOW,
+    });
+    expect(noSpot.status).toBe('unavailable');
+    expect(noSpot.strike).toBeNull();
+    expect(noSpot.ticker).toBeNull();
+  });
+
+  it('keeps the all-history window free of a hardcoded year', () => {
+    const now = Date.parse('2035-06-01T00:00:00Z');
+    expect(sentimentRangeSinceIso('all', now)).toBeNull();
+    expect(sentimentRangeSinceIso('7d', now)).toBe(new Date(now - 7 * 86400_000).toISOString());
+    expect(sentimentRangeSinceIso('30d', now)).toBe(new Date(now - 30 * 86400_000).toISOString());
+    expect(sentimentRangeSinceIso('intraday', now)).toBe(new Date(now - 24 * 3600_000).toISOString());
+  });
+
+  it('renders a real strike and clean unavailable copy, never a fake $40,000', () => {
+    const missing = dashboardHtml({});
+    expect(missing).toContain('Downside strike unavailable');
+    expect(missing).toContain('Polymarket downside contract unavailable');
+    expect(missing).toContain('10-25% log-below Coinbase spot');
+    expect(missing).not.toContain('$40,000');
+    expect(missing).not.toContain('$40k');
+    expect(missing).not.toContain(LEGACY_TICKER);
+
+    const high = dashboardHtml({
+      kalshi_xcheck_strike: 220000,
+      kalshi_xcheck_ticker: 'KXBTCMINMON-BTC-99DEC31-22000000',
+      kalshi_xcheck_mid: 0.22,
+      pm_xcheck_mid: 0.21,
+      divergence_pp: 1,
+      xcheck_status: 'aligned',
+      xcheck_coinbase_spot: 250000,
+      btc_coinbase: 250000,
+      kalshi_xcheck: {
+        ticker: 'KXBTCMINMON-BTC-99DEC31-22000000',
+        strike: 220000,
+        kalshi_bid: 0.2,
+        kalshi_ask: 0.24,
+        kalshi_mid: 0.22,
+        kalshi_open_interest: 100,
+        kalshi_fetched_utc: XCHECK_FETCHED,
+        pm_slug: 'will-bitcoin-dip-to-220000-soon',
+        pm_question: null,
+        pm_bid: 0.2,
+        pm_ask: 0.22,
+        pm_mid: 0.21,
+        pm_fetched_utc: XCHECK_FETCHED,
+        coinbase_spot: 250000,
+        coinbase_fetched_utc: XCHECK_FETCHED,
+        divergence_pp: 1,
+        status: 'aligned',
+        note: '10-25% log-below spot, closest to 15% below',
+      },
+    });
+    expect(high).toContain('$220,000');
+    expect(high).toContain('Will Bitcoin dip to $220,000?');
+    expect(high).not.toContain('$40,000');
+    expect(high).not.toContain(LEGACY_TICKER);
+  });
+
+  it('leaves no hardcoded strike ticker in the sentiment index sources', () => {
+    const roots = [
+      'src/lib/sentiment',
+      'src/components/sentiment',
+      'src/app/btc-sentiment',
+      'src/app/api/btc-sentiment',
+      'src/app/api/cron',
+      'src/app/api/ingest',
+    ];
+    const files = roots.flatMap((dir) => {
+      const abs = path.join(process.cwd(), dir);
+      const walk = (current: string): string[] => {
+        if (!fs.existsSync(current)) return [];
+        return fs.readdirSync(current, { withFileTypes: true }).flatMap((entry) => {
+          const full = path.join(current, entry.name);
+          if (entry.isDirectory()) return walk(full);
+          return /\.(ts|tsx)$/.test(entry.name) ? [full] : [];
+        });
+      };
+      return walk(abs);
+    });
+    const pinned = /KXBTCMINY-27JAN01|preferredTicker|2026-01-01T00:00:00Z/;
+    const offenders = files.filter((file) => pinned.test(fs.readFileSync(file, 'utf8')));
+    expect(offenders).toEqual([]);
   });
 });
